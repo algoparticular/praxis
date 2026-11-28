@@ -387,6 +387,8 @@ function onDown(e) {
     // (the last touch counts: while he walks somewhere, a new one sends him to the new place; once he is opening or
     // looking in a thing, he finishes)
     if (menuOpen.value || who == null || isMachine(who) || game.busy === 'act' || entering[who]) return;
+    // (time up while hiding: he is on his way to the place he chose, or running into the nearest; no touch changes it)
+    if (game.phase === 'hide' && game.clock >= HIDE_TIME) return;
     const p = pointerTo(e), sp = spotAt(spots, p);
     if (sp) {
         if (game.phase === 'hide') hideIn(sp);
