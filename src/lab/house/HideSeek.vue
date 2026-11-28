@@ -326,7 +326,8 @@ function lookIn(sp, then = null) {
     const p = puppets[seeker.value];
     game.busy = 'walk';
     sp.lit = 1;
-    play('pick');
+    // (a touch on a place sounds as a touch on a cell of Vipassana, one glassy note: the chord is kept for finding him)
+    play('release');
     p.walkTo(sp.spot.x, sp.spot.d, () => {
         if (game.phase !== 'seek') return;
         game.busy = 'act';
@@ -360,7 +361,8 @@ function found(sp, out) {
     ph.emerge();
     const quick = !out && (looks <= QUICK.looks || time <= QUICK.time);
     if (!quick) later(() => ph.hop(0.8), 350);
-    play('open');
+    // found, the chord, rising (`pick`); come out by himself, only the soft open bells
+    play(out ? 'open' : 'pick');
     if (out) later(() => ph.wave(), 1100);
     // found at once (QUICK): the one who found him dances a little and he, caught, scratches his neck with his head down
     else if (quick) { vibrate?.(30); later(() => { ps.dance(2.6); ph.sheepish(2.4); play('caught'); later(() => play('dance'), 900); }, 400); }
