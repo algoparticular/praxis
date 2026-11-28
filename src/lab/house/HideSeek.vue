@@ -29,6 +29,7 @@ import { BOUNDS, ENTRY, ROOM, SAND, SPOTS, beginFrame, createSpots, drawPrints, 
 import { play, vibrate } from '../../composables/useSound.js';
 import { menuOpen } from '../../composables/menuOpen.js';
 import SidHead from './SidHead.vue';
+import labIcon from '../../assets/icon/Lab.svg';
 import { startHouseVisit } from '../../analytics.js';
 
 const emit = defineEmits(['close', 'played']);
@@ -517,11 +518,11 @@ onBeforeUnmount(() => {
     <div class="house" @contextmenu.prevent>
         <canvas ref="canvas" @pointerdown="onDown"></canvas>
 
-        <!-- at the bottom: who plays, and how it goes (few words) -->
+        <!-- at the bottom, with no words: who plays, and the time to hide or the looks so far, one dot each (the words
+             are only for screen readers) -->
         <Transition name="fade">
-            <div v-if="['hide', 'seek', 'found'].includes(game.phase)" class="line glass">
+            <div v-if="['hide', 'seek', 'found'].includes(game.phase)" class="line glass" role="status" :aria-label="hintText">
                 <SidHead class="who" :ink="PLAYERS[game.phase === 'hide' ? hider : seeker].ink" :white="PLAYERS[game.phase === 'hide' ? hider : seeker].white" />
-                <span class="what">{{ hintText }}</span>
                 <span v-if="game.phase === 'hide'" class="time">{{ Math.max(0, Math.ceil(HIDE_TIME - game.clock)) }}</span>
                 <span v-else class="eyes" :aria-label="looksText(game.looks)">
                     <span v-for="n in SPOTS.length" :key="n" :class="{ on: n <= game.looks }"></span>
@@ -536,42 +537,55 @@ onBeforeUnmount(() => {
         <Transition name="fade">
             <div v-if="covered" class="cover" :class="{ see: game.phase === 'intro' || game.phase === 'result' }">
                 <div class="card">
+                    <!-- few words: the game's name, the end's, and one word on a button; the rest is told by their heads -->
                     <template v-if="game.phase === 'intro'">
                         <h2>{{ t('Escondidas', 'Hide and seek') }}</h2>
-                        <p class="players">
-                            <span v-for="(p, i) in PLAYERS" :key="i" class="player"><SidHead class="who" :ink="p.ink" :white="p.white" />{{ nameOf(i) }}</span>
-                        </p>
-                        <p class="soft">{{ t('Uno se esconde, el otro busca. Seguí sus huellas antes de que se borren.', 'One hides, the other seeks. Follow the footprints before they fade.') }}</p>
-                        <div class="buttons">
-                            <button class="go glass" @click="begin('friend')">{{ t('Con un amigo', 'With a friend') }}</button>
-                            <button class="go glass" @click="begin('machine')">{{ t('Con la máquina', 'With the machine') }}</button>
+                        <!-- two heads, two people on one phone; one head, you alone against Sad -->
+                        <div class="modes">
+                            <button class="mode glass" :aria-label="t('Con un amigo', 'With a friend')" :title="t('Con un amigo', 'With a friend')" @click="begin('friend')">
+                                <SidHead v-for="(p, i) in PLAYERS" :key="i" class="who big" :ink="p.ink" :white="p.white" />
+                            </button>
+                            <button class="mode glass" :aria-label="t('Con la máquina', 'With the machine')" :title="t('Con la máquina', 'With the machine')" @click="begin('machine')">
+                                <SidHead class="who big" :ink="PLAYERS[0].ink" :white="PLAYERS[0].white" />
+                            </button>
                         </div>
                     </template>
+                    <!-- (with a friend) the one hiding, big, and the one seeking with his eyes shut: no peeking -->
                     <template v-else-if="game.phase === 'cover'">
-                        <h2><SidHead class="who big" :ink="PLAYERS[hider].ink" :white="PLAYERS[hider].white" /></h2>
-                        <p>{{ t(`Se esconde ${nameOf(hider)}.`, `${nameOf(hider)} hides.`) }}</p>
-                        <p class="soft">{{ t(`${nameOf(seeker)}, no mires.`, `${nameOf(seeker)}, don't look.`) }}</p>
+                        <h2 class="heads" :aria-label="t(`Se esconde ${nameOf(hider)}. ${nameOf(seeker)}, no mires.`, `${nameOf(hider)} hides. ${nameOf(seeker)}, don't look.`)">
+                            <SidHead class="who huge" :ink="PLAYERS[hider].ink" :white="PLAYERS[hider].white" />
+                            <SidHead class="who small" closed :ink="PLAYERS[seeker].ink" :white="PLAYERS[seeker].white" />
+                        </h2>
                         <button class="go glass" @click="startHiding">{{ t('Listo', 'Ready') }}</button>
                     </template>
+                    <!-- (with the machine) Sad hiding, a breathing row of dots while he does -->
                     <template v-else-if="game.phase === 'machineHide'">
-                        <h2><SidHead class="who big" :ink="PLAYERS[hider].ink" :white="PLAYERS[hider].white" /></h2>
-                        <p>{{ game.ready ? t(`${nameOf(hider)} ya se escondió.`, `${nameOf(hider)} has hidden.`) : t(`${nameOf(hider)} se está escondiendo…`, `${nameOf(hider)} is hiding…`) }}</p>
+                        <h2 class="heads" :aria-label="game.ready ? t(`${nameOf(hider)} ya se escondió.`, `${nameOf(hider)} has hidden.`) : t(`${nameOf(hider)} se está escondiendo…`, `${nameOf(hider)} is hiding…`)">
+                            <SidHead class="who huge" :ink="PLAYERS[hider].ink" :white="PLAYERS[hider].white" />
+                        </h2>
+                        <p class="dots" :class="{ done: game.ready }" aria-hidden="true"><span></span><span></span><span></span></p>
                         <button class="go glass" :disabled="!game.ready" :class="{ waiting: !game.ready }" @click="startCount">{{ t('A buscar', 'Go seek') }}</button>
                     </template>
+                    <!-- (with a friend) the phone goes from the one who hid to the one who seeks -->
                     <template v-else-if="game.phase === 'pass'">
-                        <h2><SidHead class="who big" :ink="PLAYERS[seeker].ink" :white="PLAYERS[seeker].white" /></h2>
-                        <p>{{ t(`Pasale el teléfono a ${nameOf(seeker)}.`, `Pass the phone to ${nameOf(seeker)}.`) }}</p>
+                        <h2 class="heads" :aria-label="t(`Pasale el teléfono a ${nameOf(seeker)}.`, `Pass the phone to ${nameOf(seeker)}.`)">
+                            <SidHead class="who small" :ink="PLAYERS[hider].ink" :white="PLAYERS[hider].white" />
+                            <span class="pass" aria-hidden="true"><span></span><span></span><span></span></span>
+                            <SidHead class="who huge" :ink="PLAYERS[seeker].ink" :white="PLAYERS[seeker].white" />
+                        </h2>
                         <button class="go glass" @click="startCount">{{ t('A buscar', 'Go seek') }}</button>
                     </template>
+                    <!-- the end: each with his looks in all; who found best glows -->
                     <template v-else-if="game.phase === 'result'">
                         <h2>{{ t('¡Bien jugado!', 'Well played!') }}</h2>
-                        <p v-for="(p, i) in PLAYERS" :key="i" class="score" :class="{ best: best === i, other: best != null && best !== i }">
-                            <SidHead class="who" :ink="p.ink" :white="p.white" />{{ nameOf(i) }}: {{ looksText(game.score[i].looks) }}
-                        </p>
-                        <p class="soft">{{ best == null ? t('Los dos encontraron igual de bien.', 'Both found just as well.') : game.mode === 'machine' && best === 0 ? t('Encontraste mejor vos.', 'You found best.') : t(`${nameOf(best)} encontró mejor.`, `${nameOf(best)} found best.`) }}</p>
+                        <div class="scores">
+                            <p v-for="(p, i) in PLAYERS" :key="i" class="score" :class="{ best: best === i, other: best != null && best !== i }" :aria-label="`${nameOf(i)}: ${looksText(game.score[i].looks)}`">
+                                <SidHead class="who big" :ink="p.ink" :white="p.white" /><span>{{ game.score[i].looks }}</span>
+                            </p>
+                        </div>
                         <div class="buttons">
                             <button class="go glass" @click="again">{{ t('Otra vez', 'Again') }}</button>
-                            <button class="go glass soft" @click="emit('close')">{{ t('Volver al mundo', 'Back to the world') }}</button>
+                            <button class="back" :aria-label="t('Volver al mundo', 'Back to the world')" :title="t('Volver al mundo', 'Back to the world')" @click="emit('close')"><img :src="labIcon" alt=""></button>
                         </div>
                     </template>
                 </div>
@@ -613,7 +627,6 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     white-space: nowrap;
     pointer-events: none;
 }
-.line .what { font-size: 16px; }
 .line .time { font-family: Caveat, cursive; font-size: 30px; line-height: 1; min-width: 1.4ch; text-align: right; }
 .line .eyes { display: flex; gap: 5px; }
 .line .eyes span { width: 9px; height: 9px; border-radius: 50%; border: 2px solid #F7F8F1; opacity: 0.4; }
@@ -649,7 +662,30 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .card h2 { color: #F7F8F1; font-family: Caveat, cursive; font-size: clamp(44px, 12vw, 64px); font-weight: 400; margin: 0 0 12px; }
 .card p { font-size: 19px; line-height: 1.4; margin: 0 0 12px; }
 .card p.soft { opacity: 0.85; font-size: 17px; }
-.players { display: flex; justify-content: center; gap: 24px; }
+.modes { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+/* a choice is its heads on the app's glass: two for a friend, one alone with the machine */
+.mode { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 132px; min-height: 104px; padding: 14px 22px; border-radius: 28px; cursor: pointer; }
+.mode:hover { background-color: rgba(247, 248, 241, 0.28); }
+.who.small { height: 58px; margin: 0; }
+.who.huge { height: 96px; margin: 0; }
+.heads { display: flex; align-items: flex-end; justify-content: center; gap: 14px; }
+/* the phone passed: three dots going from one to the other */
+.pass { display: flex; gap: 7px; align-self: center; }
+.pass span, .dots span { width: 8px; height: 8px; border-radius: 50%; background: #F7F8F1; opacity: 0.25; animation: pass 1.2s infinite ease-in-out; }
+.pass span:nth-child(2), .dots span:nth-child(2) { animation-delay: 0.2s; }
+.pass span:nth-child(3), .dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes pass { 50% { opacity: 1; transform: scale(1.25); } }
+/* Sad hiding: the same dots breathing, and still once he has hidden */
+.dots { display: flex; justify-content: center; gap: 9px; height: 12px; margin: 0 0 18px !important; }
+.dots.done span { animation: none; opacity: 0.9; }
+@media (prefers-reduced-motion: reduce) { .pass span, .dots span { animation: none; opacity: 0.6; } }
+.scores { display: flex; justify-content: center; gap: 28px; margin-bottom: 8px; }
+.score { display: flex; align-items: center; gap: 10px; }
+.score span { font-size: 44px; line-height: 1; }
+/* the way back to the world: its labyrinth, as the header's */
+.back { background: none; border: 0; padding: 8px; cursor: pointer; opacity: 0.85; }
+.back:hover { opacity: 1; }
+.back img { width: 34px; height: 34px; display: block; }
 .score { font-family: Caveat, cursive; font-size: 30px !important; }
 /* who found best in the cream, glowing, the other faint: as the language chosen in the menu (the coral did not read on the veil) */
 .score.best { color: #F7F8F1; text-shadow: 0 0 12px rgba(247, 248, 241, 0.75), 0 0 26px rgba(247, 248, 241, 0.35); }
