@@ -327,9 +327,8 @@ function machineSeek() {
 function lookIn(sp, then = null) {
     const p = puppets[seeker.value];
     game.busy = 'walk';
+    // (no sound at the touch: it lights up and he walks there; what sounds is what he finds, so the giggle is heard)
     sp.lit = 1;
-    // (a touch on a place sounds as a touch on a cell of Vipassana, one glassy note: the chord is kept for finding him)
-    play('release');
     p.walkTo(sp.spot.x, sp.spot.d, () => {
         if (game.phase !== 'seek') return;
         game.busy = 'act';
