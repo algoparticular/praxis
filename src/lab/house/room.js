@@ -85,16 +85,12 @@ export function setLayout(name) {
     Object.assign(ENTRY.from, { x: ROOM.x0 - 60, d: DOOR.d + DOOR.w / 2 }); Object.assign(ENTRY.to, { x: ROOM.x0 + 210, d: DOOR.d + DOOR.w / 2 - 40 });
     SPOTS.length = 0;
     for (const [id, x, d, w, dd, h, sx, sd] of L.spots) SPOTS.push({ id, es: NAMES[id][0], en: NAMES[id][1], x, d, w, dd, h, spot: { x: sx, d: sd } });
+    DECOR.length = 0;
+    for (const [id, x, d, w, dd, h] of L.decor) DECOR.push({ id, x, d, w, dd, h });
     SAND.length = 0;
     SAND.push({ x: ROOM.x0 + 150, d: DOOR.d + DOOR.w / 2, rx: 130, rd: 190, mat: true });
     for (const [x, d, rx, rd] of L.sand) SAND.push({ x, d, rx, rd });
-    // (each patch a stipple of grains, thicker in its middle, its edge ragged)
-    SAND_DOTS = SAND.flatMap((p) => Array.from({ length: Math.round(p.rx * p.rd / 420) }, () => {
-        const a = rand() * Math.PI * 2, r = Math.pow(rand(), 0.7) * (0.85 + 0.25 * Math.sin(a * 3 + p.x));
-        return { x: p.x + Math.cos(a) * r * p.rx, d: p.d + Math.sin(a) * r * p.rd, r: 6 + rand() * 7, k: rand() };
-    }));
-    DECOR.length = 0;
-    for (const [id, x, d, w, dd, h] of L.decor) DECOR.push({ id, x, d, w, dd, h });
+    sandDots();
     const area = (ROOM.x1 - ROOM.x0) * (ROOM.d1 - ROOM.d0) / 5.7e6;
     FLOOR_DOTS = Array.from({ length: Math.round(520 * area) }, () => ({ x: ROOM.x0 + rand() * (ROOM.x1 - ROOM.x0), d: ROOM.d0 + rand() * (ROOM.d1 - ROOM.d0), r: 2 + rand() * 3 }));
     // (denser low on the walls, as her shading)
@@ -102,6 +98,40 @@ export function setLayout(name) {
     return true;
 }
 setLayout('tall');
+
+// (each patch a stipple of grains, thicker in its middle, its edge ragged)
+function sandDots() {
+    SAND_DOTS = SAND.flatMap((p) => Array.from({ length: Math.round(p.rx * p.rd / 420) }, () => {
+        const a = rand() * Math.PI * 2, r = Math.pow(rand(), 0.7) * (0.85 + 0.25 * Math.sin(a * 3 + p.x));
+        return { x: p.x + Math.cos(a) * r * p.rx, d: p.d + Math.sin(a) * r * p.rd, r: 6 + rand() * 7, k: rand() };
+    }));
+}
+
+// The sand blown in lies somewhere else each turn (HideSeek.vue, startTurn), so where to get the feet dirty is not
+// learnt by heart: as many patches as the layout has, on the open floor (off the things, the rug, the mat and the place
+// where one stands to hide in each thing, apart from each other and in sight); a patch that finds no room keeps the layout's
+export function scatterSand(random = Math.random) {
+    const L = LAYOUTS[layout], mat = SAND[0], keep = [mat];
+    const clear = (x, d, rx, rd) =>
+        [...SPOTS, ...DECOR].every((o) => ((x - o.x) / (o.w / 2 + rx + 40)) ** 2 + ((d - o.d) / (o.dd / 2 + rd + 40)) ** 2 >= 1)
+        && ((x - RUG.x) / (RUG.rx + rx)) ** 2 + ((d - RUG.d) / (RUG.rd + rd)) ** 2 >= 1
+        && SPOTS.every((o) => Math.hypot(x - o.spot.x, d - o.spot.d) > Math.max(rx, rd) + 120)
+        && keep.every((p) => Math.hypot(x - p.x, d - p.d) > (p.mat ? 520 : 620))
+        // (and in sight: not behind a thing nearer to us that stands tall enough to hide it, seen from above at about the
+        // slope of the floor on the screen)
+        && [...SPOTS, ...DECOR].every((o) => d < o.d || d - rd > o.d + o.h / 0.75 || Math.abs(x - o.x) > o.w / 2 + rx * 0.5);
+    L.sand.forEach(([fx, fd, frx, frd]) => {
+        for (let i = 0; i < 300; i++) {
+            const rx = 170 + random() * 50, rd = 110 + random() * 30;
+            const x = BOUNDS.x0 + rx + random() * (BOUNDS.x1 - BOUNDS.x0 - 2 * rx), d = BOUNDS.d0 + rd + random() * (BOUNDS.d1 - BOUNDS.d0 - 2 * rd);
+            if (clear(x, d, rx, rd)) { keep.push({ x, d, rx, rd }); return; }
+        }
+        keep.push({ x: fx, d: fd, rx: frx, rd: frd });
+    });
+    SAND.length = 0;
+    SAND.push(...keep);
+    sandDots();
+}
 
 // What stands in the way, for the puppets: an ellipse round each thing
 export function obstacles() {
