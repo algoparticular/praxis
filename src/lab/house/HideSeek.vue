@@ -7,10 +7,11 @@
 // the garden with sand on his feet: every step leaves a print, fainter each step, and after DUST steps his feet are
 // clean, so the trail shows which way he went, not where he ended; stepping on the sand blown in (a few patches) dirties
 // them again (none on the rug). He can keep off the sand, or cross it on the way to another place, to mislead. The room
-// is long on a phone held upright and wide on a computer (room.js, `setLayout`, chosen between turns only). Then the
+// is long on a phone held upright and wide on a computer (room.js, `setLayout`, chosen between turns only), and the sand
+// lies somewhere else each turn (`scatterSand`). Time up, no touch changes where he goes any more. Then the
 // other looks for him, in as few looks as he
 // can: a touch on a thing walks him there and he looks in it (empty: a ring of dots stays where he looked). What tells
-// him where: the footprints, which fade within PRINT_FADE s of his coming in (read them quickly); a giggle as he passes
+// him where: the footprints, which fade within PRINT_FADE s of the looking starting (read them quickly); a giggle as he passes
 // near (GIGGLE, now and then); a foot showing if he hid in a hurry (in the last SLOPPY s); and, after SAFETY s, his place
 // trembles. Found, he comes out with a hop; not found in SEEK_TIME s he comes out by himself. Each hides ROUNDS times;
 // whoever needed fewer looks in all finds best (the time breaks a tie). No one loses: both celebrate at the end, and in
@@ -18,16 +19,17 @@
 //
 // With a friend the phone is passed between turns (the screen covered so nothing shows); with the machine the person is
 // Sid and Sad plays by himself (MACHINE): he hides while the screen is covered (really walking, so he leaves footprints
-// too, by one or two other places first), and looks by reading the footprints still there, or the giggle, else the
-// nearest places he has not looked in.
+// too, by one or two other places first, or laying a false trail through the sand), and looks by reading the footprints
+// still there (the more the person wins, the more often), or the giggle, else the nearest places he has not looked in.
 //
 // The room is drawn in code (house/room.js) and seen as Sid's world is seen; the two Sids are the same puppet (puppet.js).
 import { computed, getCurrentInstance, onBeforeUnmount, onMounted, reactive, ref, watch, watchEffect } from 'vue';
 import { createPuppet, SID_TALL } from '../puppet.js';
-import { BOUNDS, ENTRY, ROOM, SPOTS, beginFrame, createSpots, drawPrints, drawRoom, drawThings, obstacles, onRug, onSand, setLayout, spotAt } from './room.js';
+import { BOUNDS, ENTRY, ROOM, SAND, SPOTS, beginFrame, createSpots, drawPrints, drawRoom, drawThings, obstacles, onRug, onSand, scatterSand, setLayout, spotAt } from './room.js';
 import { play, vibrate } from '../../composables/useSound.js';
 import { menuOpen } from '../../composables/menuOpen.js';
 import SidHead from './SidHead.vue';
+import labIcon from '../../assets/icon/Lab.svg';
 import { startHouseVisit } from '../../analytics.js';
 
 const emit = defineEmits(['close', 'played']);
@@ -42,7 +44,9 @@ const HIDE_TIME = 20, SEEK_TIME = 60, SAFETY = 40, LOOK = 0.75, ROUNDS = 2;
 const QUICK = { looks: 2, time: 12 };     // found this soon (in looks, or in seconds of looking): a dance and a caught one
 const PRINT_FADE = 14, PRINT_STEP = 105, SLOPPY = 5, DUST = 6;
 const GIGGLE = { near: 450, odds: 0.6, rest: 5 };
-const MACHINE = { who: 1, hide: 2.4, think: [0.4, 1.2], reads: 0.2, cone: 0.5, hear: 0.6, near: 3 };
+// (reads: how often a look of the machine follows the footprints, moved by `edge` up to `lead` either way as the person
+// wins or loses against it; trick: how often, hiding, it lays a false trail through the sand)
+const MACHINE = { who: 1, hide: 2.4, think: [0.4, 1.2], reads: 0.2, lead: [0.1, 0.6], step: 0.12, cone: 0.5, hear: 0.6, near: 3, trick: 0.5 };
 const nameOf = (i) => t(PLAYERS[i].es, PLAYERS[i].en);
 
 const game = reactive({
@@ -54,6 +58,10 @@ const game = reactive({
 const hider = computed(() => (game.starter + game.turn) % 2);
 const seeker = computed(() => 1 - hider.value);
 const isMachine = (i) => game.mode === 'machine' && i === MACHINE.who;
+// how the person has fared against the machine in this visit to the house: one up for each game the person found best,
+// one down for each the machine did; the machine reads the footprints more the more the person wins
+let edge = 0;
+const reads = () => Math.max(MACHINE.lead[0], Math.min(MACHINE.lead[1], MACHINE.reads + edge * MACHINE.step));
 const lastTurn = computed(() => game.turn === ROUNDS * 2 - 1);
 const looksText = (n) => (n === 1 ? t('1 mirada', '1 look') : t(`${n} miradas`, `${n} looks`));
 // who found best: fewer looks in all, then less time
@@ -158,6 +166,7 @@ function startTurn() {
     clearTimers();
     reshape();
     spots = createSpots();
+    scatterSand();
     prints = []; walked = 0; lastAt = null; dust = DUST;
     Object.assign(game, { hidden: null, clock: 0, busy: false, looks: 0, safety: false, heard: false, giggleAt: -99 });
     inRoom[0] = inRoom[1] = false;
@@ -240,7 +249,15 @@ function machineHides() {
     game.phase = 'machineHide'; game.ready = false;
     play('flip');
     const p = puppets[hider.value], order = [...spots].sort(() => Math.random() - 0.5);
-    const real = order[0], steps = [...order.slice(1, 1 + Math.floor(Math.random() * 3)), real];
+    const real = order[0], patches = SAND.filter((q) => !q.mat);
+    let steps = [...order.slice(1, 1 + Math.floor(Math.random() * 3)), real];
+    // now and then a false trail, as a person lays one: through a patch of sand, then on with sandy feet towards a place
+    // it will not hide in (the nearest to the patch) and from there, clean, to the real one
+    if (patches.length && Math.random() < MACHINE.trick) {
+        const q = patches[Math.floor(Math.random() * patches.length)];
+        const decoy = order.slice(1).sort((a, b) => dist(a.spot, q) - dist(b.spot, q))[0];
+        steps = [{ spot: { x: q.x, d: q.d }, pass: true }, decoy, real];
+    }
     let entered = false, gone = false, stand = 0, time = 0;
     p.place(ENTRY.from.x, ENTRY.from.d, 0);
     p.walkTo(ENTRY.to.x, ENTRY.to.d, () => { entered = true; });
@@ -250,7 +267,7 @@ function machineHides() {
         p.walkTo(sp.spot.x, sp.spot.d, () => {
             p.faceTo(Math.PI / 2);
             if (sp === real) p.hide(() => { gone = true; });
-            else stand = 0.6;
+            else stand = sp.pass ? 0 : 0.6;
         });
     };
     const dt = 1 / 30;
@@ -288,7 +305,7 @@ function machineSeek() {
     if (game.phase !== 'seek' || game.busy) return;
     const p = puppets[seeker.value], left = spots.filter((s) => !s.seen);
     let sp = game.heard ? spots.find((s) => s.id === game.hidden) : null;
-    if (!sp && Math.random() < MACHINE.reads) {
+    if (!sp && Math.random() < reads()) {
         const seen = prints.filter((q) => q.alpha > 0.08);
         const led = left.filter((s) => seen.some((q) => dist(q, s.spot) < 220));
         if (led.length) sp = led.sort((a, b) => dist(a.spot, p.state) - dist(b.spot, p.state))[0];
@@ -309,7 +326,8 @@ function lookIn(sp, then = null) {
     const p = puppets[seeker.value];
     game.busy = 'walk';
     sp.lit = 1;
-    play('pick');
+    // (a touch on a place sounds as a touch on a cell of Vipassana, one glassy note: the chord is kept for finding him)
+    play('release');
     p.walkTo(sp.spot.x, sp.spot.d, () => {
         if (game.phase !== 'seek') return;
         game.busy = 'act';
@@ -343,7 +361,8 @@ function found(sp, out) {
     ph.emerge();
     const quick = !out && (looks <= QUICK.looks || time <= QUICK.time);
     if (!quick) later(() => ph.hop(0.8), 350);
-    play('open');
+    // found, the chord, rising (`pick`); come out by himself, only the soft open bells
+    play(out ? 'open' : 'pick');
     if (out) later(() => ph.wave(), 1100);
     // found at once (QUICK): the one who found him dances a little and he, caught, scratches his neck with his head down
     else if (quick) { vibrate?.(30); later(() => { ps.dance(2.6); ph.sheepish(2.4); play('caught'); later(() => play('dance'), 900); }, 400); }
@@ -359,6 +378,7 @@ function found(sp, out) {
 }
 function finish() {
     game.phase = 'result';
+    if (game.mode === 'machine' && best.value != null) edge = Math.max(-1, Math.min(3, edge + (best.value === MACHINE.who ? -1 : 1)));
     stats?.finished({ looksSid: game.score[0].looks, looksSad: game.score[1].looks, best: best.value == null ? 'tie' : best.value === 0 ? 'sid' : 'sad' });
     play('converge');
     emit('played');
@@ -387,6 +407,8 @@ function onDown(e) {
     // (the last touch counts: while he walks somewhere, a new one sends him to the new place; once he is opening or
     // looking in a thing, he finishes)
     if (menuOpen.value || who == null || isMachine(who) || game.busy === 'act' || entering[who]) return;
+    // (time up while hiding: he is on his way to the place he chose, or running into the nearest; no touch changes it)
+    if (game.phase === 'hide' && game.clock >= HIDE_TIME) return;
     const p = pointerTo(e), sp = spotAt(spots, p);
     if (sp) {
         if (game.phase === 'hide') hideIn(sp);
@@ -416,9 +438,9 @@ function update(dt, now) {
         // passing near him, now and then he cannot help a giggle: his place trembles a little
         if (sp && dist(p.state, sp.spot) < GIGGLE.near && game.clock - game.giggleAt > GIGGLE.rest) {
             game.giggleAt = game.clock;
-            if (Math.random() < GIGGLE.odds) { sp.shake = 0.35; play('tap'); if (isMachine(seeker.value) && Math.random() < MACHINE.hear) game.heard = true; }
+            if (Math.random() < GIGGLE.odds) { sp.shake = 0.35; play('giggle'); if (isMachine(seeker.value) && Math.random() < MACHINE.hear) game.heard = true; }
         }
-        if (sp && !game.safety && game.clock >= SAFETY) { game.safety = true; sp.shake = 0.8; play('tap'); if (isMachine(seeker.value)) game.heard = true; }
+        if (sp && !game.safety && game.clock >= SAFETY) { game.safety = true; sp.shake = 0.8; play('giggle'); if (isMachine(seeker.value)) game.heard = true; }
         if (sp && game.clock >= SEEK_TIME) found(sp, true);
     }
     // the footprints fade once he is looking (read them quickly)
@@ -468,7 +490,9 @@ function loop(now) {
 
 onMounted(() => {
     // (to look at from the console, and for the tests)
-    if (typeof window !== 'undefined') window.__house = { game, prints: () => prints, puppets, spots: () => spots, view, cam, begin, hideIn: (id) => hideIn(spots.find((s) => s.id === id)), lookIn: (id) => lookIn(spots.find((s) => s.id === id)), MACHINE };
+    if (typeof window !== 'undefined') window.__house = { game, prints: () => prints, puppets, spots: () => spots, view, cam, begin, hideIn: (id) => hideIn(spots.find((s) => s.id === id)), lookIn: (id) => lookIn(spots.find((s) => s.id === id)), MACHINE, sand: () => SAND, edge: (n) => { if (n != null) edge = n; return edge; },
+        // (for simulated games: the game's time moved on by so many seconds at once, nothing drawn)
+        run: (seconds) => { for (let i = 0; i < seconds * 30; i++) { played += 1 / 30; runTimers(); update(1 / 30, played * 1000); } } };
     resize();
     stats = startHouseVisit({ from: new URLSearchParams(window.location.search).has('casa') ? 'direct' : 'world', touch: matchMedia('(pointer: coarse)').matches, layout: shapeFor() });
     window.addEventListener('resize', resize);
@@ -496,11 +520,11 @@ onBeforeUnmount(() => {
     <div class="house" @contextmenu.prevent>
         <canvas ref="canvas" @pointerdown="onDown"></canvas>
 
-        <!-- at the bottom: who plays, and how it goes (few words) -->
+        <!-- at the bottom, with no words: who plays, and the time to hide or the looks so far, one dot each (the words
+             are only for screen readers) -->
         <Transition name="fade">
-            <div v-if="['hide', 'seek', 'found'].includes(game.phase)" class="line glass">
+            <div v-if="['hide', 'seek', 'found'].includes(game.phase)" class="line glass" role="status" :aria-label="hintText">
                 <SidHead class="who" :ink="PLAYERS[game.phase === 'hide' ? hider : seeker].ink" :white="PLAYERS[game.phase === 'hide' ? hider : seeker].white" />
-                <span class="what">{{ hintText }}</span>
                 <span v-if="game.phase === 'hide'" class="time">{{ Math.max(0, Math.ceil(HIDE_TIME - game.clock)) }}</span>
                 <span v-else class="eyes" :aria-label="looksText(game.looks)">
                     <span v-for="n in SPOTS.length" :key="n" :class="{ on: n <= game.looks }"></span>
@@ -515,42 +539,55 @@ onBeforeUnmount(() => {
         <Transition name="fade">
             <div v-if="covered" class="cover" :class="{ see: game.phase === 'intro' || game.phase === 'result' }">
                 <div class="card">
+                    <!-- few words: the game's name, the end's, and one word on a button; the rest is told by their heads -->
                     <template v-if="game.phase === 'intro'">
                         <h2>{{ t('Escondidas', 'Hide and seek') }}</h2>
-                        <p class="players">
-                            <span v-for="(p, i) in PLAYERS" :key="i" class="player"><SidHead class="who" :ink="p.ink" :white="p.white" />{{ nameOf(i) }}</span>
-                        </p>
-                        <p class="soft">{{ t('Uno se esconde, el otro busca. Seguí sus huellas antes de que se borren.', 'One hides, the other seeks. Follow the footprints before they fade.') }}</p>
-                        <div class="buttons">
-                            <button class="go glass" @click="begin('friend')">{{ t('Con un amigo', 'With a friend') }}</button>
-                            <button class="go glass" @click="begin('machine')">{{ t('Con la máquina', 'With the machine') }}</button>
+                        <!-- two heads, two people on one phone; one head, you alone against Sad -->
+                        <div class="modes">
+                            <button class="mode glass" :aria-label="t('Con un amigo', 'With a friend')" :title="t('Con un amigo', 'With a friend')" @click="begin('friend')">
+                                <SidHead v-for="(p, i) in PLAYERS" :key="i" class="who big" :ink="p.ink" :white="p.white" />
+                            </button>
+                            <button class="mode glass" :aria-label="t('Con la máquina', 'With the machine')" :title="t('Con la máquina', 'With the machine')" @click="begin('machine')">
+                                <SidHead class="who big" :ink="PLAYERS[0].ink" :white="PLAYERS[0].white" />
+                            </button>
                         </div>
                     </template>
+                    <!-- (with a friend) the one hiding, big, and the one seeking with his eyes shut: no peeking -->
                     <template v-else-if="game.phase === 'cover'">
-                        <h2><SidHead class="who big" :ink="PLAYERS[hider].ink" :white="PLAYERS[hider].white" /></h2>
-                        <p>{{ t(`Se esconde ${nameOf(hider)}.`, `${nameOf(hider)} hides.`) }}</p>
-                        <p class="soft">{{ t(`${nameOf(seeker)}, no mires.`, `${nameOf(seeker)}, don't look.`) }}</p>
+                        <h2 class="heads" :aria-label="t(`Se esconde ${nameOf(hider)}. ${nameOf(seeker)}, no mires.`, `${nameOf(hider)} hides. ${nameOf(seeker)}, don't look.`)">
+                            <SidHead class="who huge" :ink="PLAYERS[hider].ink" :white="PLAYERS[hider].white" />
+                            <SidHead class="who small" closed :ink="PLAYERS[seeker].ink" :white="PLAYERS[seeker].white" />
+                        </h2>
                         <button class="go glass" @click="startHiding">{{ t('Listo', 'Ready') }}</button>
                     </template>
+                    <!-- (with the machine) Sad hiding, a breathing row of dots while he does -->
                     <template v-else-if="game.phase === 'machineHide'">
-                        <h2><SidHead class="who big" :ink="PLAYERS[hider].ink" :white="PLAYERS[hider].white" /></h2>
-                        <p>{{ game.ready ? t(`${nameOf(hider)} ya se escondió.`, `${nameOf(hider)} has hidden.`) : t(`${nameOf(hider)} se está escondiendo…`, `${nameOf(hider)} is hiding…`) }}</p>
+                        <h2 class="heads" :aria-label="game.ready ? t(`${nameOf(hider)} ya se escondió.`, `${nameOf(hider)} has hidden.`) : t(`${nameOf(hider)} se está escondiendo…`, `${nameOf(hider)} is hiding…`)">
+                            <SidHead class="who huge" :ink="PLAYERS[hider].ink" :white="PLAYERS[hider].white" />
+                        </h2>
+                        <p class="dots" :class="{ done: game.ready }" aria-hidden="true"><span></span><span></span><span></span></p>
                         <button class="go glass" :disabled="!game.ready" :class="{ waiting: !game.ready }" @click="startCount">{{ t('A buscar', 'Go seek') }}</button>
                     </template>
+                    <!-- (with a friend) the phone goes from the one who hid to the one who seeks -->
                     <template v-else-if="game.phase === 'pass'">
-                        <h2><SidHead class="who big" :ink="PLAYERS[seeker].ink" :white="PLAYERS[seeker].white" /></h2>
-                        <p>{{ t(`Pasale el teléfono a ${nameOf(seeker)}.`, `Pass the phone to ${nameOf(seeker)}.`) }}</p>
+                        <h2 class="heads" :aria-label="t(`Pasale el teléfono a ${nameOf(seeker)}.`, `Pass the phone to ${nameOf(seeker)}.`)">
+                            <SidHead class="who small" :ink="PLAYERS[hider].ink" :white="PLAYERS[hider].white" />
+                            <span class="pass" aria-hidden="true"><span></span><span></span><span></span></span>
+                            <SidHead class="who huge" :ink="PLAYERS[seeker].ink" :white="PLAYERS[seeker].white" />
+                        </h2>
                         <button class="go glass" @click="startCount">{{ t('A buscar', 'Go seek') }}</button>
                     </template>
+                    <!-- the end: each with his looks in all; who found best glows -->
                     <template v-else-if="game.phase === 'result'">
                         <h2>{{ t('¡Bien jugado!', 'Well played!') }}</h2>
-                        <p v-for="(p, i) in PLAYERS" :key="i" class="score" :class="{ best: best === i, other: best != null && best !== i }">
-                            <SidHead class="who" :ink="p.ink" :white="p.white" />{{ nameOf(i) }}: {{ looksText(game.score[i].looks) }}
-                        </p>
-                        <p class="soft">{{ best == null ? t('Los dos encontraron igual de bien.', 'Both found just as well.') : game.mode === 'machine' && best === 0 ? t('Encontraste mejor vos.', 'You found best.') : t(`${nameOf(best)} encontró mejor.`, `${nameOf(best)} found best.`) }}</p>
+                        <div class="scores">
+                            <p v-for="(p, i) in PLAYERS" :key="i" class="score" :class="{ best: best === i, other: best != null && best !== i }" :aria-label="`${nameOf(i)}: ${looksText(game.score[i].looks)}`">
+                                <SidHead class="who big" :ink="p.ink" :white="p.white" /><span>{{ game.score[i].looks }}</span>
+                            </p>
+                        </div>
                         <div class="buttons">
                             <button class="go glass" @click="again">{{ t('Otra vez', 'Again') }}</button>
-                            <button class="go glass soft" @click="emit('close')">{{ t('Volver al mundo', 'Back to the world') }}</button>
+                            <button class="back" :aria-label="t('Volver al mundo', 'Back to the world')" :title="t('Volver al mundo', 'Back to the world')" @click="emit('close')"><img :src="labIcon" alt=""></button>
                         </div>
                     </template>
                 </div>
@@ -592,7 +629,6 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     white-space: nowrap;
     pointer-events: none;
 }
-.line .what { font-size: 16px; }
 .line .time { font-family: Caveat, cursive; font-size: 30px; line-height: 1; min-width: 1.4ch; text-align: right; }
 .line .eyes { display: flex; gap: 5px; }
 .line .eyes span { width: 9px; height: 9px; border-radius: 50%; border: 2px solid #F7F8F1; opacity: 0.4; }
@@ -628,7 +664,30 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .card h2 { color: #F7F8F1; font-family: Caveat, cursive; font-size: clamp(44px, 12vw, 64px); font-weight: 400; margin: 0 0 12px; }
 .card p { font-size: 19px; line-height: 1.4; margin: 0 0 12px; }
 .card p.soft { opacity: 0.85; font-size: 17px; }
-.players { display: flex; justify-content: center; gap: 24px; }
+.modes { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+/* a choice is its heads on the app's glass: two for a friend, one alone with the machine */
+.mode { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 132px; min-height: 104px; padding: 14px 22px; border-radius: 28px; cursor: pointer; }
+.mode:hover { background-color: rgba(247, 248, 241, 0.28); }
+.who.small { height: 58px; margin: 0; }
+.who.huge { height: 96px; margin: 0; }
+.heads { display: flex; align-items: flex-end; justify-content: center; gap: 14px; }
+/* the phone passed: three dots going from one to the other */
+.pass { display: flex; gap: 7px; align-self: center; }
+.pass span, .dots span { width: 8px; height: 8px; border-radius: 50%; background: #F7F8F1; opacity: 0.25; animation: pass 1.2s infinite ease-in-out; }
+.pass span:nth-child(2), .dots span:nth-child(2) { animation-delay: 0.2s; }
+.pass span:nth-child(3), .dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes pass { 50% { opacity: 1; transform: scale(1.25); } }
+/* Sad hiding: the same dots breathing, and still once he has hidden */
+.dots { display: flex; justify-content: center; gap: 9px; height: 12px; margin: 0 0 18px !important; }
+.dots.done span { animation: none; opacity: 0.9; }
+@media (prefers-reduced-motion: reduce) { .pass span, .dots span { animation: none; opacity: 0.6; } }
+.scores { display: flex; justify-content: center; gap: 28px; margin-bottom: 8px; }
+.score { display: flex; align-items: center; gap: 10px; }
+.score span { font-size: 44px; line-height: 1; }
+/* the way back to the world: its labyrinth, as the header's */
+.back { background: none; border: 0; padding: 8px; cursor: pointer; opacity: 0.85; }
+.back:hover { opacity: 1; }
+.back img { width: 34px; height: 34px; display: block; }
 .score { font-family: Caveat, cursive; font-size: 30px !important; }
 /* who found best in the cream, glowing, the other faint: as the language chosen in the menu (the coral did not read on the veil) */
 .score.best { color: #F7F8F1; text-shadow: 0 0 12px rgba(247, 248, 241, 0.75), 0 0 26px rgba(247, 248, 241, 0.35); }

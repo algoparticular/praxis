@@ -507,6 +507,50 @@ export const caught = (ctx, out, time, harmony) => {
     swish(ctx, out, time, { from: 1600, to: 500, duration: 1.2, level: 0.006, q: 0.8 });
 };
 
+// Hide and seek: the one hidden cannot help a giggle as the seeker passes near. Three to five little voiced "hee"s,
+// quick and a little quicker each, each sliding down onto a note of the chord (a voice's height) and the run falling down it,
+// muffled by the place he is in (a low-pass) and soft: a clue to hear, not a fanfare
+export const giggle = (ctx, out, time, harmony) => {
+    const h = harmony ?? PLAIN;
+    const notes = h.tones(h.voice + 2, 12).reverse();
+    const count = 3 + Math.floor(Math.random() * 3);
+    const muffle = ctx.createBiquadFilter();
+    muffle.type = 'lowpass';
+    muffle.frequency.value = 1900;
+    muffle.Q.value = 0.5;
+    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
+    if (pan.pan) pan.pan.value = rand(-0.4, 0.4);
+    muffle.connect(pan);
+    pan.connect(out);
+    let at = time;
+    for (let i = 0; i < count; i++) {
+        const f = hz(notes[Math.min(notes.length - 1, i)]) * rand(0.99, 1.01);
+        const length = 0.07 - i * 0.006;
+        const osc = ctx.createOscillator();
+        const voice = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f * 1.14, at);
+        osc.frequency.exponentialRampToValueAtTime(f, at + length);
+        // (the "ee" of the voice: a band over the note)
+        voice.type = 'bandpass';
+        voice.frequency.value = Math.min(3200, f * 2.2);
+        voice.Q.value = 1.4;
+        const level = 0.15 * (1 - i * 0.12);
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(level, at + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + length + 0.04);
+        osc.connect(voice);
+        voice.connect(gain);
+        gain.connect(muffle);
+        osc.start(at);
+        osc.stop(at + length + 0.06);
+        at += 0.125 - i * 0.012;
+    }
+    // (and a little breath in, at the end)
+    swish(ctx, muffle, at + 0.03, { from: 1400, to: 900, duration: 0.18, level: 0.008, q: 0.9 });
+};
+
 // Sacca (Resonar, an echo): the lookout sings a phrase for the person to repeat. Each note is sung, not struck: a soft
 // voice that swells, with a slow vibrato and a breath of air, on the same notes as `resonate` (`step` 0..1 across the
 // chord), so the answer sounds like what was heard. `length` is how long it is held (s): slower when sung again

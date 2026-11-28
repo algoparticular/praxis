@@ -25,7 +25,8 @@ const EYES = FRONT_EYES.map(([x, y]) => ({ x, y }));
 </script>
 
 <script setup>
-defineProps({ ink: { type: String, default: '#102A34' }, white: { type: String, default: '#FBF4E4' } });
+// closed: his eyes shut, as soft arcs (the one who must not look while the other hides)
+defineProps({ ink: { type: String, default: '#102A34' }, white: { type: String, default: '#FBF4E4' }, closed: Boolean });
 </script>
 
 <template>
@@ -33,7 +34,10 @@ defineProps({ ink: { type: String, default: '#102A34' }, white: { type: String, 
         <!-- (a rim of the cream round his line: every place it shows is on the navy, where his ink alone is lost) -->
         <path :d="PATH" fill="none" stroke="#F7F8F1" stroke-opacity="0.75" stroke-width="44" stroke-linejoin="round" />
         <path :d="PATH" :fill="white" :stroke="ink" stroke-width="22" stroke-linejoin="round" />
-        <circle v-for="(e, i) in EYES" :key="i" :cx="e.x" :cy="e.y" r="13" :fill="ink" />
+        <template v-if="closed">
+            <path v-for="(e, i) in EYES" :key="i" :d="`M${e.x - 13} ${e.y - 2}Q${e.x} ${e.y + 11} ${e.x + 13} ${e.y - 2}`" fill="none" :stroke="ink" stroke-width="8" stroke-linecap="round" />
+        </template>
+        <circle v-for="(e, i) in EYES" v-else :key="i" :cx="e.x" :cy="e.y" r="13" :fill="ink" />
     </svg>
 </template>
 
