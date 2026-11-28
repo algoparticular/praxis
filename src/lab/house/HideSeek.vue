@@ -540,7 +540,7 @@ onBeforeUnmount(() => {
         <Transition name="fade">
             <div v-if="covered" class="cover" :class="{ see: game.phase === 'intro' || game.phase === 'result' }">
                 <div class="card">
-                    <!-- few words: the game's name, the end's, and one word on a button; the rest is told by their heads -->
+                    <!-- few words: the game's name, the end's, a word on a button, and between turns whose turn it is under their heads -->
                     <template v-if="game.phase === 'intro'">
                         <h2>{{ t('Escondidas', 'Hide and seek') }}</h2>
                         <!-- two heads, two people on one phone; one head, you alone against Sad -->
@@ -555,27 +555,33 @@ onBeforeUnmount(() => {
                     </template>
                     <!-- (with a friend) the one hiding, big, and the one seeking with his eyes shut: no peeking -->
                     <template v-else-if="game.phase === 'cover'">
-                        <h2 class="heads" :aria-label="t(`Se esconde ${nameOf(hider)}. ${nameOf(seeker)}, no mires.`, `${nameOf(hider)} hides. ${nameOf(seeker)}, don't look.`)">
+                        <div class="heads" aria-hidden="true">
                             <SidHead class="who huge" :ink="PLAYERS[hider].ink" :white="PLAYERS[hider].white" />
                             <SidHead class="who small" closed :ink="PLAYERS[seeker].ink" :white="PLAYERS[seeker].white" />
-                        </h2>
+                        </div>
+                        <p>{{ t(`Le toca esconderse a ${nameOf(hider)}.`, `${nameOf(hider)}'s turn to hide.`) }}</p>
+                        <p class="soft">{{ t(`${nameOf(seeker)}, no mires.`, `${nameOf(seeker)}, don't look.`) }}</p>
                         <button class="go glass" @click="startHiding">{{ t('Listo', 'Ready') }}</button>
                     </template>
                     <!-- (with the machine) Sad hiding, a breathing row of dots while he does -->
                     <template v-else-if="game.phase === 'machineHide'">
-                        <h2 class="heads" :aria-label="game.ready ? t(`${nameOf(hider)} ya se escondió.`, `${nameOf(hider)} has hidden.`) : t(`${nameOf(hider)} se está escondiendo…`, `${nameOf(hider)} is hiding…`)">
+                        <div class="heads" aria-hidden="true">
                             <SidHead class="who huge" :ink="PLAYERS[hider].ink" :white="PLAYERS[hider].white" />
-                        </h2>
+                        </div>
                         <p class="dots" :class="{ done: game.ready }" aria-hidden="true"><span></span><span></span><span></span></p>
+                        <p>{{ game.ready ? t(`${nameOf(hider)} ya se escondió.`, `${nameOf(hider)} has hidden.`) : t(`${nameOf(hider)} se está escondiendo…`, `${nameOf(hider)} is hiding…`) }}</p>
+                        <p class="soft">{{ t('Te toca buscar.', 'Your turn to seek.') }}</p>
                         <button class="go glass" :disabled="!game.ready" :class="{ waiting: !game.ready }" @click="startCount">{{ t('A buscar', 'Go seek') }}</button>
                     </template>
                     <!-- (with a friend) the phone goes from the one who hid to the one who seeks -->
                     <template v-else-if="game.phase === 'pass'">
-                        <h2 class="heads" :aria-label="t(`Pasale el teléfono a ${nameOf(seeker)}.`, `Pass the phone to ${nameOf(seeker)}.`)">
+                        <div class="heads" aria-hidden="true">
                             <SidHead class="who small" :ink="PLAYERS[hider].ink" :white="PLAYERS[hider].white" />
-                            <span class="pass" aria-hidden="true"><span></span><span></span><span></span></span>
+                            <span class="pass"><span></span><span></span><span></span></span>
                             <SidHead class="who huge" :ink="PLAYERS[seeker].ink" :white="PLAYERS[seeker].white" />
-                        </h2>
+                        </div>
+                        <p>{{ t(`Le toca buscar a ${nameOf(seeker)}.`, `${nameOf(seeker)}'s turn to seek.`) }}</p>
+                        <p class="soft">{{ t(`Pasale el teléfono.`, `Pass the phone.`) }}</p>
                         <button class="go glass" @click="startCount">{{ t('A buscar', 'Go seek') }}</button>
                     </template>
                     <!-- the end: each with his looks in all; who found best glows -->
@@ -671,7 +677,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .mode:hover { background-color: rgba(247, 248, 241, 0.28); }
 .who.small { height: 58px; margin: 0; }
 .who.huge { height: 96px; margin: 0; }
-.heads { display: flex; align-items: flex-end; justify-content: center; gap: 14px; }
+.heads { display: flex; align-items: flex-end; justify-content: center; gap: 14px; margin-bottom: 16px; }
 /* the phone passed: three dots going from one to the other */
 .pass { display: flex; gap: 7px; align-self: center; }
 .pass span, .dots span { width: 8px; height: 8px; border-radius: 50%; background: #F7F8F1; opacity: 0.25; animation: pass 1.2s infinite ease-in-out; }
