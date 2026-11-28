@@ -227,7 +227,8 @@ function hideIn(sp) {
                 game.hidden = sp.id;
                 sp.openTo = 0; sp.shake = 0.4;
                 if (game.clock > HIDE_TIME - SLOPPY) sp.sloppy = true;
-                play('release');
+                // (in: a note that sinks under a soft "shh", as Honestidad's voices go quiet; `release`, going up, is a look)
+                play('quiet');
                 later(() => {
                     if (game.phase !== 'hide') return;
                     inRoom[hider.value] = false;
@@ -280,18 +281,19 @@ function machineHides() {
     // (in a hurry, if it took him long: a foot shows)
     if (time > HIDE_TIME - SLOPPY) real.sloppy = true;
     p.state.hidden = true; p.state.show = 0;
-    later(() => { if (game.phase === 'machineHide') { game.ready = true; play('release'); } }, MACHINE.hide * 1000);
+    later(() => { if (game.phase === 'machineHide') { game.ready = true; play('quiet'); } }, MACHINE.hide * 1000);
 }
 function startCount() {
     game.phase = 'count'; game.count = 3; game.busy = false; game.clock = 0;
     inRoom[hider.value] = false;
     puppets[hider.value].state.hidden = true; puppets[hider.value].state.show = 0;
     comeIn(seeker.value);
-    play('tap');
+    // (3, 2, 1: one more note of the chord each, climbing as Encender's charge does, and on the go the chord strummed)
+    play('kindle', { step: 0 });
     const tick = () => {
         if (game.phase !== 'count') return;
         game.count -= 1;
-        if (game.count > 0) { play('tap'); later(tick, 800); }
+        if (game.count > 0) { play('kindle', { step: (3 - game.count) / 4 }); later(tick, 800); }
         else {
             play('star'); game.phase = 'seek'; game.clock = 0;
             if (isMachine(seeker.value)) later(machineSeek, 500);
@@ -325,9 +327,8 @@ function machineSeek() {
 function lookIn(sp, then = null) {
     const p = puppets[seeker.value];
     game.busy = 'walk';
+    // (no sound at the touch: it lights up and he walks there; what sounds is what he finds, so the giggle is heard)
     sp.lit = 1;
-    // (a touch on a place sounds as a touch on a cell of Vipassana, one glassy note: the chord is kept for finding him)
-    play('release');
     p.walkTo(sp.spot.x, sp.spot.d, () => {
         if (game.phase !== 'seek') return;
         game.busy = 'act';
@@ -361,8 +362,8 @@ function found(sp, out) {
     ph.emerge();
     const quick = !out && (looks <= QUICK.looks || time <= QUICK.time);
     if (!quick) later(() => ph.hop(0.8), 350);
-    // found, the chord, rising (`pick`); come out by himself, only the soft open bells
-    play(out ? 'open' : 'pick');
+    // found, the chord, rising (`pick`); come out by himself, not found, the chord falling softly (`unravel`)
+    play(out ? 'unravel' : 'pick');
     if (out) later(() => ph.wave(), 1100);
     // found at once (QUICK): the one who found him dances a little and he, caught, scratches his neck with his head down
     else if (quick) { vibrate?.(30); later(() => { ps.dance(2.6); ph.sheepish(2.4); play('caught'); later(() => play('dance'), 900); }, 400); }
