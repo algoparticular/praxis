@@ -23,7 +23,7 @@
 // still there (the more the person wins, the more often), or the giggle, else the nearest places he has not looked in.
 //
 // The room is drawn in code (house/room.js) and seen as Sid's world is seen; the two Sids are the same puppet (puppet.js).
-import { computed, getCurrentInstance, onBeforeUnmount, onMounted, reactive, ref, watch, watchEffect } from 'vue';
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, watchEffect } from 'vue';
 import { createPuppet, SID_TALL } from '../puppet.js';
 import { BOUNDS, ENTRY, ROOM, SAND, SPOTS, beginFrame, createSpots, drawPrints, drawRoom, drawThings, obstacles, onRug, onSand, scatterSand, setLayout, spotAt } from './room.js';
 import { play, vibrate } from '../../composables/useSound.js';
@@ -403,31 +403,77 @@ function floorAt(p) {
     const d = CAM_D + (view.ground - p.y) / cam.perDepth;
     return { x: cam.cam + (p.x - cam.x0) / cam.scaleAt(d), d };
 }
-function onDown(e) {
+// who may move now (the one hiding while he hides, the one seeking while he seeks; never the machine), or null
+function player() {
     const who = game.phase === 'hide' ? hider.value : game.phase === 'seek' ? seeker.value : null;
     // (the last touch counts: while he walks somewhere, a new one sends him to the new place; once he is opening or
     // looking in a thing, he finishes)
-    if (menuOpen.value || who == null || isMachine(who) || game.busy === 'act' || entering[who]) return;
+    if (menuOpen.value || who == null || isMachine(who) || game.busy === 'act' || entering[who]) return null;
     // (time up while hiding: he is on his way to the place he chose, or running into the nearest; no touch changes it)
-    if (game.phase === 'hide' && game.clock >= HIDE_TIME) return;
+    if (game.phase === 'hide' && game.clock >= HIDE_TIME) return null;
+    return who;
+}
+// a hiding place chosen: he hides in it, or looks in it (one already looked in only answers with a muted drop)
+function choose(sp) {
+    if (game.phase === 'hide') hideIn(sp);
+    else if (!sp.seen) lookIn(sp);
+    else { sp.lit = 0.6; play('miss'); }
+}
+function onDown(e) {
+    keyed = false;
+    const who = player();
+    if (who == null) return;
     const p = pointerTo(e), sp = spotAt(spots, p);
-    if (sp) {
-        if (game.phase === 'hide') hideIn(sp);
-        else if (!sp.seen) lookIn(sp);
-        else { sp.lit = 0.6; play('miss'); }
-        return;
-    }
+    if (sp) { choose(sp); return; }
     const at = floorAt(p);
     if (at.d > ROOM.d0 && at.d < ROOM.d1) game.busy = false;
     if (at.d > ROOM.d0 && at.d < ROOM.d1) puppets[who].walkTo(Math.max(BOUNDS.x0, Math.min(BOUNDS.x1, at.x)), Math.max(BOUNDS.d0, Math.min(BOUNDS.d1, at.d)));
 }
+
+// --- The keys (on a computer): as in Sid's world, the arrows or WASD walk him over the floor (up goes towards the back
+// of the room), and the space bar or Enter hides him in, or looks in, the hiding place nearest him (the one that glows
+// softly while he is walked with the keys, `nearSpot`); between turns the screen's button has the focus, so Enter or
+// the space bar presses it, and Escape goes back to the world ---
+const KEYS = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down' };
+const keys = { left: false, right: false, up: false, down: false };
+let keyed = false;                // (moved with the keys last: the nearest place glows)
+const KEY_AHEAD = 160;
+function nearSpot() {
+    const who = game.phase === 'hide' ? hider.value : seeker.value, p = puppets[who].state;
+    // (however far: as a touch on it, he walks there)
+    return [...spots].sort((a, b) => dist(a.spot, p) - dist(b.spot, p))[0] ?? null;
+}
 function onKey(e) {
-    if (e.key === 'Escape') emit('close');
+    if (e.type === 'keydown' && e.key === 'Escape') { emit('close'); return; }
+    // (between turns the keys are the buttons')
+    if (covered.value) return;
+    const key = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+    if (key) { e.preventDefault(); keys[key] = e.type === 'keydown'; if (keys[key]) keyed = true; return; }
+    if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        if (e.type !== 'keydown' || e.repeat || player() == null) return;
+        keyed = true;
+        const sp = nearSpot();
+        if (sp) choose(sp);
+    }
+}
+// each frame, while the keys are held, he walks a little ahead the way they point
+function walkKeys() {
+    const dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), dd = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
+    if (!dx && !dd) return;
+    const who = player();
+    if (who == null) return;
+    const p = puppets[who], k = KEY_AHEAD / Math.hypot(dx, dd);
+    game.busy = false;
+    p.walkTo(Math.max(BOUNDS.x0, Math.min(BOUNDS.x1, p.state.x + dx * k)), Math.max(BOUNDS.d0, Math.min(BOUNDS.d1, p.state.d + dd * k)));
 }
 
 // --- The loop ---
 let raf = 0, last = 0;
 function update(dt, now) {
+    walkKeys();
+    // (walked with the keys: the place the space bar would choose glows softly)
+    if (keyed && player() != null) { const sp = nearSpot(); if (sp) sp.lit = Math.max(sp.lit, 0.35); }
     if (game.phase === 'hide' && !game.hidden) {
         game.clock += dt;
         if (game.clock >= HIDE_TIME && !game.busy) hideNow();
@@ -498,14 +544,24 @@ onMounted(() => {
     stats = startHouseVisit({ from: new URLSearchParams(window.location.search).has('casa') ? 'direct' : 'world', touch: matchMedia('(pointer: coarse)').matches, layout: shapeFor() });
     window.addEventListener('resize', resize);
     window.addEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKey);
     startTurn();
     raf = requestAnimationFrame(loop);
+    // (the house opens on its first screen: its first button has the focus, as between turns)
+    setTimeout(focusButton, 400);
 });
 // over the navy veil between turns the header's icons go cream, as over the open menu (`body.house-veil`)
 const COVERED = ['intro', 'cover', 'pass', 'machineHide', 'result'];
 const covered = computed(() => COVERED.includes(game.phase));
 // (how often the menu was opened during a game: the pause)
 watch(menuOpen, (open) => { if (open) stats?.paused(); });
+// between turns the screen's first button takes the focus, so Enter or the space bar presses it (and the keys held for
+// walking are let go, so he does not walk on by himself in the next turn)
+const focusButton = () => nextTick(() => document.querySelector('.house .cover button:not(:disabled)')?.focus({ preventScroll: true }));
+watch(() => [covered.value, game.phase, game.ready], ([on]) => {
+    for (const k in keys) keys[k] = false;
+    if (on) focusButton();
+});
 watchEffect(() => document.body.classList.toggle('house-veil', covered.value));
 onBeforeUnmount(() => {
     stats?.finish();
@@ -514,6 +570,7 @@ onBeforeUnmount(() => {
     cancelAnimationFrame(raf);
     window.removeEventListener('resize', resize);
     window.removeEventListener('keydown', onKey);
+    window.removeEventListener('keyup', onKey);
 });
 </script>
 
