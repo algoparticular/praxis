@@ -1176,6 +1176,10 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 // (its glow behind the palm, not over it: over it, it muddied the crown and showed where it ended)
                 halo(lx + lw / 2, ly + lh / 2, 80 + 240 * shine, [255, 236, 140], (0.2 + 0.6 * shine) * (0.85 + 0.15 * Math.sin(time * 2)));
                 at('grPalmBig', px, py);
+                // (the light itself, in its ring: the card's yellow, a disc in code as in its scene, `beacon` in
+                // gratitudScene.json; the piece is only its ring and stem)
+                c.fillStyle = `rgba(255,226,45,${0.85 + 0.15 * shine})`;
+                c.beginPath(); c.arc(lx + 0.378 * lw, ly + 0.327 * lh, 0.23 * lw * (1 + 0.06 * Math.sin(time * 2)), 0, Math.PI * 2); c.fill();
                 at('grLight', lx, ly);
                 c.restore();
                 const [hx, hy] = part('grHouse'), [, , hw, hh] = B('grHouse');
