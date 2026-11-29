@@ -165,21 +165,23 @@ const CRITTERS = {
 const FEET = { sama: 1845, samita: 2085, cat: 2430, ground: 1468 };
 const STRIDE = 55;
 // The Samas drawn in code (drawSamaCode), instead of Juan's pictures put together (false: as they were). In px of his
-// drawing (the big one; the small one SAMA_SMALL of it), from its feet: its body (a spheroid, rx across and deep, ry
-// tall, its middle yc over the ground), its face's place on it (latitude and its half height, half width in longitude,
-// radians), its hairs (on the ball, evenly, none on the face) and its colours (as the pictures': convert-lab-anima.mjs)
+// drawing (the big one; the small one SAMA_SMALL of it), from its feet: its body (an egg, rx across, ry tall, its middle
+// yc over the ground), its fur round its edge (SAMA_FRINGE) and its colours (as the pictures': convert-lab-anima.mjs)
 const SAMAS_IN_CODE = true;
 const SAMA_SMALL = 0.62;
-const SAMA_BODY = { rx: 72, ry: 140, yc: -208 };
-const SAMA_FACE_AT = { lat: 0.02, h: 1.04, w: 0.98 };
-const SAMA_TURN = 0.6;                     // (radians: how far they turn to a side, at most)
+const SAMA_BODY = { rx: 66, ry: 128, yc: -200 };
+const SAMA_TURN = 1.1;                     // (radians: how far they turn to a side, at most)
 const SAMA_FACE = { big: [249, 213, 194], small: [251, 225, 216], shade: [242, 160, 140] };
-const SAMA_HAIRS = (() => {
-    const r = random(4242), out = [], n = 260;
+// its fur round its edge (drawSamaCode): where on the edge (0 its top, PI its bottom), how long (px of the drawing), how
+// wide at its root, how much it falls and curls, and its own phase to sway: long over its top, hanging at its sides,
+// short drips under it
+const SAMA_FRINGE = (() => {
+    const r = random(4242), out = [], n = 120;
     for (let i = 0; i < n; i++) {
-        const lat = Math.asin(1 - 2 * (i + 0.5) / n) * 0.97, lon = (((i * 2.39996 + (r() - 0.5) * 0.4) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
-        if (Math.abs(lon) < SAMA_FACE_AT.w * 0.9 && Math.abs(lat - SAMA_FACE_AT.lat) < SAMA_FACE_AT.h * 0.9) continue;
-        out.push({ lat, lon, len: 0.3 + 0.7 * r() ** 0.7, w: 0.7 + 0.7 * r(), bend: r() - 0.5, ph: r() * 6.3 });
+        const at = -Math.PI + (i + r() * 0.6) / n * Math.PI * 2, up = Math.cos(at);      // (1 at its top, -1 under it)
+        if (up < -0.75 && r() < 0.5) continue;                                             // (fewer under it: its legs)
+        const len = (up > 0 ? 70 + 70 * up : 40 + 40 * (1 + up)) * (0.6 + 0.5 * r());
+        out.push({ at, len, w: 10 + 6 * r(), fall: up > 0.5 ? 0.6 + 0.6 * r() : 0.9 + 0.5 * r(), curl: (r() - 0.5) * 0.35, ph: r() * 6.3 });
     }
     return out;
 })();
@@ -1067,12 +1069,12 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     // (a = col): a Sama walks stepping its feet in turn (each its half of the feet's picture, lifted), bobbing, its arms
     // swinging and its staff with them, its antennae swaying with its body; standing, it breathes; the small one, the
     // same, a little behind; the kitten breathes, swings its tail and blinks, and hops
-    // The Samas drawn in code (SAMAS_IN_CODE), as Sid is, from Juan's drawing: a ball of fur (a spheroid, its hairs
-    // standing out of its rim as it turns), the peach egg of its face on the front of it (it slides round the ball and
-    // narrows as they turn, and is gone from behind), its closed eyes or its dots and the mark on its forehead, two long
-    // antennae, two stubby legs stepping in turn and, the big one, its staff with its curl held in one hand; all in 3D
-    // about its heading on the floor (0 to the right, -PI/2 to us, as his), so they turn as he does and are seen from
-    // the side and from behind. Its line and fur always in the ink of the zone; the face cream until coloured
+    // The Samas drawn in code (SAMAS_IN_CODE), as Sid is, from Juan's drawing: a body of peach from any side (an egg
+    // that hardly changes as it turns, as his), its fur only round its edge, falling, its closed eyes or its dots and
+    // the mark on its forehead sliding round as it turns, two long antennae, two stubby legs stepping in turn and, the
+    // big one, its staff with its curl held in one hand; the limbs in 3D about its heading on the floor (0 to the
+    // right, -PI/2 to us, as his), turned at most SAMA_TURN. Its line and fur always in the ink of the zone; its body
+    // cream until coloured
     function drawSamaCode(c, big, { heading, walk, moving, lift, a, ph }) {
         const t = time, k = (big ? 1 : SAMA_SMALL) * PIECES.samaBody.unit, m = moving * a, ink = css(screen.ink);
         // (they turn only part of the way, as a figure of a game seen from above: their face always towards us, turned at
@@ -1084,7 +1086,6 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         // (a point of its own (X right as it faces us, Y down, Z to its front, px of Juan's drawing) on the screen)
         const P = (X, Y, Z) => { const x = (X * cp + Z * sp) * k, z = (-X * sp + Z * cp) * k; return { x, y: Y * k + z * 0.22, z }; };
         const B = SAMA_BODY, yc = B.yc, face = mixRgb(screen.white, big ? SAMA_FACE.big : SAMA_FACE.small, a);
-        const on = (lat, lon, r = 1) => P(B.rx * r * Math.cos(lat) * Math.sin(lon), (yc - B.ry * r * Math.sin(lat)) * breathe, B.rx * r * Math.cos(lat) * Math.cos(lon));
         const parts = [];
         // the legs, from under the body, stepping in turn (forward is its front, Z)
         for (const side of [-1, 1]) {
@@ -1119,80 +1120,75 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 c.beginPath(); c.moveTo(shoulder.x, shoulder.y - bob); c.quadraticCurveTo((shoulder.x + H.x) / 2, H.y - bob * 0.8, H.x, H.y - bob * 0.6); c.stroke();
             } });
         }
-        // the body: its fur (a dark ball, its hairs standing out of its rim) and its face on the front of it
+        // the body: an egg of peach from any side, as his body (it hardly changes as it turns), the shade and the
+        // hatching along its back, its fine line, and its fur only round its edge, falling: long and arching over its
+        // top, hanging at its sides, short drips under it; on it, its eyes and the mark slide round as it turns, as his
         parts.push({ z: 0, draw: () => {
             c.save(); c.translate(0, -bob);
-            c.fillStyle = ink;
-            c.beginPath(); c.ellipse(0, yc * k * breathe, B.rx * k * 0.96, B.ry * k * breathe * 0.96, 0, 0, Math.PI * 2); c.fill();
-            c.beginPath();
-            for (const h of SAMA_HAIRS) {
-                const root = on(h.lat, h.lon), tip = on(h.lat, h.lon, 1 + h.len * 0.85);
-                if (Math.abs(tip.z - root.z) > 0.55 * h.len * 0.85 * B.rx * k) continue;   // (seen end on: only those at its rim show)
-                const sx = (Math.sin(t * 2 + h.ph) * 3 + h.bend * h.len * 14) * k, dx = tip.x - root.x, dy = tip.y - root.y, l = Math.hypot(dx, dy) || 1;
-                const nx = -dy / l * h.w * 5 * k, ny = dx / l * h.w * 5 * k;
-                c.moveTo(root.x + nx, root.y + ny); c.lineTo(tip.x + sx, tip.y); c.lineTo(root.x - nx, root.y - ny); c.closePath();
+            const rx = B.rx * k, ry = B.ry * k * breathe, cy = yc * k * breathe;
+            const back = Math.sin(psi) >= 0 ? -1 : 1;              // (the side away from where it looks: its shaded back; facing us, the drawing's left)
+            const egg = () => { c.beginPath(); c.ellipse(0, cy, rx, ry, 0, 0, Math.PI * 2); };
+            egg(); c.fillStyle = face; c.fill();
+            c.save(); egg(); c.clip();
+            if (a > 0.01) {
+                const g = c.createLinearGradient(back * rx, 0, back * rx * 0.2, 0);
+                g.addColorStop(0, mixRgb(screen.white, SAMA_FACE.shade, a)); g.addColorStop(1, face);
+                c.globalAlpha *= 0.8; c.fillStyle = g; c.fillRect(-rx, cy - ry, rx * 2, ry * 2); c.globalAlpha /= 0.8;
+            }
+            // (the hatching along its back: short dashes in from its edge)
+            c.strokeStyle = ink; c.lineCap = 'round'; c.lineWidth = 6 * k;
+            for (let i = 0; i < 13; i++) {
+                const v = -0.78 + 1.56 * i / 12, ex = back * rx * Math.sqrt(1 - v * v), ey = cy + v * ry;
+                c.beginPath(); c.moveTo(ex + back * 4 * k, ey); c.lineTo(ex - back * (16 + 5 * (i % 2)) * k, ey); c.stroke();
+            }
+            c.restore();
+            egg(); c.strokeStyle = ink; c.lineWidth = 6 * k; c.stroke();
+            // its fur, round its edge, falling
+            c.fillStyle = ink; c.beginPath();
+            for (const h of SAMA_FRINGE) {
+                const sa = Math.sin(h.at), ca = Math.cos(h.at);
+                const root = { x: rx * 0.93 * sa, y: cy - ry * 0.93 * ca };
+                let nx = sa / rx, ny = -ca / ry; const nl = Math.hypot(nx, ny); nx /= nl; ny /= nl;
+                const len = h.len * k, swayH = (Math.sin(t * 1.4 + h.ph) * 4 + wind(h.at * 200) * 30 + 0.04 * m * Math.sin(step) * 60) * k;
+                const p1 = { x: root.x + nx * len * 0.45, y: root.y + ny * len * 0.45 };
+                const p2 = { x: p1.x + nx * len * 0.3 + h.curl * len + swayH, y: p1.y + ny * len * 0.15 + len * 0.55 * h.fall };
+                const w = h.w * k, pts = [];
+                for (let j = 0; j <= 5; j++) {
+                    const s = j / 5, q = 1 - s;
+                    const x = q * q * root.x + 2 * q * s * p1.x + s * s * p2.x, y = q * q * root.y + 2 * q * s * p1.y + s * s * p2.y;
+                    const dx = 2 * q * (p1.x - root.x) + 2 * s * (p2.x - p1.x), dy = 2 * q * (p1.y - root.y) + 2 * s * (p2.y - p1.y), dl = Math.hypot(dx, dy) || 1;
+                    pts.push({ x, y, ox: -dy / dl * w * (1 - s * 0.92) / 2, oy: dx / dl * w * (1 - s * 0.92) / 2 });
+                }
+                pts.forEach((q, j) => (j ? c.lineTo(q.x + q.ox, q.y + q.oy) : c.moveTo(q.x + q.ox, q.y + q.oy)));
+                for (let j = pts.length - 1; j >= 0; j--) c.lineTo(pts[j].x - pts[j].ox, pts[j].y - pts[j].oy);
+                c.closePath();
             }
             c.fill();
-            // (its face: an egg on the ball, between these longitudes and latitudes; what goes round behind is held at the rim)
-            const F = SAMA_FACE_AT, rim = (lat, lon) => {
-                const q = on(lat, lon, 1.03);
-                if (q.z >= 0) return q;
-                const side = Math.sign(q.x) || 1, y = (yc - B.ry * 1.03 * Math.sin(lat)) * breathe * k;
-                return { x: side * B.rx * 1.03 * Math.cos(lat) * k, y, z: 0 };
-            };
-            const front = on(F.lat, 0).z / (B.rx * k);
-            if (front > -0.25) {
-                c.globalAlpha *= Math.min(1, (front + 0.25) / 0.3);
-                const edge = [];
-                for (let i = 0; i < 40; i++) { const u = i / 40 * Math.PI * 2; edge.push(rim(F.lat + F.h * Math.sin(u), F.w * Math.cos(u))); }
-                c.beginPath(); edge.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.closePath();
-                c.fillStyle = face; c.fill();
-                // (the shade along its hatched side, and the hatching: the fur over its edge)
-                if (a > 0.01) {
-                    c.save(); c.clip();
-                    c.fillStyle = mixRgb(screen.white, SAMA_FACE.shade, a); c.globalAlpha *= 0.55;
-                    c.beginPath();
-                    for (let i = 0; i <= 16; i++) { const lat = F.lat - F.h + 2 * F.h * i / 16, q = rim(lat, -F.w * 1.1); i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y); }
-                    for (let i = 16; i >= 0; i--) { const lat = F.lat - F.h + 2 * F.h * i / 16, q = rim(lat, -F.w * 0.72); c.lineTo(q.x, q.y); }
-                    c.fill(); c.restore();
+            // its eyes and the mark, on the front of it: they slide round as it turns (gone round its back, they are gone)
+            const at = (lon, v) => { const l = lon + psi; return { x: Math.sin(l) * rx * Math.sqrt(1 - v * v), y: cy + v * ry, seen: Math.cos(l), w: Math.max(0.15, Math.cos(l)) }; };
+            c.strokeStyle = ink; c.fillStyle = ink; c.lineCap = 'round';
+            if (big) {
+                for (const side of [-1, 1]) {
+                    const e = at(side * 0.32, 0.3);
+                    if (e.seen < 0.1) continue;
+                    const hw = 13 * k * e.w;
+                    c.lineWidth = 7 * k; c.globalAlpha *= Math.min(1, e.seen * 4);
+                    c.beginPath(); c.moveTo(e.x - hw, e.y); c.quadraticCurveTo(e.x, e.y + 11 * k, e.x + hw, e.y); c.stroke();
+                    c.globalAlpha /= Math.min(1, e.seen * 4);
                 }
-                // (a fine line along its other side only, as Juan draws it: on the hatched side the fur is its edge)
-                c.strokeStyle = ink; c.lineWidth = 6 * k; c.lineJoin = 'round'; c.lineCap = 'round';
-                c.beginPath();
-                // (from its top round its right side to its bottom: u from -0.6 PI to 0.6 PI)
-                for (let j = -12; j <= 12; j++) { const q = edge[(j + 40) % 40]; j > -12 ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y); }
-                c.stroke();
-                c.lineCap = 'round'; c.lineWidth = 7 * k;
-                for (let i = 0; i < 14; i++) {
-                    const u = Math.PI * (0.58 + 0.84 * i / 13), lat = F.lat + F.h * Math.sin(u), lon = F.w * Math.cos(u);
-                    const p0 = rim(lat, lon - 0.06), p1 = rim(lat, lon + 0.16 + 0.05 * (i % 2));
-                    if (p0.z < 0 && p1.z < 0) continue;
-                    c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y); c.stroke();
+                const mk = at(-0.02, -0.02);
+                if (mk.seen > 0.1) {
+                    const w = 8 * k * mk.w;
+                    c.lineWidth = 5 * k;
+                    c.beginPath(); c.moveTo(mk.x - w, mk.y); c.lineTo(mk.x + w, mk.y); c.moveTo(mk.x, mk.y - 8 * k); c.lineTo(mk.x, mk.y + 8 * k); c.stroke();
+                    for (const [ox, oy] of [[-12, -11], [-7, -16]]) { c.beginPath(); c.arc(mk.x + ox * k * mk.w, mk.y + oy * k, 3 * k, 0, Math.PI * 2); c.fill(); }
                 }
-                // its eyes (closed arcs, the big one; dots that blink, the small one) and the mark on its forehead
-                const seen = (q) => q.z > 0;
-                if (big) {
-                    for (const side of [-1, 1]) {
-                        const e0 = on(-0.33, side * 0.3 - 0.13, 1.03), e1 = on(-0.43, side * 0.3, 1.03), e2 = on(-0.33, side * 0.3 + 0.13, 1.03);
-                        if (!seen(e1)) continue;
-                        c.beginPath(); c.moveTo(e0.x, e0.y); c.quadraticCurveTo(e1.x, e1.y + 6 * k, e2.x, e2.y); c.stroke();
-                    }
-                    const mk = on(0.05, -0.04, 1.03), mk2 = on(0.05, 0.06, 1.03);
-                    if (seen(mk)) {
-                        const w = Math.abs(mk2.x - mk.x) * 0.8 + 2 * k;
-                        c.lineWidth = 5 * k;
-                        c.beginPath(); c.moveTo(mk.x - w, mk.y); c.lineTo(mk.x + w, mk.y); c.moveTo(mk.x, mk.y - 9 * k); c.lineTo(mk.x, mk.y + 9 * k); c.stroke();
-                        c.fillStyle = ink;
-                        for (const [ox, oy] of [[-12, -12], [-7, -17]]) { c.beginPath(); c.arc(mk.x + ox * k * Math.max(0.3, front), mk.y + oy * k, 3 * k, 0, Math.PI * 2); c.fill(); }
-                    }
-                } else {
-                    const shut = ((t + ph * 3) % 4.3) < 0.14 && a > 0.5 ? 0.15 : 1;
-                    c.fillStyle = ink;
-                    for (const side of [-1, 1]) {
-                        const e = on(-0.3, side * 0.2, 1.03), e2 = on(-0.3, side * 0.2 + 0.1, 1.03);
-                        if (!seen(e)) continue;
-                        c.beginPath(); c.ellipse(e.x, e.y, Math.max(2, Math.abs(e2.x - e.x) * 0.9), 9 * k * shut, 0, 0, Math.PI * 2); c.fill();
-                    }
+            } else {
+                const shut = ((t + ph * 3) % 4.3) < 0.14 && a > 0.5 ? 0.15 : 1;
+                for (const side of [-1, 1]) {
+                    const e = at(side * 0.22, 0.25);
+                    if (e.seen < 0.1) continue;
+                    c.beginPath(); c.ellipse(e.x, e.y, 8 * k * e.w, 9 * k * shut, 0, 0, Math.PI * 2); c.fill();
                 }
             }
             c.restore();
