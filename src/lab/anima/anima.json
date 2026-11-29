@@ -215,6 +215,50 @@
    "fill": true,
    "paint": true
   },
+  "anTree": {
+   "box": [
+    1618,
+    622,
+    693,
+    846
+   ],
+   "unit": 0.8582,
+   "fill": true,
+   "paint": true
+  },
+  "anSunFan": {
+   "box": [
+    75,
+    1048,
+    506,
+    465
+   ],
+   "unit": 0.8582,
+   "fill": true,
+   "paint": true
+  },
+  "anLightFlower": {
+   "box": [
+    1545,
+    1113,
+    303,
+    339
+   ],
+   "unit": 0.8582,
+   "fill": true,
+   "paint": true
+  },
+  "anPalm": {
+   "box": [
+    2279,
+    352,
+    583,
+    1119
+   ],
+   "unit": 0.8582,
+   "fill": true,
+   "paint": true
+  },
   "anFrond": {
    "box": [
     996,

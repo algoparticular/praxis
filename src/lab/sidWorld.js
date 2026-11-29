@@ -103,7 +103,7 @@ const BACK = { fire_foxLeft: 30 };
 const SPORES = new Set(['shrooms', 'shroom', 'grove', 'mushrooms', 'caps', 'bloom0', 'bloom1', 'bloom2', 'bloom3', 'bloom4',
     'pondFern', 'pondTuft0', 'pondTuft1', 'pondTuft2', 'pondSprout', 'pondShrooms']);
 const BLOCKS = new Set(['pebbleGrass', 'pebbleFlat', 'cairn', 'grove', 'stack', 'trRocks', 'trCairn', 'anStones']);
-const TALL = new Set(['fern', 'fernSmall', 'cairn', 'grove', 'grPalm']);
+const TALL = new Set(['fern', 'fernSmall', 'cairn', 'grove', 'grPalm', 'anTree', 'anPalm']);
 const CURLS = ['pacCurl0', 'pacCurl1', 'pacCurl2', 'pacCurl3', 'pacCurl4', 'pacCurl5', 'pacCurl6'];
 // Seeds: now and then one lies on the ground (SEED_CHANCE of the stretches), of the card of the zone where it lies; he
 // picks it up as he walks over it, and sitting in lotus away from the places he plants one in front of him. What it
@@ -192,14 +192,14 @@ function maze() {
 // the seed's shape (seedShape.js: a seed with a particle of light inside it, until the illustrator draws it)
 const SEED_PATHS = typeof Path2D === 'undefined' ? null : { outline: new Path2D(SEED_OUTLINE), seam: new Path2D(SEED_SEAM) };          // (how big a seed is drawn: big enough to be seen from afar)
 // (Juan's plants, drawn at Sid's own size, grow up to a little more than the size he drew them: scale 0.6 of a most
-// of 2, `mostOf`, as he drew them after some nine steps; the few still cut out of the cards' scenes grow as big as
-// their pictures allow, a little past sharp, so the garden is of one size: 29/11/2026)
+// of 2, `mostOf`, as he drew them after some nine steps, so the garden is of one size: 29/11/2026; only Transformación's
+// fern is still cut out of its card, as big as its picture allows)
 const SEED_PLANTS = {
-    ciclos: [['fan0', 1.29, 0.35], ['fan1', 1.29, 0.35], ['fan2', 1.29, 0.35], ['fan3', 1.29, 0.35]],
+    ciclos: [['anSunFan', 0.6, 0.35], ['anTree', 0.6, 0.12]],
     metta: [['anLantern', 0.6, 0.4], ['anFan', 0.6, 0.35]],
-    upekkha: [['anPondShrooms', 0.6, 0], ['pondTuft0', 1.53, 0.5], ['pondTuft2', 1.53, 0.5]],
+    upekkha: [['anPondShrooms', 0.6, 0], ['anLightFlower', 0.6, 0.5]],
     paciencia: [['anCurls', 0.6, 0.5], ['anFrond', 0.6, 0.45]],
-    gratitud: [['anTurq', 0.6, 0.4], ['grPalm', 0.72, 0.3]],
+    gratitud: [['anTurq', 0.6, 0.4], ['anPalm', 0.6, 0.3]],
     // (its snake plant and its reddish mushrooms, Juan's, in place of the fire's mushrooms and Desafío's pink caps)
     celebracion: [['anTongue', 0.6, 0.35], ['anShrooms', 0.6, 0]],
     // (the young fern that grows out of Transformación's great seed, with its little light: FERN_LIGHT)

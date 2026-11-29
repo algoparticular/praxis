@@ -12,9 +12,10 @@
 // the hairs of the Samas) stay empty. The colours are not hers: chosen here (Samas's orange, the cards' colours of the
 // plants), to change here.
 // The originals are not kept in the repo once converted (they are in its history: the first set in commit 5888fc7,
-// the second, originales/anima/anima 2, in 6afde88; Aura, in the same upload, waits in originales/aura to be animated).
+// the second, originales/anima/anima 2, in 6afde88, the third, originales/anima 3, in 83ad898; Aura and Vulpes, in the
+// same uploads, wait in originales/aura and originales/vulpes to be animated).
 // Usage: git checkout 5888fc7 -- originales/anima && git checkout 6afde88 -- 'originales/anima/anima 2' &&
-// node scripts/convert-lab-anima.mjs
+// git checkout 83ad898 -- 'originales/anima 3' && node scripts/convert-lab-anima.mjs
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +23,7 @@ import sharp from 'sharp';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const source = path.join(root, 'originales', 'anima');
+const sourceOf = (from) => (from === 'anima 3' ? path.join(root, 'originales', 'anima 3') : path.join(source, from ?? ''));
 const target = path.join(root, 'src', 'lab', 'anima');
 const SCALE = 0.75;           // the drawing at 2880 x 1620: a pixel of it is 0.86 px of the world, sharp up to 1.5 times
 const UNIT = 708 / (1100 * SCALE);   // world px a pixel of the pictures (Sid: 1100 px in the drawing, 708 in his world)
@@ -72,6 +74,13 @@ const PIECES = {
     anCurls: { from: 'anima 2', layers: [11, 12, 13, 14, 15, 16], smallest: Infinity },   // (only line: its curls are not to be painted)
     anTurq: { from: 'anima 2', layers: [20, 21], fills: { 20: '#9EE0DA' }, gap: 1, smallest: 10 },
     anTongue: { from: 'anima 2', layers: [22, 23], fill: '#D3CFF0', gap: 1, smallest: 10, lids: { 22: [[12, 436, 228, 436]] } },
+    // Juan's third set (originales/anima 3, `from`): Ciclos's little tree (a second plant for its card), and, in place of
+    // the ones still cut out of the cards, Ciclos's dusk fan, Upekkha's light flower and Gratitud's palm with its light
+    anTree: { from: 'anima 3', layers: [4, 5], fills: { 5: '#BFE0C4', 4: '#EBD3AE' }, gap: 1, smallest: 10,
+        lids: { 5: [[270, 476, 396, 468]], 4: [[283, 438, 390, 438], [230, 830, 480, 834]] } },   // (its crown closed over the trunk, its trunk at both ends)
+    anSunFan: { from: 'anima 3', layers: [6, 7], fill: '#F6B9A4', gap: 1, smallest: 10 },
+    anLightFlower: { from: 'anima 3', layers: [8, 9], fill: '#FCE49C', gap: 1, smallest: 8, only: [[183, 31]] },   // (only its light)
+    anPalm: { from: 'anima 3', layers: [10, 11, 12], fill: '#FCE49C', gap: 1, smallest: 8, only: [[269, 57]] },   // (only its little light)
     anFrond: { layers: [1, 2, 3, 4, 5], fill: '#F5B1AC', gap: 1, smallest: 10 },
 };
 
@@ -80,7 +89,7 @@ const W = Math.round(3840 * SCALE), H = Math.round(2160 * SCALE);
 
 // a layer: its ink (0..1) over the whole scaled drawing
 async function layer(n, from = '') {
-    const { data } = await sharp(path.join(source, from, `Ilustración_sin_título-${n}.png`)).resize(W, H).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const { data } = await sharp(path.join(sourceOf(from), `Ilustración_sin_título-${n}.png`)).resize(W, H).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     const ink = new Float32Array(W * H);
     for (let i = 0; i < W * H; i++) {
         const dark = 1 - (data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2]) / 3 / 255;
