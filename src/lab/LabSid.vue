@@ -17,6 +17,7 @@ import { FRAGMENTS, PARAGRAPHS } from './story.js';
 import { HERBARIUM, kindOf } from './herbarium.js';
 import { CONSTELLATIONS } from './constellations.js';
 import Rulito from '../components/Rulito.vue';
+import SidHead from './house/SidHead.vue';
 import { play, setCardChord, setHush, vibrate } from '../composables/useSound.js';
 import { chordFor } from '../data/cardChords.js';
 import { gardenNote } from '../audio/synth.js';
@@ -934,6 +935,33 @@ function drawSamasLight(c) {
     c.restore();
 }
 const SAMAS_RGB = [244, 132, 76];                  // (their chakra's colour, the sacral: chakraColors.js)
+// The compass back to him, as a game's marker for what is off the screen: while one plays the Samas and he is out of
+// sight, his head (eyes shut, meditating) floats on the frosted glass at the edge of the screen on the way to him, a
+// little point on its rim pointing at him; a touch on it walks them to him. In sight, it goes
+const compass = reactive({ on: false, ink: CICLOS.ink, white: CICLOS.white });
+const compassEl = ref(null);
+const COMPASS = { r: 30, edge: 18, top: 96, bottom: 150 };   // (its radius; and how far it keeps from the screen's edges, the header and the seed)
+function placeCompass() {
+    const el = compassEl.value, W = view.w, H = view.h, p = sidOnScreen;
+    const inSight = p.x > 0 && p.x < W && p.y > view.top && p.y < H;
+    const on = playingSamas() && !inSight;
+    if (compass.on !== on) compass.on = on;
+    if (!on || !el) return;
+    if (compass.ink !== INK) compass.ink = INK;
+    if (compass.white !== FILL) compass.white = FILL;
+    // (from the middle of the screen towards him, to where that line meets the box it keeps inside)
+    const m = COMPASS.edge + COMPASS.r, x0 = m, x1 = W - m, y0 = view.top + COMPASS.top, y1 = H - COMPASS.bottom;
+    const cx = W / 2, cy = (y0 + y1) / 2, dx = p.x - cx, dy = p.y - cy;
+    const k = Math.min(dx ? (dx > 0 ? x1 - cx : x0 - cx) / dx : Infinity, dy ? (dy > 0 ? y1 - cy : y0 - cy) / dy : Infinity);
+    const x = cx + dx * k, y = cy + dy * k, angle = Math.atan2(dy, dx);
+    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    el.style.setProperty('--angle', `${angle.toFixed(3)}rad`);
+}
+function compassTap() {
+    if (!playingSamas()) return;
+    walkTo(state.x + (Math.sign(samas.x - state.x) || 1) * 200, state.d);
+    state.mark = { ...samas.target, t: 0 };
+}
 
 // --- His body as he is now: a point of the drawing (u, v) -> the world ---
 function frame() {
@@ -1906,6 +1934,7 @@ function draw() {
     const base = c.getTransform().transformPoint({ x: f.root.x, y: state.ground });
     Object.assign(sowAt, { heart: { x: heart.x / view.dpr, y: heart.y / view.dpr }, base: { x: base.x / view.dpr, y: base.y / view.dpr }, size: depth * view.k });
     if (thought.on) placeThought();
+    placeCompass();
 
     // The rulito over his head (its canvas is bigger than the glyph, 32 x 86, by 14 all round, for its glow)
     if (state.rul && rulito.value) {
@@ -2042,6 +2071,11 @@ onBeforeUnmount(() => {
         <Transition name="portal">
             <HideSeek v-if="house.open" @close="closeHouse" @played="house.played = true" />
         </Transition>
+        <!-- the way back to him while one plays the Samas (placeCompass) -->
+        <button v-show="compass.on" ref="compassEl" class="compass glass" :aria-label="$i18n.locale === 'en' ? 'Back to Sid' : 'Volver a Sid'" @pointerdown.stop @click="compassTap">
+            <span class="compass-point"></span>
+            <SidHead class="compass-head" :ink="compass.ink" :white="compass.white" closed />
+        </button>
         <!-- the app's own header: back on the left, the sound and the menu on the right -->
         <!-- (in a card opened here, the labyrinth takes the corner of the back arrow: back into the world) -->
         <Header :hasBack="portal.card == null && !story.open && !house.open" :hasWorld="portal.card != null || story.open || house.open" :hasMenu="true" @world="house.open ? closeHouse() : story.open ? closeStory() : closePortal()" />
@@ -2492,6 +2526,53 @@ canvas {
     box-shadow: 0 0 4px 1px #FFFDF4, 0 0 12px 4px var(--glow, #FFF4D6), 0 0 26px 8px rgba(255, 240, 200, 0.35);
     mix-blend-mode: screen;
 }
+/* the compass back to Sid (placeCompass): a round of the app's frosted glass with his head in it, moved along the
+   screen's edges towards him, a little cream point on its rim pointing at him; it breathes softly */
+.compass {
+    position: absolute;
+    left: -30px;
+    top: -30px;
+    width: 60px;
+    height: 60px;
+    padding: 0;
+    margin: 0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(20, 50, 70, 0.26);
+    border: 1px solid rgba(247, 248, 241, 0.35);
+    box-shadow: 0 4px 24px rgba(20, 50, 70, 0.18), 0 0 18px rgba(244, 132, 76, 0.35);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    will-change: transform;
+}
+.compass-head {
+    width: 38px;
+    height: 46px;
+    animation: compass-breathe 4s ease-in-out infinite;
+}
+.compass-point {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0;
+    height: 0;
+    border-top: 7px solid transparent;
+    border-bottom: 7px solid transparent;
+    border-left: 11px solid #F7F8F1;
+    filter: drop-shadow(0 0 3px rgba(20, 50, 70, 0.4));
+    transform: rotate(var(--angle, 0rad)) translate(34px, -50%);
+    transform-origin: 0 0;
+}
+@keyframes compass-breathe {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .compass-head { animation: none; }
+}
+
 /* the notebook's button: as the seed's, smaller (the app's frosted glass, a little darkened, a cream line round it),
    to its right, its middle level with the seed's; the notebook in cream; while something new waits to be seen it
    breathes a soft glow */
