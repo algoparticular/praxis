@@ -197,7 +197,7 @@ const SEED_PATHS = typeof Path2D === 'undefined' ? null : { outline: new Path2D(
 const SEED_PLANTS = {
     ciclos: [['fan0', 1.29, 0.35], ['fan1', 1.29, 0.35], ['fan2', 1.29, 0.35], ['fan3', 1.29, 0.35]],
     metta: [['anLantern', 0.6, 0.4], ['anFan', 0.6, 0.35]],
-    upekkha: [['anPondShrooms', 0.6, 0], ['pondTuft0', 1.53, 0.5], ['pondTuft2', 1.53, 0.5], ['pondSprout', 1.53, 0.6]],
+    upekkha: [['anPondShrooms', 0.6, 0], ['pondTuft0', 1.53, 0.5], ['pondTuft2', 1.53, 0.5]],
     paciencia: [['anCurls', 0.6, 0.5], ['anFrond', 0.6, 0.45]],
     gratitud: [['anTurq', 0.6, 0.4], ['grPalm', 0.72, 0.3]],
     // (its snake plant and its reddish mushrooms, Juan's, in place of the fire's mushrooms and Desafío's pink caps)

@@ -9,8 +9,8 @@ export const HERBARIUM = [
     { id: 'lantern', card: 'metta', es: 'Farolito', en: 'Little lantern', pictures: ['anLantern', 'bloom0', 'bloom1', 'bloom2', 'bloom3', 'bloom4'], show: 'anLantern' },
     { id: 'pinkFan', card: 'metta', es: 'Abanico rosado', en: 'Pink fan', pictures: ['anFan'], show: 'anFan' },
     { id: 'pondShroom', card: 'upekkha', es: 'Hongo del estanque', en: 'Pond mushroom', pictures: ['anPondShrooms', 'shrooms', 'shroom'], show: 'anPondShrooms' },
-    { id: 'lightFlower', card: 'upekkha', es: 'Flor de luz', en: 'Light flower', pictures: ['pondTuft0', 'pondTuft2'], show: 'pondTuft2' },
-    { id: 'pondSprout', card: 'upekkha', es: 'Brote del estanque', en: 'Pond sprout', pictures: ['pondSprout'], show: 'pondSprout' },
+    // (the pond's sprout left the herbarium, 29/11/2026: two plants a card; one planted before counts as a light flower)
+    { id: 'lightFlower', card: 'upekkha', es: 'Flor de luz', en: 'Light flower', pictures: ['pondTuft0', 'pondTuft2', 'pondSprout'], show: 'pondTuft2' },
     { id: 'curl', card: 'paciencia', es: 'Pasto en rulo', en: 'Curling grass', pictures: ['anCurls', 'pacCurl0', 'pacCurl1', 'pacCurl2', 'pacCurl3', 'pacCurl4', 'pacCurl5', 'pacCurl6'], show: 'anCurls' },
     { id: 'frond', card: 'paciencia', es: 'Fronda', en: 'Frond', pictures: ['anFrond'], show: 'anFrond' },
     { id: 'palePlant', card: 'gratitud', es: 'Abanico turquesa', en: 'Turquoise fan', pictures: ['anTurq', 'grPlant'], show: 'anTurq' },
