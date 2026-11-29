@@ -35,6 +35,9 @@ const pages = [
     { path: '/oracle', name: 'oracle', expect: '.content' },
     { path: '/oracleTheNine', name: 'oracle the nine', expect: '.content' },
     { path: '/share/3', name: 'share', expect: '#share' },
+    { path: '/sid', name: 'sid', expect: '.labRoot', draws: true },
+    // (the hide and seek in Gratitud's house, opened straight away: house/HideSeek.vue)
+    { path: '/sid?casa', name: 'sid house', expect: '.house canvas' },
     { path: '/there-is-no-such-page', name: 'not found', expect: '.content' },
 ];
 const cardPages = cards.map((card) => ({ path: `/card/${card.id}`, name: `card ${card.id}`, expect: '.cardWrapper .stage', card: card.id, draws: sceneCards.includes(card.id) }));
@@ -78,6 +81,14 @@ const visit = async (context, label, page, webgl) => {
         // a picture, script or style that comes back as HTML is a file that is missing
         else if (response.request().resourceType() !== 'document' && (response.headers()['content-type'] ?? '').includes('text/html')) {
             found.push(`missing file (answered with the page instead): ${url.replace(ORIGIN, '')}`);
+        }
+        // A picture or sound of public/ asked for without its folder's fingerprint (src/assetUrl.js) would be kept by
+        // the service worker's old rule and asked about on every visit: every place that loads one goes through
+        // assetUrl
+        const { pathname, searchParams } = new URL(url);
+        if ((/^\/assets\/[^/]+\/.+\.(webp|jpg|png|mp3)$/.test(pathname) || /^\/cards\/.+\.(webp|jpg|png)$/.test(pathname))
+            && !searchParams.has('v')) {
+            found.push(`picture without its fingerprint (use assetUrl): ${pathname}`);
         }
     });
     try {

@@ -1,16 +1,22 @@
 <script setup>
-    import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
+    import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
     import { useRoute, useRouter } from 'vue-router';
     import Menu from './Menu.vue';    
     import { soundOn, toggleSound } from '../composables/useSound.js';
+    import { menuOpen } from '../composables/menuOpen.js';
 
     const props = defineProps({
         hasBack: Boolean,
         hasMenu: Boolean,
-        hasDeck: Boolean
+        hasDeck: Boolean,
+        // the labyrinth: back to the lab's world from a card opened there
+        hasWorld: Boolean
     });
+    const emit = defineEmits(['world']);
 
     const showMenu = ref(false);
+    // (told to the page under it: a game pauses while the menu is open)
+    watch(showMenu, (open) => { menuOpen.value = open; });
 
     //The header stays on top while scrolling. Its icons are light, so it steps aside when the cream footer reaches the top.
     const tucked = ref(false);
@@ -26,6 +32,7 @@
         checkFooter();
     });
     onBeforeUnmount(() => {
+        menuOpen.value = false;
         window.removeEventListener('scroll', checkFooter);
         window.removeEventListener('resize', checkFooter);
     });
@@ -89,6 +96,7 @@
     <header :class="{ tucked }">
         <div class="navContainer">
             <button v-if="props.hasBack" class="back" :aria-label="$t('nav.back')" @click="handleBack()"></button>
+            <button v-if="props.hasWorld" class="world" :aria-label="$t('nav.world')" @click="emit('world')"></button>
             <button v-if="props.hasDeck" class="deck" :class="{ nine: fromNine }" :aria-label="fromNine ? $t('praxis.theNine') : $t('praxis.fullDeck')" @click="handleGoToDeck()"></button>
             <!-- The brand mark takes the left corner on the pages with nowhere to go back to (the landing),
                  so every header has the same shape: the way out on the left, the tools on the right -->
@@ -106,7 +114,8 @@
                     @langChanged="handleLangChanged"
                     :hasHome="true"
                     :hasFullDeck="true"
-                    :hasAudio="true"/>
+                    :hasAudio="true"
+                    :hasWorld="true"/>
             </div>
         </Transition>
         <div class="navContainer right">
@@ -126,7 +135,7 @@
         justify-content: space-between;
         align-items: center;
         position: fixed;
-        top: 0;
+        top: env(safe-area-inset-top, 0px);     /* (below the clock when opened from the Home Screen; 0 elsewhere) */
         left: 0;
         z-index: 11;
         width: 96vw;
@@ -178,20 +187,87 @@
         justify-content: center;        
     }
 
+    /* The menu must read over any page, the darkest card or the lightest (Tu verdad, cream on cream): over the frosted
+       glass a veil of the navy, so its cream words are at least 4.5:1 even over white */
+    #menuOverlay {
+        background-color: rgba(20, 50, 70, 0.68);
+    }
+
     #menuOverlay nav {
         gap: 56px;
     }
 
-    #menuOverlay nav a,
-    #menuOverlay nav #languageSelect label,
-    #menuOverlay nav #languageSelect span {
+    /* over the veil the navy cannot mark things: a hovered word with a fine line, the language chosen bright in cream
+       (glowing a little, as the sliders' thumbs) and the other faint, and the sliders fill in cream */
+    #menuOverlay nav a:hover {
+        color: #F7F8F1;
+        text-decoration: underline 1px;
+        text-underline-offset: 6px;
+    }
+
+    #menuOverlay #languageSelect label:hover {
+        color: #F7F8F1;
+        opacity: 0.8;
+    }
+
+    #menuOverlay #languageSelect label.active {
+        color: #F7F8F1;
+        text-shadow: 0 0 12px rgba(247, 248, 241, 0.75);
+    }
+
+    #menuOverlay #audioMixer input[type="range"]::-webkit-slider-runnable-track {
+        background: linear-gradient(to right, #F7F8F1 var(--fill), rgba(247, 248, 241, 0.3) var(--fill));
+    }
+
+    #menuOverlay #audioMixer input[type="range"]::-moz-range-track {
+        background: rgba(247, 248, 241, 0.3);
+    }
+
+    /* the sound switch beside the open menu stays in cream over the veil (its navy "active" icons were for a light glass) */
+    header #soundButton.active {
+        background-image: url('../assets/icon/Sound.svg');
+        filter: drop-shadow(0px 2px 3px rgba(20, 51, 72, 0.56));
+    }
+
+    header #soundButton.off.active {
+        background-image: url('../assets/icon/SoundOff.svg');
+    }
+
+    /* and the menu's own button, its X to close it, in cream too */
+    header #menuButton.active {
+        background-image: url('../assets/icon/MenuClose.svg');
+        filter: drop-shadow(0px 2px 3px rgba(20, 51, 72, 0.56));
+    }
+
+    #menuOverlay #audioMixer input[type="range"]::-moz-range-progress {
+        background: #F7F8F1;
+    }
+
+    #menuOverlay nav a {
         font-size: 32px;
+    }
+
+    /* the language's two letters, in the menu's own hand */
+    #menuOverlay nav #languageSelect {
+        gap: 28px;
+    }
+
+    #menuOverlay nav #languageSelect label {
+        font-size: 28px;
+        letter-spacing: 0.04em;
     }
 
     button.deck {
         background-repeat: no-repeat;
         background-color: transparent;
         background-image: url('../assets/icon/deck.svg');
+        filter: drop-shadow(0px 2px 3px rgb(199, 190, 142));
+    }
+
+    button.world {
+        background-repeat: no-repeat;
+        background-color: transparent;
+        background-image: url('../assets/icon/Lab.svg');
         filter: drop-shadow(0px 2px 3px rgb(199, 190, 142));
     }
 

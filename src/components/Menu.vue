@@ -1,5 +1,6 @@
 <script setup>
-    import { onMounted } from 'vue';
+    import { onMounted, ref } from 'vue';
+    import { resetMemory } from '../lab/worldMemory.js';
     import { track } from '../analytics.js';
     import { musicVolume, effectsVolume, setMusicVolume, setEffectsVolume, play } from '../composables/useSound.js';
 
@@ -8,7 +9,30 @@
         hasFullDeck: Boolean,
         // the volume sliders belong to the navigation menu only: the footer shows this same menu without them
         hasAudio: Boolean,
+        // the labyrinth into Sid's world, alone at the bottom: the navigation menu only (the footer has its own)
+        hasWorld: Boolean,
     });
+
+    // A hidden gesture to start Sid's world again, as on a first visit: holding the labyrinth down (WORLD_RESET_HOLD ms;
+    // it lights up as it is held) asks, and yes forgets what the world kept (what was sown, the story found, the seeds and
+    // what was learned; the language and the volumes stay). A quick touch still goes into the world
+    const WORLD_RESET_HOLD = 3000;
+    const holding = ref(false);
+    let holdTimer = 0, held = false;
+    const holdStart = (ask) => {
+        held = false; holding.value = true;
+        clearTimeout(holdTimer);
+        holdTimer = setTimeout(() => {
+            held = true; holding.value = false;
+            if (!window.confirm(ask)) return;
+            track('world_reset');
+            resetMemory();
+            window.location.replace('/sid');
+        }, WORLD_RESET_HOLD);
+    };
+    const holdEnd = () => { clearTimeout(holdTimer); holding.value = false; };
+    // (a long hold is not a touch to go in)
+    const goToWorld = () => { if (held) { held = false; return; } navigate('/sid'); };
 
     const emit = defineEmits(['navigate','langChanged']); 
 
@@ -51,13 +75,16 @@
             </label>
         </div>
 
-        <div id="languageSelect">
+        <!-- the language: its two letters, the chosen one bright and the other faint -->
+        <div id="languageSelect" role="radiogroup" aria-label="Idioma / Language">
             <input type="radio" id="lang-es" value="es" v-model="$i18n.locale" @change="langChanged($i18n.locale)"/>
-            <label for="lang-es" :class="{active: $i18n.locale == 'es'}">Español</label>
-            <span>|</span>
+            <label for="lang-es" lang="es" title="Español" aria-label="Español" :class="{active: $i18n.locale == 'es'}">ES</label>
             <input type="radio" id="lang-en" value="en" v-model="$i18n.locale" @change="langChanged($i18n.locale)"/>
-            <label for="lang-en" :class="{active: $i18n.locale == 'en'}">English</label>
+            <label for="lang-en" lang="en" title="English" aria-label="English" :class="{active: $i18n.locale == 'en'}">EN</label>
         </div>
+
+        <a v-if="props.hasWorld" class="world" :class="{ holding }" href="/sid" :aria-label="$t('nav.lab')" :title="$t('nav.lab')" @click.prevent="goToWorld"
+            @pointerdown="holdStart($t('nav.worldResetAsk'))" @pointerup="holdEnd" @pointerleave="holdEnd" @pointercancel="holdEnd" @contextmenu.prevent></a>
 
     </nav>
 </template>
@@ -171,6 +198,67 @@
         outline-offset: 4px;
     }
 
+    /* the labyrinth into Sid's world: only its icon, in cream, centred under everything; touched or hovered it glows.
+       The icon is a mask on ::before and the glow a filter on the link round it: a mask clips its own element's shadow */
+    nav a.world {
+        position: relative;
+        display: block;
+        flex: 0 0 auto;
+        width: 40px;
+        min-width: 40px;
+        height: 40px;
+        margin-top: 4px;
+        filter: drop-shadow(0 0 0 rgba(255, 240, 200, 0));
+        transition: filter 250ms ease-out, transform 250ms ease-out;
+        /* held down (the hidden gesture to start the world again) no callout, no selection, no tap highlight and not
+           the green ring every link gets on focus (style.scss): it only glows */
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        outline: none;
+    }
+
+    nav a.world::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-color: #F7F8F1;
+        -webkit-mask: url('../assets/icon/Lab.svg') center / contain no-repeat;
+        mask: url('../assets/icon/Lab.svg') center / contain no-repeat;
+    }
+
+    nav a.world:focus {
+        box-shadow: none;
+        outline: none;
+    }
+
+    /* held down (the hidden gesture to start the world again), it lights up slowly until it asks */
+    nav a.world {
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+
+    nav a.world.holding {
+        filter: drop-shadow(0 0 14px rgba(255, 240, 200, 1));
+        transform: scale(1.18);
+        transition: filter 3s ease-in, transform 3s ease-in;
+    }
+
+    nav a.world:hover,
+    nav a.world:focus-visible {
+        filter: drop-shadow(0 0 8px rgba(247, 248, 241, 0.9));
+        transform: scale(1.06);
+    }
+
+    /* it lights up slowly until it asks */
+    nav a.world.holding {
+        filter: drop-shadow(0 0 6px rgba(255, 244, 214, 1)) drop-shadow(0 0 16px rgba(255, 236, 190, 0.9));
+        transform: scale(1.18);
+        transition: filter 3s ease-in, transform 3s ease-in;
+    }
+
     a.logout {
         color: #363636;
     }
@@ -191,6 +279,11 @@
 
     #languageSelect label.active {
         color: #143246;
+    }
+
+    /* the language not chosen, faint */
+    #languageSelect label:not(.active) {
+        opacity: 0.45;
     }
 
     #languageSelect span {

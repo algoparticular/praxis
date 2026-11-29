@@ -27,7 +27,8 @@
         "nav": {
             "home": "Home",
             "praxis": "The Oracle",
-            "lab": "Sid's lab",
+            "lab": "Sid",
+            "world": "Back to the world",
             "deck": "The cards",
             "back": "Back",
             "sound": "Sound",
@@ -35,7 +36,8 @@
             "soundOff": "Sound off",
             "audio": "Audio",
             "music": "Music",
-            "effects": "Effects"
+            "effects": "Effects",
+            "worldResetAsk": "Start Sid's world again? What you sowed, the story you found and your seeds are forgotten, as if it were the first time."
         },
         "about": {
             "oracleAuthor": "Belén Brito",
@@ -86,6 +88,10 @@
         "sound": {
             "mute": "Mute sound",
             "unmute": "Turn sound on"
+        },
+        "world": {
+            "offline": "Offline, but in touch with yourself. Sid is waiting on the other side of the signal.",
+            "back": "Back"
         }
     }
 }

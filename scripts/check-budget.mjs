@@ -28,9 +28,12 @@ for (const { file, rel } of scripts) {
     const name = path.basename(rel);
     // Only the parts of three.js listed in src/three.js
     if (/^three-/.test(name)) check(`JS ${name} (three.js)`, gzipKb(file), 150);
-    else if (/^index-/.test(name)) check(`JS ${name} (the app)`, gzipKb(file), 165);
+    // (166: the fingerprints of public/'s folders, src/assetUrl.js, 26/11/2026)
+    else if (/^index-/.test(name)) check(`JS ${name} (the app)`, gzipKb(file), 167);
     // PostHog's SDK: fetched after the app is idle, and only when a key is configured (src/analytics.js)
     else if (/^module-/.test(name)) check(`JS ${name} (PostHog)`, gzipKb(file), 115);
+    // Sid's world: the puppet, the world drawn in code and its seeds and plants, in one chunk loaded only at /sid (58: the Bitácora's labyrinths and the frases kept apart, 22/11/2026)
+    else if (/^LabSid-/.test(name)) check(`JS ${name} (Sid's world)`, gzipKb(file), 58);
     else check(`JS ${name}`, gzipKb(file), 40);
 }
 
@@ -69,11 +72,14 @@ group('Transformación layers', (rel) => rel.startsWith('assets/transformacion/'
 group('Esperanza layers', (rel) => rel.startsWith('assets/esperanza/'), { each: 100, total: 250 });
 group('Metta layers', (rel) => rel.startsWith('assets/metta/'), { each: 100, total: 350 });
 group('Paciencia layers', (rel) => rel.startsWith('assets/paciencia/'), { each: 320, total: 750 });
+// The vibraphone of the bowls (scripts/make-vibraphone.mjs), fetched only when the sound is turned on
+group('Vibraphone', (rel) => rel.startsWith('assets/sound/vibraphone/'), { each: 55, total: 320 });
 group('Deck thumbnails', (rel) => /^cards\/thumb\/\d+\.webp$/.test(rel), { each: 70, total: 650 });
 group('Card illustrations', (rel) => /^cards\/\d+\.webp$/.test(rel), { each: 900, total: 9500 });
 // What phones and most screens load (pictureUrl in src/data/cards.js; npm run thumbs makes them)
 group('Card illustrations 1440', (rel) => /^cards\/1440\/\d+\.webp$/.test(rel), { each: 450, total: 4600 });
 group('Share pictures', (rel) => /^og\/\d+\.jpg$/.test(rel), { each: 200, total: 2300 });
+group('Install screenshots', (rel) => rel.startsWith('screenshots/'), { each: 150, total: 350 });   // public/screenshots, the manifest's (shot-manifest.mjs)
 group('Other pictures', (rel) => /^assets\/(?!panna\/|khanti\/|creatividad\/|evolucion\/|sila\/|viriya\/|upekkha\/|addhitthana\/|paciencia\/|metta\/|esperanza\/|transformacion\/|perdon\/|fe\/|honestidad\/|gratitud\/|desafio\/|coraje\/|compromiso\/|sincronicidad\/|hogar\/|armonia\/|aceptacion\/|belleza\/|celebracion\/|ciclos\/|comunicacion\/|confianza\/)[\w-]+\/.*\.(webp|jpg|png)$/.test(rel), { each: 900, total: 4600 });
 
 const over = rows.filter((row) => row.value > row.limit);

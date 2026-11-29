@@ -1,11 +1,13 @@
-// Procedural sound for the whole app. Nothing is downloaded: every sound is synthesised with Web Audio.
-// It is meant to feel calm and open: a soft pad whose voices swell slowly, singing-bowl chimes on a
+// Sound for the whole app, made with Web Audio. Everything is synthesised except the bowls, which ring on six recorded
+// notes of a vibraphone (fetched only once the sound is turned on; see "The vibraphone" below).
+// It is meant to feel calm and open: a soft pad whose voices swell slowly, vibraphone chimes on a
 // pentatonic scale, the odd drop of water, all in a wide reverb. The app sounds in G major; inside a card
 // everything moves to that card's chord (src/data/cardChords.js). Every function takes the context
 // (a real or an offline one) so it can be rendered and checked without speakers.
 
 import { BASE_CHORD } from '../data/cardChords.js';
 import { INHALE, EXHALE } from '../composables/breathCurve.js';
+import { assetUrl } from '../assetUrl.js';
 
 const rand = (min, max) => min + Math.random() * (max - min);
 
@@ -46,9 +48,11 @@ export const chord = (name = BASE_CHORD) => {
     return {
         name,
         kind,
+        root,
         bass,
         voice,
         intervals: tones,
+        scale,
         // The tones from a register upwards, across a span of semitones
         tones: (from, span) => {
             const out = [];
@@ -124,8 +128,9 @@ export const createMaster = (ctx) => {
     return input;
 };
 
-// A singing bowl: a sine with two quiet partners, a soft attack and a long decay
-const bell = (ctx, out, time, frequency, duration, level) => {
+// A singing bowl: a sine with two quiet partners, a soft attack and a long decay. It is what every bowl sounded like
+// before the vibraphone, and still is until the recordings arrive, for the notes out of their reach and for the water
+const synthBell = (ctx, out, time, frequency, duration, level) => {
     [[1, 1, duration], [2, 0.14, duration * 0.55], [3.01, 0.05, duration * 0.3]].forEach(([ratio, share, length]) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -139,6 +144,68 @@ const bell = (ctx, out, time, frequency, duration, level) => {
         osc.start(time);
         osc.stop(time + length + 0.05);
     });
+};
+
+/* ---------- The vibraphone ---------- */
+
+// Every bowl rings on a vibraphone played with soft mallets: six recorded notes, one every fifth from F3 to E6
+// (public/assets/sound/vibraphone/<midi>.mp3, made by scripts/make-vibraphone.mjs from VCSL, public domain). Each note
+// is played by the nearest recording, retuned, and keeps the length and level the effect asked for, so the chords,
+// melodies and timing are the same as ever. The recordings (288 KB) are only fetched once the sound is turned on
+// (loadVibraphone, from useSound.js); until they arrive, and for a note more than a fourth beyond them, the
+// synthesised bowl plays instead.
+const VIBRAPHONE = [53, 60, 67, 74, 81, 88];
+const REACH = 5;                        // semitones a recording is stretched past the highest and lowest ones
+let vibraphone = null;                  // [{ midi, buffer, peak }] once loaded
+let loadingVibraphone = null;
+
+const decode = (ctx, data) => new Promise((resolve, reject) => {
+    // The callback form is the one older Safari has; newer browsers also return a promise
+    const promise = ctx.decodeAudioData(data, resolve, reject);
+    if (promise?.then) promise.then(resolve, reject);
+});
+
+export const loadVibraphone = (ctx, base = '/assets/sound/vibraphone/') => {
+    if (loadingVibraphone) return loadingVibraphone;
+    loadingVibraphone = Promise.all(VIBRAPHONE.map(async (midi) => {
+        const response = await fetch(assetUrl(`${base}${midi}.mp3`));
+        if (!response.ok) throw new Error(`${midi}.mp3: ${response.status}`);
+        const buffer = await decode(ctx, await response.arrayBuffer());
+        let peak = 0;
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
+        return { midi, buffer, peak: peak || 1 };
+    })).then((notes) => {
+        vibraphone = notes;
+        return true;
+    }).catch(() => {
+        // Without them the synthesised bowls go on; the next time the sound is turned on it tries again
+        loadingVibraphone = null;
+        return false;
+    });
+    return loadingVibraphone;
+};
+
+const bell = (ctx, out, time, frequency, duration, level) => {
+    const midi = 69 + 12 * Math.log2(frequency / 440);
+    if (!vibraphone
+        || midi < VIBRAPHONE[0] - REACH || midi > VIBRAPHONE[VIBRAPHONE.length - 1] + REACH) {
+        synthBell(ctx, out, time, frequency, duration, level);
+        return;
+    }
+    const note = vibraphone.reduce((best, each) => (Math.abs(each.midi - midi) < Math.abs(best.midi - midi) ? each : best));
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = note.buffer;
+    source.playbackRate.value = Math.pow(2, (midi - note.midi) / 12);
+    // The synthesised bowl peaks near 1.2 x level: the recording is brought to the same peak, rings on its own for half
+    // of what was asked and then fades
+    gain.gain.setValueAtTime((level * 1.2) / note.peak, time);
+    gain.gain.setTargetAtTime(0, time + duration * 0.55, duration * 0.22);
+    source.connect(gain);
+    gain.connect(out);
+    source.start(time);
+    source.stop(time + duration * 1.6 + 0.1);
 };
 
 // A drop of water: a sine that glides upwards, panned somewhere in the stereo field
@@ -350,7 +417,8 @@ export const ripple = (ctx, out, time, harmony, level = 1) => {
     osc.start(time);
     osc.stop(time + 1.5);
     swish(ctx, out, time, { from: 1200, to: 300, duration: 1.3, level: 0.03 * k, q: 0.8 });
-    bell(ctx, out, time + 0.03, hz(h.voice - 12), 3.6, 0.04 * k);
+    // The water keeps the synthesised bowl: it was preferred to the vibraphone here
+    synthBell(ctx, out, time + 0.03, hz(h.voice - 12), 3.6, 0.04 * k);
 };
 
 // Joining two lights (Pañña): the note of each light, one after the other, so a thread is a small interval and a network
@@ -416,6 +484,73 @@ export const resonate = (ctx, out, time, harmony, { step = 0 } = {}) => {
 // Out of time: only a small muted drop, nothing in the chord
 export const miss = (ctx, out, time) => drop(ctx, out, time, 0.03);
 
+// Hide and seek (lab/house/HideSeek.vue), found at once. `dance`: the one who found him dances, and the chord sounding
+// bounces under him on his beat (each arm up in turn, every 0.42 s: puppet.js), root, fifth, third, the octave above,
+// fifth and third, and lands on the octave: a little tune; `caught`: the one found scratches his neck, head down, and the chord's
+// voice falls a step at a time to its bass, soft and a little slow (a shrug, not a sadness: it does not go minor)
+export const dance = (ctx, out, time, harmony) => {
+    const h = harmony ?? PLAIN, beat = 0.417;
+    const up = h.tones(h.voice, 12);
+    const tune = [up[0], up[2] ?? up[0], up[1] ?? up[0], up[up.length - 1], up[2] ?? up[0], up[1] ?? up[0]];
+    tune.forEach((midi, i) => {
+        const at = time + i * beat * 0.75;
+        bell(ctx, out, at, hz(midi), 1.1, i % 2 ? 0.024 : 0.032);
+        if (i % 2 === 0) bell(ctx, out, at, hz(h.bass + 12), 0.9, 0.018);
+    });
+    bell(ctx, out, time + tune.length * beat * 0.75, hz(up[0] + 12), 2.6, 0.03);
+    swish(ctx, out, time + tune.length * beat * 0.75, { from: 2500, to: 6000, duration: 0.6, level: 0.006, q: 0.6 });
+};
+export const caught = (ctx, out, time, harmony) => {
+    const h = harmony ?? PLAIN;
+    const down = h.tones(h.voice - 12, 12).reverse().slice(0, 4);
+    down.forEach((midi, i) => bell(ctx, out, time + i * 0.26 + i * i * 0.03, hz(midi), 1.8 + i * 0.4, 0.026 - i * 0.003));
+    swish(ctx, out, time, { from: 1600, to: 500, duration: 1.2, level: 0.006, q: 0.8 });
+};
+
+// Hide and seek: the one hidden cannot help a giggle as the seeker passes near. Three to five little voiced "hee"s,
+// quick and a little quicker each, each sliding down onto a note of the chord (a voice's height) and the run falling down it,
+// muffled by the place he is in (a low-pass) and soft: a clue to hear, not a fanfare
+export const giggle = (ctx, out, time, harmony) => {
+    const h = harmony ?? PLAIN;
+    const notes = h.tones(h.voice + 2, 12).reverse();
+    const count = 3 + Math.floor(Math.random() * 3);
+    const muffle = ctx.createBiquadFilter();
+    muffle.type = 'lowpass';
+    muffle.frequency.value = 1900;
+    muffle.Q.value = 0.5;
+    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
+    if (pan.pan) pan.pan.value = rand(-0.4, 0.4);
+    muffle.connect(pan);
+    pan.connect(out);
+    let at = time;
+    for (let i = 0; i < count; i++) {
+        const f = hz(notes[Math.min(notes.length - 1, i)]) * rand(0.99, 1.01);
+        const length = 0.07 - i * 0.006;
+        const osc = ctx.createOscillator();
+        const voice = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f * 1.14, at);
+        osc.frequency.exponentialRampToValueAtTime(f, at + length);
+        // (the "ee" of the voice: a band over the note)
+        voice.type = 'bandpass';
+        voice.frequency.value = Math.min(3200, f * 2.2);
+        voice.Q.value = 1.4;
+        const level = 0.15 * (1 - i * 0.12);
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(level, at + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + length + 0.04);
+        osc.connect(voice);
+        voice.connect(gain);
+        gain.connect(muffle);
+        osc.start(at);
+        osc.stop(at + length + 0.06);
+        at += 0.125 - i * 0.012;
+    }
+    // (and a little breath in, at the end)
+    swish(ctx, muffle, at + 0.03, { from: 1400, to: 900, duration: 0.18, level: 0.008, q: 0.9 });
+};
+
 // Sacca (Resonar, an echo): the lookout sings a phrase for the person to repeat. Each note is sung, not struck: a soft
 // voice that swells, with a slow vibrato and a breath of air, on the same notes as `resonate` (`step` 0..1 across the
 // chord), so the answer sounds like what was heard. `length` is how long it is held (s): slower when sung again
@@ -455,6 +590,35 @@ export const sing = (ctx, out, time, harmony, { step = 0, length = 0.6 } = {}) =
     vibrato.start(time);
     vibrato.stop(end);
     swish(ctx, out, time, { from: 1400, to: 2600, duration: length * 0.8 + 0.2, level: 0.004, q: 0.7 });
+};
+
+// Sid's garden (src/lab): each plant he planted has one note, a note of its own card's chord (`pick` chooses which),
+// so walking among them plays a tune made of the cards he lived. If that note clashes with the world it grows in (not in
+// its chord nor in the pentatonic its chimes use, which never clash with the pad) it moves to the nearest one that fits,
+// so it is nearly always its own and never out of tune. How big it has grown is its register: small ones high, grown
+// ones low (caring for it changes its voice). The midi note, for `garden` below.
+export const gardenNote = (own, here, pick = 0.5, grown = 1) => {
+    const a = chord(own), b = chord(here);
+    const tone = a.intervals[Math.min(a.intervals.length - 1, Math.floor(Math.max(0, pick) * a.intervals.length))];
+    const fits = (pc) => [...b.scale, ...b.intervals].some((step) => (b.root + step) % 12 === pc);
+    let pc = (a.root + tone) % 12;
+    if (!fits(pc)) {
+        for (const d of [-1, 1, -2, 2]) if (fits((pc + d + 12) % 12)) { pc = (pc + d + 12) % 12; break; }
+    }
+    const low = grown < 1 ? 79 : grown < 1.5 ? 67 : 55;     // (from G5, G4 or G3 up)
+    return low + (((pc - low) % 12) + 12) % 12;
+};
+// A plant of the garden sings its note, a soft bell, on the next step of a slow pulse (GARDEN_BEAT s), so passing a
+// few plays a phrase and not loose keys; quieter the more sang just before it
+const GARDEN_BEAT = 0.25;
+let gardenLoad = 0, gardenAt = -Infinity;
+export const garden = (ctx, out, time, harmony, { midi = 67, level = 1 } = {}) => {
+    const at = Math.ceil(time / GARDEN_BEAT) * GARDEN_BEAT;
+    const since = at - gardenAt;
+    gardenLoad = since < 0 ? 1 : gardenLoad * Math.exp(-since / 1.5) + 1;
+    gardenAt = Math.max(gardenAt, at);
+    const k = Math.min(1, Math.max(0, level)) / Math.sqrt(gardenLoad);
+    bell(ctx, out, at, hz(midi), midi < 64 ? 3.2 : 2.4, (midi < 64 ? 0.045 : 0.032) * k);
 };
 
 // Creatividad (Resonar, a music box): a lit coral or weed passing the comb plays its note like the tine of a music box,
@@ -609,6 +773,26 @@ export const rulito = (ctx, out, time, harmony) => {
     swish(ctx, out, time, { from: 2500, to: 8000, duration: climb.length * gap + 0.6, level: 0.009, q: 0.6 });
 };
 
+// A seed sown, as the law of octaves too (the rulito's leap, spread over the seed's way): as it leaves the button the
+// chord of its own card (`own`, a chord's name; the one sounding if it has none) starts to climb, a note at a time,
+// slowly, all the way down through him and under the ground (`span` s), and as the plant is born `sprout` rings that
+// chord whole on the do above, with a bowl on the root it started from
+export const sow = (ctx, out, time, harmony, { span = 3, own = null } = {}) => {
+    const h = own ? chord(own) : harmony ?? PLAIN;
+    const climb = h.tones(h.voice, 12), gap = span / climb.length;
+    climb.forEach((midi, i) => bell(ctx, out, time + i * gap, hz(midi), 2.2, 0.014 + 0.006 * (i / climb.length)));
+    swish(ctx, out, time, { from: 1800, to: 6000, duration: span, level: 0.006, q: 0.6 });
+};
+export const sprout = (ctx, out, time, harmony, { own = null } = {}) => {
+    const h = own ? chord(own) : harmony ?? PLAIN;
+    const minor = isMinor(h.kind), seventh = hasSeventh(h);
+    h.tones(h.voice + 12, 11).forEach((midi, i) => {
+        bell(ctx, out, time + i * 0.018, hz(midi), minor ? 4.2 : 3.6, 0.024);
+        if (seventh) bell(ctx, out, time + i * 0.018 + 0.01, hz(midi) * 1.004, 3, 0.011);
+    });
+    bell(ctx, out, time, hz(h.voice - 12), 4.5, 0.03);
+};
+
 // The third eye opens: a low bowl on the chord's root and fifth, and a high shimmer over them
 export const open = (ctx, out, time, harmony) => {
     const h = harmony ?? PLAIN;
@@ -735,12 +919,33 @@ const chordBreath = (ctx, out, time, harmony, { duration, shape, level }) => {
 const inColour = (k) => 320 * Math.pow(1500 / 320, smooth(k));
 const outColour = (k) => 1500 * Math.pow(340 / 1500, smooth(k));
 
+// A bowl, for a meditation in Sid's world (its start and its end): the card's note deep, its fifth and itself, ringing long
+export const bowl = (ctx, out, time, harmony) => {
+    const h = harmony ?? PLAIN;
+    bell(ctx, out, time, hz(h.voice - 12), 7, 0.06);
+    bell(ctx, out, time + 0.03, hz(h.voice - 5), 5.5, 0.026);
+    bell(ctx, out, time + 0.06, hz(h.voice), 4.6, 0.016);
+};
+
 // One slow breath, the length of breathCurve.js: in and out, joined
 export const breath = (ctx, out, time, harmony) => {
     const duration = INHALE + EXHALE;
     const colour = (k) => { const t = k * duration; return t < INHALE ? inColour(t / INHALE) : outColour((t - INHALE) / EXHALE); };
     airBreath(ctx, out, time, { duration, shape: breathShape, colour, level: 0.17 });
     chordBreath(ctx, out, time, harmony, { duration, shape: breathShape, level: 0.016 });
+};
+
+// A breath to follow in a meditation in Sid's world (LabSid.vue): only the air, no chord (the meditation is silence),
+// `inhale` s in and `exhale` s out (4 and 6), soft; one is played at the start of each breath
+export const guideBreath = (ctx, out, time, harmony, { inhale = 4, exhale = 6 } = {}) => {
+    const duration = inhale + exhale;
+    const shape = (t) => {
+        if (t <= 0 || t >= duration) return 0;
+        if (t < inhale) return smooth(t / inhale);
+        return Math.max(0, 1 - smooth((t - inhale) / exhale));
+    };
+    const colour = (k) => { const t = k * duration; return t < inhale ? inColour(t / inhale) : outColour((t - inhale) / exhale); };
+    airBreath(ctx, out, time, { duration, shape, colour, level: 0.1 });
 };
 
 // Holding Sid: the air comes in through the whole inhale and is then held, thinning out slowly

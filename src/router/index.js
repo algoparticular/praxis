@@ -7,6 +7,8 @@ import OracleTheNine from '../views/OracleTheNine.vue';
 import Card from '../views/Card.vue';
 import Deck from '../views/Deck.vue';
 import PageNotFound from '../views/PageNotFound.vue';
+import { backToWorld } from '../composables/worldResume.js';
+import WorldOffline from '../components/WorldOffline.vue';
 
 // Navigation object
 const router = createRouter({
@@ -76,9 +78,18 @@ const router = createRouter({
       path: "/deck",
       component: Deck,
     },
-    // The puppet lab (Sid moving more than breathing, in a world of his own), from the labyrinth in the footer; its
-    // own chunk, loaded only when it is opened
-    { path: "/lab/sid", component: () => import('../lab/LabSid.vue') },
+    // Sid's world (the puppet lab: Sid walking a world of his own), from the labyrinth in the footer; its own chunk,
+    // loaded only when it is opened. Its code still lives in src/lab
+    // offline, before the world was ever opened, its code is not on the phone: a few words instead (WorldOffline.vue)
+    { path: "/sid", component: () => import('../lab/LabSid.vue').catch((error) => {
+      if (navigator.onLine === false) return WorldOffline;
+      throw error;
+    }) },
+    {
+      // Its first address, kept for links already shared
+      path: "/lab/sid",
+      redirect: "/sid",
+    },
     {
       path: "/:pathMatch(.*)",
       component: PageNotFound,
@@ -86,9 +97,22 @@ const router = createRouter({
   ],
 });
 
+// Offline, a page whose code was never saved (the first visit only saves the app's shell, vite.config.js) cannot open:
+// the app stays where it was, or, if it was the first page, opens the landing (Sid's world shows WorldOffline instead)
+let offlineMiss = false;
+
 // Every page starts at the top
-router.beforeEach(() => {
+router.beforeEach((to, from) => {
     window.scrollTo(0, 0);
+    // Opened from the Home Screen, a phone that closed the app in the background starts it again at its start_url (the
+    // landing): whoever was in Sid's world a little while ago goes back into it (worldResume.js)
+    if (!offlineMiss && from === START_LOCATION && to.path === '/' && !to.hash && backToWorld()) return '/sid';
+});
+
+router.onError(() => {
+    if (navigator.onLine !== false || offlineMiss) return;
+    offlineMiss = true;
+    if (!router.currentRoute.value.matched.length) router.replace('/');
 });
 
 export default router;

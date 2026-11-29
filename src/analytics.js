@@ -19,8 +19,8 @@ let getLang = () => undefined;
 const waiting = [];                         // events that came before the SDK did (capped: if the SDK never loads, an ad blocker say, it must not grow)
 const MAX_WAITING = 100;
 
-// Netlify serves a card opened directly as /card/27/ (a static page, for the share previews) while the router moves to
-// /card/27: without this PostHog would count them as two different pages
+// A card opened directly can come as /card/27/ (Netlify served its static page, for the share previews, that way; Cloudflare
+// redirects it) while the router moves to /card/27: without this PostHog would count them as two different pages
 const withoutTrailingSlash = (path) => (path.length > 1 ? path.replace(/\/+$/, '') : path);
 const normalizeUrls = (event) => {
     const props = event?.properties;
@@ -113,7 +113,7 @@ const framesReport = (meter) => {
 
 // What a person does on one card page, gathered into a single story that is told when they leave:
 // how long they stayed, whether they touched the scene (and how often), whether they read on.
-export const startCardVisit = (cardId, { scene, entry }) => {
+export const startCardVisit = (cardId, { scene, entry, game }) => {
     const startedAt = performance.now();
     let touches = 0;
     let firstTouchAt = null;
@@ -122,7 +122,7 @@ export const startCardVisit = (cardId, { scene, entry }) => {
     let finished = false;
     const meter = tracking() ? measureFrames() : null;
 
-    track('card_viewed', { card_id: cardId, scene, entry });
+    track('card_viewed', { card_id: cardId, scene, entry, game: !!game });
 
     return {
         touch() {
@@ -137,7 +137,10 @@ export const startCardVisit = (cardId, { scene, entry }) => {
             reachedReading = true;
             track('card_reading_reached', { card_id: cardId, seconds: Math.round((performance.now() - startedAt) / 1000) });
         },
+        // only a card with its game reports milestones: without one its parts still answer, but nothing is won
+        // (useCardGame.js), so the milestones stay what they were, the moments of a game
         milestone(action, extra = {}) {
+            if (!game) return;
             milestones += 1;
             track('scene_milestone', { card_id: cardId, scene, action, ...extra });
         },
@@ -150,6 +153,7 @@ export const startCardVisit = (cardId, { scene, entry }) => {
                 seconds: Math.round((performance.now() - startedAt) / 1000),
                 touches,
                 milestones,
+                game: !!game,
                 read: reachedReading,
                 ...framesReport(meter),
             });
@@ -180,4 +184,178 @@ export const startTableVisit = (table) => {
     window.addEventListener('pagehide', finish);
     document.addEventListener('visibilitychange', onHidden);
     return finish;
+};
+
+// What a person does in Sid's world (/sid), told as one story when they leave it, with a few moments on the way.
+// It counts this visit only: what the world remembers on the phone (worldMemory.js: visits, seeds, plants) is never
+// sent, so it cannot tell who comes back. `from` is the page they came from (the landing's labyrinth, a link...).
+export const startWorldVisit = ({ from, touch, webgl, standalone = false, visit: number = null }) => {
+    if (!tracking()) return { zone() {}, moved() {}, sat() {}, meditated() {}, seedPicked() {}, seedPlanted() {}, firstSeed() {}, fragment() {}, notebook() {}, plantDiscovered() {}, guideChosen() {}, cardOpened() {}, cardClosed() {}, rulito() {}, secret() {}, guided() {}, finish() {} };
+    const startedAt = performance.now();
+    const meter = measureFrames();
+    const secs = (at = performance.now()) => Math.round((at - startedAt) / 100) / 10;
+    const zones = new Set(), places = new Set(), cards = new Set(), secrets = new Set();
+    let meditations = 0, notebookOpens = 0, fragments = 0;
+    let distance = 0, sits = 0, seedsPicked = 0, seedsPlanted = 0, rulitos = 0, firstMoveAt = null, firstSitAt = null;
+    let opened = null, finished = false;
+
+    // (standalone: opened from the Home Screen; visit: which visit of this device it is, as the world remembers it. Of
+    // what the world keeps on the phone only counts are sent: this number, and how many fragments and kinds of plant)
+    track('world_entered', { from, touch, webgl, standalone, visit: number });
+
+    const visit = {
+        // the zone he walks into, the card of that world (the first one too: where the shuffled world starts)
+        zone(card) {
+            if (zones.has(card)) return;
+            zones.add(card);
+            track('world_zone_reached', { zone: card, zones: zones.size, seconds: secs() });
+        },
+        // how far he walked (in px of his world; crossing a zone is about 8000)
+        moved(by, how) {
+            if (!(by < 1000)) return;      // (a jump in place is not a walk: he walks at most a few px a frame)
+            distance += by;
+            if (firstMoveAt === null && distance > 40) {      // (a step, not the settling of his first frames)
+                firstMoveAt = performance.now();
+                track('world_moved', { seconds_to_first: secs(firstMoveAt), how });
+            }
+        },
+        // each time he sits in lotus: at which place (its card, or null away from them), in which zone, whether by night,
+        // and the meditation chosen (1, 3 or 5 minutes) if he sat for one
+        sat({ place = null, zone = null, night = false, minutes = null } = {}) {
+            sits += 1;
+            if (firstSitAt === null) firstSitAt = performance.now();
+            track('world_sat', { place, zone, night, minutes, sits, seconds: secs() });
+        },
+        // meditating at a place (a card's door), once a visit each
+        meditated(card) {
+            if (places.has(card)) return;
+            places.add(card);
+            track('world_place_meditated', { card_id: card, seconds: secs() });
+        },
+        seedPicked() { seedsPicked += 1; },
+        seedPlanted(card, zone, kind = null) {
+            seedsPlanted += 1;
+            track('world_seed_planted', { seed: card, zone, kind });
+        },
+        // the first visit's lesson: the seed lying near him picked up, and then planted (seconds since he came in)
+        firstSeed(step) {
+            track('world_first_seed', { step, seconds: secs() });
+        },
+        // a fragment of the story found (each mark gives one): how many of the eighteen there are now
+        fragment(found) {
+            fragments += 1;
+            track('world_fragment', { found, seconds: secs() });
+        },
+        // Sid's notebook opened: on which page, how much is in it, and whether something new was waiting in it
+        notebook(tab, fresh, found, plants) {
+            notebookOpens += 1;
+            track('world_notebook_opened', { tab, fresh, fragments: found, plants });
+        },
+        // a kind of plant planted for the first time ever (it comes into the herbarium): which, and how many kinds now
+        plantDiscovered(kind, kinds) {
+            track('world_plant_discovered', { kind, kinds });
+        },
+        cardOpened(card) {
+            cards.add(card);
+            opened = { card, at: performance.now() };
+            track('world_card_opened', { card_id: card });
+        },
+        cardClosed(won) {
+            if (!opened) return;
+            track('world_card_closed', { card_id: opened.card, won, seconds: Math.round((performance.now() - opened.at) / 1000) });
+            opened = null;
+        },
+        // a rulito he comes back to the world with: won in its card, or born at its place (without WebGL)
+        rulito(card, via) {
+            rulitos += 1;
+            track('world_rulito', { card_id: card, via });
+        },
+        // a secret of the world found (the night's constellation, a seed of light from a shooting star, a fragment of
+        // the story), once a visit each kind
+        secret(what, more = {}) {
+            if (secrets.has(what)) return;
+            secrets.add(what);
+            track('world_secret', { what, seconds: secs(), ...more });
+        },
+        // a meditation chosen (1, 3 or 5 minutes), as it starts (sitting already or not)
+        guideChosen(minutes) {
+            track('world_meditation_started', { minutes, seconds: secs() });
+        },
+        // a meditation chosen (1, 3 or 5 minutes): whether it was sat through, and how long it lasted
+        guided(minutes, completed, seconds) {
+            meditations += 1;
+            track('world_meditation', { minutes, completed, seconds });
+        },
+        finish() {
+            if (finished) return;
+            finished = true;
+            window.removeEventListener('pagehide', visit.finish);
+            document.removeEventListener('visibilitychange', onHidden);
+            track('world_left', {
+                seconds: Math.round((performance.now() - startedAt) / 1000),
+                distance: Math.round(distance),
+                zones: zones.size,
+                places: places.size,
+                cards_opened: cards.size,
+                sits,
+                seeds_picked: seedsPicked,
+                seeds_planted: seedsPlanted,
+                rulitos,
+                meditations,
+                notebook_opens: notebookOpens,
+                fragments,
+                secrets: secrets.size,
+                seconds_to_first_move: firstMoveAt === null ? null : secs(firstMoveAt),
+                seconds_to_first_sit: firstSitAt === null ? null : secs(firstSitAt),
+                touch,
+                webgl,
+                ...framesReport(meter),
+            });
+        },
+    };
+    const onHidden = () => { if (document.visibilityState === 'hidden') visit.finish(); };
+    window.addEventListener('pagehide', visit.finish);
+    document.addEventListener('visibilitychange', onHidden);
+    return visit;
+};
+
+// The hide and seek in Gratitud's house (lab/house/HideSeek.vue), one story a time it is opened: each game started, each
+// turn (who looked, a person or the machine, how many looks and how long: whether the machine is too easy or too hard
+// to beat), each game finished, and `house_left` with the totals
+export const startHouseVisit = ({ from, touch, layout }) => {
+    const none = { started() {}, turn() {}, finished() {}, paused() {}, finish() {} };
+    if (!tracking()) return none;
+    const startedAt = performance.now();
+    const secs = () => Math.round((performance.now() - startedAt) / 100) / 10;
+    let games = 0, done = 0, turns = 0, quick = 0, pauses = 0, mode = null, finished = false;
+    track('house_entered', { from, touch, layout });
+    const visit = {
+        started(how) {
+            games += 1; mode = how;
+            track('house_game_started', { mode: how, games, layout, seconds: secs() });
+        },
+        // seeker: 'person' or 'machine'; looks (the 8 of not finding him counted as such), seconds of looking, whether
+        // he came out by himself (not found) or was found at once (QUICK)
+        turn({ seeker, looks, seconds, out, fast, turn }) {
+            turns += 1; if (fast) quick += 1;
+            track('house_turn', { mode, seeker, looks, seconds: Math.round(seconds * 10) / 10, found: !out, quick: fast, turn });
+        },
+        // the person's looks and the other's (Sad's: the machine's, or the friend's), and who found best
+        finished({ looksSid, looksSad, best }) {
+            done += 1;
+            track('house_game_finished', { mode, looks_sid: looksSid, looks_sad: looksSad, best, seconds: secs() });
+        },
+        paused() { pauses += 1; },
+        finish() {
+            if (finished) return;
+            finished = true;
+            window.removeEventListener('pagehide', visit.finish);
+            document.removeEventListener('visibilitychange', onHidden);
+            track('house_left', { seconds: Math.round(secs()), games, games_finished: done, turns, quick, pauses, mode });
+        },
+    };
+    const onHidden = () => { if (document.visibilityState === 'hidden') visit.finish(); };
+    window.addEventListener('pagehide', visit.finish);
+    document.addEventListener('visibilitychange', onHidden);
+    return visit;
 };
