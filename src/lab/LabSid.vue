@@ -12,7 +12,7 @@ import { PIVOT, TALL, LEG, ARM, STAND, HIP, FRONT_HIP, SHOULDER, REST_HAND, spre
 import { CICLOS, createWorld, STAR_SEED, STAR_LIGHT, FERN_LIGHT, pieceUrl, plantsOf } from './sidWorld.js';
 import { createStarField, CONSTELLATION_TIME } from '../composables/useStarField.js';
 import { WORLD_RESUME } from '../composables/worldResume.js';
-import { THOUGHTS } from './thoughts.js';
+import { THOUGHTS, SAMAS } from './thoughts.js';
 import { FRAGMENTS, PARAGRAPHS } from './story.js';
 import { HERBARIUM, kindOf } from './herbarium.js';
 import { CONSTELLATIONS } from './constellations.js';
@@ -291,7 +291,7 @@ function showTab(tab) {
 // What the places think, as the things of Everything do (thoughts.js): coming near one of the seven places, one of
 // its card's own sentences is written by hand in the sky over it, softly, with no card under it, and goes as he walks
 // away (or sits, or something else is written); the next time, the next sentence (memory.thoughts)
-const THOUGHT_NEAR = 700, THOUGHT_KEEP = 1500, THOUGHT_SHOW = 9000;
+const THOUGHT_NEAR = 700, THOUGHT_KEEP = 1500, THOUGHT_SHOW = 9000, SAMAS_NEAR = 600;
 const thought = reactive({ es: '', en: '', on: false });
 const thoughtEl = ref(null);
 let thinkKey = null, thinkAt = 0, thinkPlace = null, thinkIn = 0.5, thoughtQuiet = 0;     // (thoughtQuiet: till when a thought waits, as words go on the card)
@@ -301,6 +301,19 @@ function think(dt) {
     thinkIn = 0.25;
     // (never before the words that open the world have been read, nor on the first visit until its seed is planted)
     const waiting = firstVisit || [...told].some((w) => !memory.learned[`words_${w}`]);
+    // (the Samas, out in the world, say something as he comes near them: one of their sentences at random, over them
+    // as they walk, once each time he comes)
+    const samas = portal.card == null && !waiting ? world.samasNear(state.x, state.d, SAMAS_NEAR) : null;
+    if (samas) {
+        thinkPlace = samas;
+        if (thought.on && (ui.sitting || teaching.on)) thought.on = false;
+        if (performance.now() - thinkAt > THOUGHT_SHOW) thought.on = false;
+        if (samas.key === thinkKey || ui.sitting || teaching.on || performance.now() < thoughtQuiet) return;
+        thinkKey = samas.key; thinkAt = performance.now();
+        Object.assign(thought, SAMAS[Math.floor(Math.random() * SAMAS.length)], { on: true });
+        return;
+    }
+    if (thinkKey?.startsWith('samas:')) { thinkKey = null; thought.on = false; }
     const near = portal.card == null && !waiting ? world.placeNear(state.x, state.d, THOUGHT_KEEP) : null;
     if (!near) { thinkKey = null; thought.on = false; return; }
     thinkPlace = near;

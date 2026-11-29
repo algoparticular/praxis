@@ -6,14 +6,17 @@
 export const HERBARIUM = [
     { id: 'fan', card: 'ciclos', es: 'Abanico del ocaso', en: 'Dusk fan', pictures: ['fan0', 'fan1', 'fan2', 'fan3'], show: 'fan0' },
     { id: 'lantern', card: 'metta', es: 'Farolito', en: 'Little lantern', pictures: ['bloom0', 'bloom1', 'bloom2', 'bloom3', 'bloom4'], show: 'bloom1' },
+    { id: 'pinkFan', card: 'metta', es: 'Abanico rosado', en: 'Pink fan', pictures: ['anFan'], show: 'anFan' },
     { id: 'pondShroom', card: 'upekkha', es: 'Hongo del estanque', en: 'Pond mushroom', pictures: ['shrooms', 'shroom'], show: 'shrooms' },
     { id: 'lightFlower', card: 'upekkha', es: 'Flor de luz', en: 'Light flower', pictures: ['pondTuft0', 'pondTuft2'], show: 'pondTuft2' },
     { id: 'pondSprout', card: 'upekkha', es: 'Brote del estanque', en: 'Pond sprout', pictures: ['pondSprout'], show: 'pondSprout' },
     { id: 'curl', card: 'paciencia', es: 'Pasto en rulo', en: 'Curling grass', pictures: ['pacCurl0', 'pacCurl1', 'pacCurl2', 'pacCurl3', 'pacCurl4', 'pacCurl5', 'pacCurl6'], show: 'pacCurl5' },
+    { id: 'frond', card: 'paciencia', es: 'Fronda', en: 'Frond', pictures: ['anFrond'], show: 'anFrond' },
     { id: 'palePlant', card: 'gratitud', es: 'Abanico turquesa', en: 'Turquoise fan', pictures: ['grPlant'], show: 'grPlant' },
     { id: 'palm', card: 'gratitud', es: 'Palmera agradecida', en: 'Grateful palm', pictures: ['grPalm'], show: 'grPalm' },
     { id: 'fireShrooms', card: 'celebracion', es: 'Hongos de la fogata', en: 'Firelight mushrooms', pictures: ['mushrooms'], show: 'mushrooms' },
-    { id: 'twinShrooms', card: 'celebracion', es: 'Hongos gemelos', en: 'Twin mushrooms', pictures: ['caps'], show: 'caps' },
+    // (Juan's reddish mushrooms took the place of the twin mushrooms, Desafío's pink caps: a caps planted before counts as them)
+    { id: 'ruddyShrooms', card: 'celebracion', es: 'Hongos rojizos', en: 'Ruddy mushrooms', pictures: ['anShrooms', 'caps'], show: 'anShrooms' },
     { id: 'lightFern', card: 'transformacion', es: 'Helecho de luz', en: 'Light fern', pictures: ['trFern'], show: 'trFern', light: true },
 ];
 
