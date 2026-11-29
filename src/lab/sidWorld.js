@@ -170,8 +170,9 @@ const STRIDE = 55;
 // radians), its hairs (on the ball, evenly, none on the face) and its colours (as the pictures': convert-lab-anima.mjs)
 const SAMAS_IN_CODE = true;
 const SAMA_SMALL = 0.62;
-const SAMA_BODY = { rx: 88, ry: 142, yc: -208 };
-const SAMA_FACE_AT = { lat: 0.05, h: 1.02, w: 0.74 };
+const SAMA_BODY = { rx: 72, ry: 140, yc: -208 };
+const SAMA_FACE_AT = { lat: 0.02, h: 1.04, w: 0.98 };
+const SAMA_TURN = 0.6;                     // (radians: how far they turn to a side, at most)
 const SAMA_FACE = { big: [249, 213, 194], small: [251, 225, 216], shade: [242, 160, 140] };
 const SAMA_HAIRS = (() => {
     const r = random(4242), out = [], n = 260;
@@ -1074,7 +1075,9 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     // the side and from behind. Its line and fur always in the ink of the zone; the face cream until coloured
     function drawSamaCode(c, big, { heading, walk, moving, lift, a, ph }) {
         const t = time, k = (big ? 1 : SAMA_SMALL) * PIECES.samaBody.unit, m = moving * a, ink = css(screen.ink);
-        const psi = heading + Math.PI / 2, cp = Math.cos(psi), sp = Math.sin(psi);
+        // (they turn only part of the way, as a figure of a game seen from above: their face always towards us, turned at
+        // most SAMA_TURN to the side they go; walking into the distance or towards us, it looks at us)
+        const psi = Math.cos(heading) * SAMA_TURN, cp = Math.cos(psi), sp = Math.sin(psi);
         const step = walk / STRIDE * Math.PI;
         const bob = Math.abs(Math.sin(step)) * 8 * m + lift, breathe = 1 + 0.025 * a * Math.sin(t * 1.7 + ph + (big ? 0 : 1.3));
         const sway = (0.04 * Math.sin(t * 1.1 + ph + (big ? 0 : 2)) + wind(0) * 0.2) * a + 0.05 * m * Math.sin(step);
@@ -1123,8 +1126,8 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             c.beginPath(); c.ellipse(0, yc * k * breathe, B.rx * k * 0.96, B.ry * k * breathe * 0.96, 0, 0, Math.PI * 2); c.fill();
             c.beginPath();
             for (const h of SAMA_HAIRS) {
-                const root = on(h.lat, h.lon), tip = on(h.lat, h.lon, 1 + h.len * 0.62);
-                if (Math.abs(tip.z - root.z) > 0.55 * h.len * 0.62 * B.rx * k) continue;   // (seen end on: only those at its rim show)
+                const root = on(h.lat, h.lon), tip = on(h.lat, h.lon, 1 + h.len * 0.85);
+                if (Math.abs(tip.z - root.z) > 0.55 * h.len * 0.85 * B.rx * k) continue;   // (seen end on: only those at its rim show)
                 const sx = (Math.sin(t * 2 + h.ph) * 3 + h.bend * h.len * 14) * k, dx = tip.x - root.x, dy = tip.y - root.y, l = Math.hypot(dx, dy) || 1;
                 const nx = -dy / l * h.w * 5 * k, ny = dx / l * h.w * 5 * k;
                 c.moveTo(root.x + nx, root.y + ny); c.lineTo(tip.x + sx, tip.y); c.lineTo(root.x - nx, root.y - ny); c.closePath();
@@ -1150,14 +1153,19 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                     c.fillStyle = mixRgb(screen.white, SAMA_FACE.shade, a); c.globalAlpha *= 0.55;
                     c.beginPath();
                     for (let i = 0; i <= 16; i++) { const lat = F.lat - F.h + 2 * F.h * i / 16, q = rim(lat, -F.w * 1.1); i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y); }
-                    for (let i = 16; i >= 0; i--) { const lat = F.lat - F.h + 2 * F.h * i / 16, q = rim(lat, -F.w * 0.55); c.lineTo(q.x, q.y); }
+                    for (let i = 16; i >= 0; i--) { const lat = F.lat - F.h + 2 * F.h * i / 16, q = rim(lat, -F.w * 0.72); c.lineTo(q.x, q.y); }
                     c.fill(); c.restore();
                 }
-                c.strokeStyle = ink; c.lineWidth = 8 * k; c.lineJoin = 'round'; c.stroke();
+                // (a fine line along its other side only, as Juan draws it: on the hatched side the fur is its edge)
+                c.strokeStyle = ink; c.lineWidth = 6 * k; c.lineJoin = 'round'; c.lineCap = 'round';
+                c.beginPath();
+                // (from its top round its right side to its bottom: u from -0.6 PI to 0.6 PI)
+                for (let j = -12; j <= 12; j++) { const q = edge[(j + 40) % 40]; j > -12 ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y); }
+                c.stroke();
                 c.lineCap = 'round'; c.lineWidth = 7 * k;
-                for (let i = 0; i < 11; i++) {
-                    const u = Math.PI * (0.62 + 0.76 * i / 10), lat = F.lat + F.h * Math.sin(u), lon = F.w * Math.cos(u);
-                    const p0 = rim(lat, lon), p1 = rim(lat, lon + 0.2);
+                for (let i = 0; i < 14; i++) {
+                    const u = Math.PI * (0.58 + 0.84 * i / 13), lat = F.lat + F.h * Math.sin(u), lon = F.w * Math.cos(u);
+                    const p0 = rim(lat, lon - 0.06), p1 = rim(lat, lon + 0.16 + 0.05 * (i % 2));
                     if (p0.z < 0 && p1.z < 0) continue;
                     c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y); c.stroke();
                 }
