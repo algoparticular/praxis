@@ -19,14 +19,16 @@ import ciclos from '../composables/ciclosScene.json';
 import { decodeCloud, sampleCloud } from '../composables/stippleCloud.js';
 import arbol from './arbol/arbol.json';
 import suelo from './suelo/suelo.json';
+import anima from './anima/anima.json';
 import { SEED_OUTLINE, SEED_SEAM, SEED_GERM } from './seedShape.js';
 import labIcon from '../assets/icon/Lab.svg?raw';
 
 // Her pieces, and the plants, stones and mushrooms cut out of the cards' scenes (src/lab/suelo, made by
 // scripts/convert-lab-suelo.mjs): the line and what is inside it, as pictures (tinted in code)
-const URLS = import.meta.glob(['./arbol/*.webp', './suelo/*.webp'], { eager: true, query: '?url', import: 'default' });
+// and Juan's own (src/lab/anima, by scripts/convert-lab-anima.mjs: the Samas, the kitten, the stones and three plants)
+const URLS = import.meta.glob(['./arbol/*.webp', './suelo/*.webp', './anima/*.webp'], { eager: true, query: '?url', import: 'default' });
 // (the address of one of the pieces' pictures, in its own colours where it has them: for the herbarium's page)
-export const pieceUrl = (name) => URLS[`./suelo/${name}-colour.webp`] ?? URLS[`./suelo/${name}.webp`];
+export const pieceUrl = (name) => URLS[`./suelo/${name}-colour.webp`] ?? URLS[`./anima/${name}-colour.webp`] ?? URLS[`./suelo/${name}.webp`];
 const PICTURES = {};
 if (typeof Image !== 'undefined') {
     for (const [file, url] of Object.entries(URLS)) {
@@ -38,7 +40,7 @@ const ready = (img) => img?.complete && img.naturalWidth > 0;
 // Sizes and places are in units of 0.4 of her drawing, whatever size the pictures were made at (arbol.scale)
 const UNIT = 0.4 / arbol.scale;
 // every piece, hers and the scenes' (each of these with its own unit: how many units of the world a pixel of it is)
-const PIECES = { ...arbol.pieces, ...suelo.pieces };
+const PIECES = { ...arbol.pieces, ...suelo.pieces, ...anima.pieces };
 const boxOf = (name) => PIECES[name].box.map((v) => v * (PIECES[name].unit ?? UNIT));
 // A picture in one colour (its transparency kept), made once per colour
 const TINTS = new Map();
@@ -73,6 +75,8 @@ const SCATTER = [
     { name: 'fernLow', weight: 3, sway: 0.5, colour: 'green' },
     { name: 'pebble', weight: 2 }, { name: 'pebbles', weight: 2 }, { name: 'pebbleGrass', weight: 2 },
     { name: 'pebbleFlat', weight: 2 }, { name: 'cairn', weight: 1 },
+    // (Juan's stones: a cairn on two big stones, with grass, one more kind among hers)
+    { name: 'anStones', weight: 2 },
 ];
 const GRASS = ['grass0', 'grass1', 'grass2', 'grass3', 'grass4', 'grass5', 'grass6'];
 
@@ -98,8 +102,8 @@ const BACK = { fire_foxLeft: 30 };
 // what lets go of glowing spores by night (they rise from its caps and fade)
 const SPORES = new Set(['shrooms', 'shroom', 'grove', 'mushrooms', 'caps', 'bloom0', 'bloom1', 'bloom2', 'bloom3', 'bloom4',
     'pondFern', 'pondTuft0', 'pondTuft1', 'pondTuft2', 'pondSprout', 'pondShrooms']);
-const BLOCKS = new Set(['pebbleGrass', 'pebbleFlat', 'cairn', 'grove', 'stack', 'trRocks', 'trCairn']);
-const TALL = new Set(['fern', 'fernSmall', 'cairn', 'grove', 'grPalm']);
+const BLOCKS = new Set(['pebbleGrass', 'pebbleFlat', 'cairn', 'grove', 'stack', 'trRocks', 'trCairn', 'anStones']);
+const TALL = new Set(['fern', 'fernSmall', 'cairn', 'grove', 'grPalm', 'anTree', 'anPalm']);
 const CURLS = ['pacCurl0', 'pacCurl1', 'pacCurl2', 'pacCurl3', 'pacCurl4', 'pacCurl5', 'pacCurl6'];
 // Seeds: now and then one lies on the ground (SEED_CHANCE of the stretches), of the card of the zone where it lies; he
 // picks it up as he walks over it, and sitting in lotus away from the places he plants one in front of him. What it
@@ -146,6 +150,20 @@ export const STAR_SEED = 'star', STAR_LIGHT = [252, 220, 140];
 // outside to its middle and it rises and goes (the page writes the fragment and its words fly into the notebook)
 // (dd: 1080 back, so walking along the front the marks of the row stand at the horizon: small and far, hardly past it)
 const MARK = { line: true, size: 110, dx: 0.32, dd: 0.18, pick: 240, high: 150, alone: 6000 };
+// Juan's characters, out in the world (src/lab/anima, scripts/convert-lab-anima.mjs), one of each in every cell of the
+// grid, away from its place and from its mark (dx across from the place, to the other side than the mark, dd back):
+// the two Samas walking together, slowly, in a figure of eight round where they live (roam: how far across and back;
+// speed: of the figure, a turn every 2π / speed s), the small one close behind the big one; and the kitten on its own,
+// sitting by a few of the reddish mushrooms, now and then hopping to another spot near them (hop: s between hops).
+// In ink and still until he comes, then in their colours and alive (as the places' characters): they stop and turn to
+// him, hop once, and the Samas say something (the page writes it over them, SAMAS in thoughts.js)
+const CRITTERS = {
+    samas: { dx: -0.3, dd: -0.12, roam: [300, 120], speed: 0.3, stop: 650 },
+    cat: { dx: 0.12, dd: -0.3, roam: [150, 60], hop: [7, 13], stop: 500 },
+};
+// where each stands on the ground in Juan's drawing (px of the pictures: the middle of its feet, and the ground)
+const FEET = { sama: 1845, samita: 2085, cat: 2430, ground: 1468 };
+const STRIDE = 55;                          // (world px a step of a Sama)
 // (the labyrinth's dots, once: along the middle of the icon's line (it is drawn as an outline 2.5 of its 40 units wide:
 // each point of the outline is taken half that inwards), one every MAZE_GAP; in -0.5..0.5 about its middle, each with
 // how far from the middle it is, 0..1, for the light that runs in, and its own phase to twinkle)
@@ -173,13 +191,17 @@ function maze() {
 }
 // the seed's shape (seedShape.js: a seed with a particle of light inside it, until the illustrator draws it)
 const SEED_PATHS = typeof Path2D === 'undefined' ? null : { outline: new Path2D(SEED_OUTLINE), seam: new Path2D(SEED_SEAM) };          // (how big a seed is drawn: big enough to be seen from afar)
+// (Juan's plants, drawn at Sid's own size, grow up to a little more than the size he drew them: scale 0.6 of a most
+// of 2, `mostOf`, as he drew them after some nine steps, so the garden is of one size: 29/11/2026; only Transformación's
+// fern is still cut out of its card, as big as its picture allows)
 const SEED_PLANTS = {
-    ciclos: [['fan0', 0.75, 0.35], ['fan1', 0.7, 0.35], ['fan2', 0.6, 0.35], ['fan3', 0.75, 0.35]],
-    metta: [['bloom0', 1, 0.4], ['bloom1', 1, 0.4], ['bloom2', 1, 0.4], ['bloom3', 1.1, 0.4], ['bloom4', 1.15, 0.4]],
-    upekkha: [['shrooms', 1, 0], ['shroom', 1.1, 0], ['pondTuft0', 1, 0.5], ['pondTuft2', 0.9, 0.5], ['pondSprout', 1.1, 0.6]],
-    paciencia: CURLS.map((name) => [name, 0.85, 0.5]),
-    gratitud: [['grPlant', 0.85, 0.4], ['grPalm', 0.5, 0.3]],
-    celebracion: [['mushrooms', 0.8, 0], ['caps', 0.8, 0]],
+    ciclos: [['anSunFan', 0.6, 0.35], ['anTree', 0.6, 0.12]],
+    metta: [['anLantern', 0.6, 0.4], ['anFan', 0.6, 0.35]],
+    upekkha: [['anPondShrooms', 0.6, 0], ['anLightFlower', 0.6, 0.5]],
+    paciencia: [['anCurls', 0.6, 0.5], ['anFrond', 0.6, 0.45]],
+    gratitud: [['anTurq', 0.6, 0.4], ['anPalm', 0.6, 0.3]],
+    // (its snake plant and its reddish mushrooms, Juan's, in place of the fire's mushrooms and Desafío's pink caps)
+    celebracion: [['anTongue', 0.6, 0.35], ['anShrooms', 0.6, 0]],
     // (the young fern that grows out of Transformación's great seed, with its little light: FERN_LIGHT)
     transformacion: [['trFern', 0.75, 0.3]],
 };
@@ -496,6 +518,22 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     const returned = new Set();             // (what has grown on this visit by his coming back to it: once a visit)
     let time = 0;
 
+    // Where Juan's characters live (CRITTERS), in the cells of the grid between x0 and x1 and the depths d0 and d1:
+    // [{ kind, x, d }]
+    function critterSpots(x0, x1, d0, d1) {
+        const out = [];
+        for (let i = Math.floor((x0 - ZONE_START) / ZONE) - 1; i <= Math.floor((x1 - ZONE_START) / ZONE) + 1; i++) {
+            for (let j = Math.floor((d0 - D_START) / ZONE_D) - 1; j <= Math.floor((d1 - D_START) / ZONE_D) + 1; j++) {
+                const side = mod(j, 2) ? 1 : -1, mx = ZONE_START + ZONE * (i + 0.5), md = D_START + ZONE_D * (j + 0.5);
+                for (const [kind, C] of Object.entries(CRITTERS)) {
+                    const x = mx + side * C.dx * ZONE, d = md + C.dd * ZONE_D;
+                    if (x >= x0 && x < x1 && d >= d0 && d < d1) out.push({ kind, x, d });
+                }
+            }
+        }
+        return out;
+    }
+
     // ---- making a stretch ----
     function make(index, row) {
         // (its numbers come from its world and where it is in that world's cell, not from where it is on the map: each
@@ -565,9 +603,12 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         }
         // nothing of the world stands on or just in front of them (as the camera moves it would cross them): her tree's
         // roots come forward
-        const clear = (p) => near.every(({ P, x, d }) => P.kind === 'tree'
-            ? Math.abs(p.x - x) > 640 || p.d > d + 140 || p.d < d - 420
-            : Math.abs(p.x - x) > P.clear.w || p.d > d + P.clear.back || p.d < d - P.clear.front);
+        // (nor where Juan's characters walk and sit, as far as they go, and a little round it)
+        const homes = critterSpots(index * STRETCH - 800, (index + 1) * STRETCH + 800, row * PATCH + PATCH_OFF - 600, (row + 1) * PATCH + PATCH_OFF + 600);
+        const clear = (p) => homes.every(({ kind, x, d }) => Math.abs(p.x - x) > CRITTERS[kind].roam[0] + 260 || Math.abs(p.d - d) > CRITTERS[kind].roam[1] + 220)
+            && near.every(({ P, x, d }) => P.kind === 'tree'
+                ? Math.abs(p.x - x) > 640 || p.d > d + 140 || p.d < d - 420
+                : Math.abs(p.x - x) > P.clear.w || p.d > d + P.clear.back || p.d < d - P.clear.front);
 
         for (let n = 0, m = 34; n < m; n++) { const p = at(); if (clear(p)) tick(p.x, p.d); }
         // her pieces and the zone's own, spread: ferns (the big ones with their sprout), pebbles, now and then a stack of
@@ -653,6 +694,18 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             const f = marks.first;
             if (f && !marks.found.includes('first') && Math.floor(f.x / STRETCH) === index && row === Math.floor((f.d + 180) / PATCH)) {
                 add({ kind: 'mark', key: 'first', x: f.x, d: f.d, role: 'bead', pick: 0.5, phase: 3, reach: 200, big: 1.4 });
+            }
+        }
+        // the Samas and the kitten, where they live in this stretch (with the kitten its mushrooms, which take their colour
+        // with it)
+        for (const { kind, x, d } of critterSpots(index * STRETCH, (index + 1) * STRETCH, row * PATCH + PATCH_OFF, (row + 1) * PATCH + PATCH_OFF)) {
+            const rc = random(cellKey(index, row) * 31 + (kind === 'cat' ? 17 : 5));
+            add({ kind: 'being', critter: kind, name: kind === 'cat' ? 'catBody' : 'samaBody', x, d, base: { x, d }, home: '',
+                phase: rc() * 10, reach: 700, role: 'bead', pick: 0.5 });
+            if (kind !== 'cat') continue;
+            for (const [dx, dd, scale] of [[190, 40, 0.85], [-210, 100, 0.62], [70, 170, 0.48]]) {
+                add({ kind: 'piece', name: 'anShrooms', x: x + dx, d: d + dd, scale, flip: rc() < 0.5 ? -1 : 1, sway: 0, role: 'plant', pick: rc(),
+                    garden: { x, d, P: { reach: 300 } } });
             }
         }
         // what he has planted, wherever its world is now
@@ -753,6 +806,51 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         } else if (Math.sign(dx) === Math.sign(spore.vx) && Math.abs(dx) > 1900) spore = null;
         if (!spore) sporeIn = SPORE_EVERY[0] + Math.random() * (SPORE_EVERY[1] - SPORE_EVERY[0]);
     }
+    // How Juan's characters move (CRITTERS): the Samas walk their figure of eight, slowing to a stop and turning to him
+    // when he comes near (still: 0 walking .. 1 stopped), and the small one follows the big one on a spring, a little
+    // behind it; the kitten sits, and now and then hops to another spot near its mushrooms (not while he is near)
+    function roam(item, dt, sid) {
+        const l = lifeOf(item), C = CRITTERS[item.critter], b = item.base;
+        const dist = Math.hypot(item.x - sid.x, (item.d - sid.d) * 1.6), near = dist < C.stop;
+        l.still = (l.still ?? 0) + ((near ? 1 : 0) - (l.still ?? 0)) * Math.min(1, dt * (near ? 2.5 : 0.8));
+        const was = { x: item.x, d: item.d };
+        if (item.critter === 'samas') {
+            l.t = (l.t ?? item.phase) + dt * C.speed * (1 - l.still);
+            item.x = b.x + C.roam[0] * Math.sin(l.t); item.d = b.d + C.roam[1] * Math.sin(2 * l.t);
+            // (the small one: where it wants to be, a little behind the big one, and how far it has walked)
+            const face = l.face ?? 1, tx = item.x - face * 135, td = item.d + 25;
+            l.sx ??= tx; l.sd ??= td;
+            const nx = l.sx + (tx - l.sx) * Math.min(1, dt * 2.2), nd = l.sd + (td - l.sd) * Math.min(1, dt * 2.2);
+            l.sWalk = (l.sWalk ?? 0) + Math.hypot(nx - l.sx, nd - l.sd); l.sMoving = Math.min(1, Math.hypot(nx - l.sx, nd - l.sd) / Math.max(dt, 1e-3) / 40);
+            l.sFace = Math.abs(nx - l.sx) > dt * 4 ? Math.sign(nx - l.sx) : l.sFace ?? face;
+            l.sx = nx; l.sd = nd;
+        } else {
+            // (the kitten: a hop to a spot near its mushrooms, an arc 0.55 s long, every few seconds)
+            l.next ??= C.hop[0] * (0.3 + 0.1 * item.phase);
+            if (!l.jump && l.still < 0.2) {
+                l.next -= dt;
+                if (l.next <= 0) {
+                    const r = (k) => (Math.sin(time * 12.9898 + item.phase * 78.233 + k) * 43758.5453) % 1;
+                    l.jump = { from: { x: item.x, d: item.d }, to: { x: b.x + C.roam[0] * r(1), d: b.d + C.roam[1] * r(2) }, u: 0 };
+                    l.next = C.hop[0] + (C.hop[1] - C.hop[0]) * Math.abs(r(3));
+                }
+            }
+            if (l.jump) {
+                const J = l.jump;
+                J.u = Math.min(1, J.u + dt / 0.55);
+                const e = J.u * J.u * (3 - 2 * J.u);
+                item.x = J.from.x + (J.to.x - J.from.x) * e; item.d = J.from.d + (J.to.d - J.from.d) * e;
+                l.lift = Math.sin(Math.PI * J.u) * 70;
+                if (J.u >= 1) { l.jump = null; l.lift = 0; }
+            }
+        }
+        // which way it looks: where it goes, or to him once it has stopped
+        const vx = item.x - was.x, moved = Math.hypot(vx, item.d - was.d);
+        l.walk = (l.walk ?? 0) + moved;
+        l.moving = (l.moving ?? 0) + (Math.min(1, moved / Math.max(dt, 1e-3) / 40) - (l.moving ?? 0)) * Math.min(1, dt * 6);
+        const want = l.still > 0.5 ? Math.sign(sid.x - item.x) || 1 : Math.abs(vx) > dt * 3 ? Math.sign(vx) : l.face ?? 1;
+        l.face = want; l.turn = (l.turn ?? want) + (want - (l.turn ?? want)) * Math.min(1, dt * 7);
+    }
     function update(dt, sid) {
         // (sid.pace: how fast the world's time goes; while he meditates it all but stops: the wind, the clouds, the sun,
         // the day; only the colour keeps spreading out of him)
@@ -778,6 +876,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 continue;
             }
             for (const item of items) {
+                if (item.critter) roam(item, dt * pace, sid);
                 if (item.kind !== 'place' && item.kind !== 'being') continue;
                 const l = lifeOf(item), home = item.kind === 'place' ? `${item.x},${item.d}` : item.home;
                 const want = at && `${at.x},${at.d}` === home && at.P === item.place ? 1 : 0;
@@ -877,6 +976,16 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     // (layer: 'fill' or 'line' draws only that part, so the tree can put its crown's colour behind its trunk)
     function piece(c, name, left, top, k, P, col, tintLine = false, layer = 'both') {
         const box = boxOf(name), w = box[2] * k, h = box[3] * k, white = css(screen.white), inkCss = css(screen.ink);
+        // one of Juan's pieces: cream inside at first and, as it is coloured, its own colours inside; its line always in
+        // the ink (Sid's line in this zone), never coloured
+        const paint = PIECES[name].paint && PICTURES[`${name}-paint`];
+        if (paint) {
+            const base = tint(`${name}-fill`, white), ink = tint(name, inkCss);
+            if (base) c.drawImage(base, left, top, w, h);
+            if (col > 0.01 && ready(paint)) { c.globalAlpha *= col; c.drawImage(paint, left, top, w, h); c.globalAlpha /= col; }
+            if (ink) c.drawImage(ink, left, top, w, h);
+            return;
+        }
         // a piece of a card's scene: cream and ink at first, and as it is coloured, itself in its card's colours
         const own = PIECES[name].colour && PICTURES[`${name}-colour`];
         if (own) {
@@ -902,6 +1011,74 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         const ink = tint(name, inkCss), coloured = tintLine && col > 0.01 && tint(name, css(P.line ?? P.ink));
         if (ink) c.drawImage(ink, left, top, w, h);
         if (coloured) { c.globalAlpha *= col * 0.85; c.drawImage(coloured, left, top, w, h); c.globalAlpha /= col * 0.85; }
+    }
+
+    // Juan's characters, put together from their parts as he drew them (FEET: where each stands), alive once coloured
+    // (a = col): a Sama walks stepping its feet in turn (each its half of the feet's picture, lifted), bobbing, its arms
+    // swinging and its staff with them, its antennae swaying with its body; standing, it breathes; the small one, the
+    // same, a little behind; the kitten breathes, swings its tail and blinks, and hops
+    function drawCritter(c, item, l, a) {
+        const u = PIECES.samaBody.unit, t = time, ph = item.phase;
+        const at = (name, fx) => { const [bx, by, w, h] = boxOf(name); return [bx - fx * u, by - FEET.ground * u, w, h]; };
+        const put = (name, fx) => { const [x, y] = at(name, fx); piece(c, name, x, y, 1, item.P, a, false); };
+        // (the feet: its left or right half, lifted)
+        const foot = (name, fx, half, up) => {
+            const [x, y, w, h] = at(name, fx), mid = x + w / 2;
+            c.save(); c.beginPath(); c.rect(half < 0 ? x - 5 : mid, y - 40, w / 2 + 5, h + 60); c.clip();
+            c.translate(0, -up); piece(c, name, x, y, 1, item.P, a, false); c.restore();
+        };
+        const sama = (big, walk, moving, face, lift) => {
+            const fx = big ? FEET.sama : FEET.samita, step = walk / STRIDE * Math.PI, m = moving * a;
+            const bob = Math.abs(Math.sin(step)) * 8 * m + lift, breathe = 1 + 0.025 * a * Math.sin(t * 1.7 + ph + (big ? 0 : 1.3));
+            const sway = (0.05 * Math.sin(t * 1.1 + ph + (big ? 0 : 2)) + wind(item.x) * 0.25) * a + 0.06 * m * Math.sin(step);
+            c.save(); c.scale(face, 1);
+            if (big) {
+                // the staff, held: it goes with the body and swings a little with the step
+                c.save(); c.translate(0, -bob); c.rotate(0.05 * m * Math.sin(step) + 0.02 * a * Math.sin(t * 0.9 + ph)); put('samaStaff', fx); c.restore();
+            }
+            foot(big ? 'samaFeet' : 'samitaFeet', fx, -1, Math.max(0, Math.sin(step)) * 14 * m + lift);
+            foot(big ? 'samaFeet' : 'samitaFeet', fx, 1, Math.max(0, -Math.sin(step)) * 14 * m + lift);
+            // the body (and what is on it), bobbing and breathing, swaying from its feet
+            c.save(); c.translate(0, -bob); c.rotate(sway); c.scale(1 / Math.sqrt(breathe), breathe);
+            put(big ? 'samaBody' : 'samitaBody', fx);
+            if (big) { put('samaEyes', fx); put('samaMark', fx); } else {
+                // (its eyes open: they blink now and then)
+                const [x, y, w, h] = at('samitaEyes', fx), shut = ((t + ph * 3) % 4.3) < 0.14 && a > 0.5 ? 0.15 : 1;
+                c.save(); c.translate(x + w / 2, y + h / 2); c.scale(1, shut); piece(c, 'samitaEyes', -w / 2, -h / 2, 1, item.P, a, false); c.restore();
+            }
+            if (big) {
+                // its arms swing from its shoulders as it walks, and wave a little standing
+                const [x, y, w] = at('samaArms', fx);
+                c.save(); c.translate(x + w / 2, y + 10); c.rotate(0.1 * m * Math.sin(step + Math.PI) + 0.03 * a * Math.sin(t * 1.3 + ph)); c.translate(-(x + w / 2), -(y + 10));
+                put('samaArms', fx); c.restore();
+            }
+            c.restore();
+            c.restore();
+        };
+        const lift = l.lift ?? 0, hop = Math.sin(Math.PI * (l.hop ?? 0)) * 30 * a;
+        if (item.critter === 'samas') {
+            // the small one, a little behind (drawn first, then the big one in front of it)
+            const sdx = (l.sx ?? item.x) - item.x, sdd = (l.sd ?? item.d) - item.d;
+            c.save(); c.translate(sdx, -sdd * 0.3);
+            const sf = l.sFace ?? 1, sh = Math.sin(Math.PI * (l.hop ?? 0)) * 22 * a;
+            sama(false, l.sWalk ?? 0, l.sMoving ?? 0, sf, sh);
+            c.restore();
+            sama(true, l.walk ?? 0, l.moving ?? 0, l.turn ?? 1, hop);
+            return;
+        }
+        // the kitten
+        const face = l.turn ?? 1, fx = FEET.cat, breathe = 1 + 0.02 * a * Math.sin(t * 1.5 + ph);
+        c.save(); c.scale(face, 1); c.translate(0, -lift - hop);
+        // its tail swings from where it leaves the body
+        const [tx, ty, tw, th] = at('catTail', fx), rx = tx + tw * 0.92, ry = ty + th;
+        c.save(); c.translate(rx, ry); c.rotate(0.12 * a * Math.sin(t * 1.3 + ph) + 0.05 * a * Math.sin(t * 3.1 + ph)); c.translate(-rx, -ry);
+        put('catTail', fx); c.restore();
+        c.save(); c.scale(1 / Math.sqrt(breathe), breathe); c.rotate(0.03 * a * Math.sin(t * 0.7 + ph));
+        put('catBody', fx);
+        const [ex, ey, ew, eh] = at('catEyes', fx), shut = ((t + ph * 2) % 5.1) < 0.15 && a > 0.5 ? 0.15 : 1;
+        c.save(); c.translate(ex + ew / 2 + 3 * a * Math.sin(t * 0.5 + ph), ey + eh / 2); c.scale(1, shut); piece(c, 'catEyes', -ew / 2, -eh / 2, 1, item.P, a, false); c.restore();
+        c.restore();
+        c.restore();
     }
 
     function drawItem(c, item) {
@@ -1318,6 +1495,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             break;
         }
         case 'being': {
+            if (item.critter) { drawCritter(c, item, l ?? {}, col); break; }
             // one of the characters round a place, with its own way (WAYS): still while it is in ink; once he comes and it
             // takes its colour the scene comes alive (`col`): it breathes, moves in its way (in Celebración they all dance
             // to one beat), blinks and glances at him, hops when he comes, and glows while he meditates there
@@ -1591,6 +1769,18 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         return best && bestD < range + best.reach ? best : null;
     }
 
+    // The Samas nearest (x, depth) within `range` (the floor's depth counting a little more): the item itself, so its
+    // place stays live as they walk ({ x, d } and `key`, which pair they are), or null (the page writes their words)
+    function samasNear(x, d, range) {
+        let best = null, bestD = range;
+        for (const item of patches(x - range - 600, x + range + 600, d - range - 300, d + range + 300)) {
+            if (item.critter !== 'samas') continue;
+            const dist = Math.hypot(item.x - x, (item.d - d) * 1.6);
+            if (dist < bestD) { bestD = dist; best = item; }
+        }
+        return best && Object.assign(best, { key: `samas:${Math.round(best.base.x)},${Math.round(best.base.d)}` });
+    }
+
     // The door of a house near (x, depth), within `range` of where one stands to go in: { x, d, up } or null
     function doorNear(x, d, range = 600) {
         let best = null;
@@ -1679,5 +1869,5 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     }
     // (seedLight: the light of a card's seeds, for the page to fly one from the button to where it is planted)
     const seedLight = (card) => { if (card === STAR_SEED) return STAR_LIGHT; const z = ZONES.find((q) => q.card === card); return z ? colourOf([{ z, w: 1 }], 'bead', 0.5).light : [255, 244, 214]; };
-    return { update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, setClock: (v) => { clock = ((v % 1) + 1) % 1; } };
+    return { update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, samasNear, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, setClock: (v) => { clock = ((v % 1) + 1) % 1; } };
 }

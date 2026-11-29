@@ -48,3 +48,30 @@ export const THOUGHTS = {
         { es: 'Confía en el fluir de la vida, como el agua de un río que fluye a través de las piedras.', en: 'Trust the flow of life, like the water of a river that flows through the stones.' },
     ],
 };
+
+// What the Samas say, coming near them out in the world (sidWorld.js CRITTERS): one of these at random each time. They
+// are Belén's own words too, as the places' thoughts, whole sentences of the cards of the Samas' chakra, the sacral
+// (Re): Dana, Khanti, Desafío, Paciencia and Transformación (their chords have their root in Re, or name the sacral,
+// cardChords.js), chosen by Juan on 29/11/2026
+export const SAMAS = [
+    // Dana (2)
+    { es: 'Escucho al niño que llevo dentro y soy feliz al dar sin esperar nada a cambio.', en: 'I listen to the child within me and I am happy giving without expecting anything in return.' },
+    { es: 'Los niños no saben más que amar, no conocen otra cosa que el amor.', en: "Children don't know anything more than giving love, they know nothing but love." },
+    { es: 'Tu tiempo y energía es el modo más generoso de entrega.', en: 'Your time and energy is the most generous way of giving.' },
+    // Khanti (5)
+    { es: 'Ser tolerante es aceptar que ningún aprendizaje es lineal.', en: 'Being tolerant is accepting that no learning is linear.' },
+    { es: 'Cada uno avanza a su tiempo y modos.', en: 'Everyone advances at their own time and in their own way.' },
+    { es: 'Respeta tus tiempos sin exigencias.', en: 'Respect your time without any demands.' },
+    // Desafío (21)
+    { es: 'Respondo a mis desafíos con confianza y descubro nuevos talentos.', en: 'I respond to my challenges with confidence and I discover new talents.' },
+    { es: 'Si no existiera cierta cuota de resistencia no podrías descubrir tu propia fuerza.', en: "If there was not a certain amount of resistance, you couldn't discover your own strength." },
+    { es: 'Alza la mirada y avanza con confianza.', en: 'Look up and move forward with confidence.' },
+    // Paciencia (27)
+    { es: 'Soy paciente conmigo mismo y descubro milagros a cada instante.', en: 'I am patient with myself and discover miracles every moment.' },
+    { es: 'No estás solo, el universo sabe escucharte.', en: 'You are not alone, the universe knows how to listen to you.' },
+    { es: 'Ríndete al proceso.', en: 'Surrender to the process.' },
+    // Transformación (32)
+    { es: 'Mi corazón fluye con alegría en el transcurso del cambio.', en: 'My heart flows with joy in the course of the change.' },
+    { es: 'Cada día nacemos de nuevo.', en: 'Every single day we are born again.' },
+    { es: 'Regálate la pausa en este instante, respira despacio.', en: 'Treat yourself to the break right now, breathe slowly.' },
+];
