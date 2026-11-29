@@ -163,7 +163,8 @@ const CRITTERS = {
 };
 // where each stands on the ground in Juan's drawing (px of the pictures: the middle of its feet, and the ground)
 const FEET = { sama: 1845, samita: 2085, cat: 2430, ground: 1468 };
-const STRIDE = 55;                          // (world px a step of a Sama)
+const STRIDE = 55;
+const SAMAS_LIGHT = [244, 132, 76];         // (the sacral chakra's colour, theirs: chakraColors.js)                          // (world px a step of a Sama)
 // (the labyrinth's dots, once: along the middle of the icon's line (it is drawn as an outline 2.5 of its 40 units wide:
 // each point of the outline is taken half that inwards), one every MAZE_GAP; in -0.5..0.5 about its middle, each with
 // how far from the middle it is, 0..1, for the light that runs in, and its own phase to twinkle)
@@ -517,6 +518,9 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     const sang = new Set();                 // (the plants that sang as he came near, until he goes a little way off)
     const returned = new Set();             // (what has grown on this visit by his coming back to it: once a visit)
     let time = 0;
+    // (the pair of Samas played while he meditates beside them, LabSid.vue: they go where the page says, `drive`, and
+    // the world colours and wakes round them as round him, but they gather nothing, `visitor` in update)
+    let driven = null;
 
     // Where Juan's characters live (CRITTERS), in the cells of the grid between x0 and x1 and the depths d0 and d1:
     // [{ kind, x, d }]
@@ -789,7 +793,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     function flySpore(dt, sid, pace) {
         if (!spore) {
             sporeIn -= dt;
-            if (sporeIn > 0 || sid.sitting) return;
+            if (sporeIn > 0 || sid.sitting || sid.visitor) return;
             const side = Math.random() < 0.5 ? -1 : 1, d = sid.d + (Math.random() - 0.35) * 700, x = sid.x + side * 1500;
             const zone = zonesAt(sid.x, sid.d), z = mainZone(zone);
             spore = { id: `spore:${sporeCount++}`, kind: 'spore', x, d, h: 260 + Math.random() * 110, vx: -side * SPORE_SPEED * (0.8 + Math.random() * 0.4),
@@ -800,7 +804,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         spore.x += spore.vx * dt * Math.max(0.15, pace);
         spore.d += Math.sin(time * 0.7 + spore.phase) * 40 * dt;
         const dx = spore.x - sid.x, dd = (spore.d - sid.d) * 1.6;
-        if (!sid.sitting && Math.hypot(dx, dd) < SPORE_PICK) {
+        if (!sid.sitting && !sid.visitor && Math.hypot(dx, dd) < SPORE_PICK) {
             onSeed?.({ card: spore.card, id: spore.cardId, x: spore.x, d: spore.d, light: spore.P.light, up: spore.h + 30 * Math.sin(time * 1.3 + spore.phase) });
             spore = null;
         } else if (Math.sign(dx) === Math.sign(spore.vx) && Math.abs(dx) > 1900) spore = null;
@@ -811,12 +815,21 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     // behind it; the kitten sits, and now and then hops to another spot near its mushrooms (not while he is near)
     function roam(item, dt, sid) {
         const l = lifeOf(item), C = CRITTERS[item.critter], b = item.base;
-        const dist = Math.hypot(item.x - sid.x, (item.d - sid.d) * 1.6), near = dist < C.stop;
+        const dist = Math.hypot(item.x - sid.x, (item.d - sid.d) * 1.6), near = dist < C.stop && item !== driven;
         l.still = (l.still ?? 0) + ((near ? 1 : 0) - (l.still ?? 0)) * Math.min(1, dt * (near ? 2.5 : 0.8));
         const was = { x: item.x, d: item.d };
         if (item.critter === 'samas') {
             l.t = (l.t ?? item.phase) + dt * C.speed * (1 - l.still);
-            item.x = b.x + C.roam[0] * Math.sin(l.t); item.d = b.d + C.roam[1] * Math.sin(2 * l.t);
+            // (played, where the page takes them; let go, they walk back to their figure of eight at their own pace)
+            const ex = b.x + C.roam[0] * Math.sin(l.t), ed = b.d + C.roam[1] * Math.sin(2 * l.t);
+            l.played = Math.max(0, Math.min(1, (l.played ?? 0) + (item === driven ? dt * 1.5 : -dt * 0.5)));
+            if (item === driven) { item.x = item.drive.x; item.d = item.drive.d; l.back = { x: item.x, d: item.d }; }
+            else if (l.back) {
+                const gx = ex - l.back.x, gd = ed - l.back.d, gl = Math.hypot(gx, gd), stepBy = Math.min(gl, 150 * dt);
+                if (gl < 4) l.back = null;
+                else { l.back.x += gx / gl * stepBy; l.back.d += gd / gl * stepBy; item.x = l.back.x; item.d = l.back.d; }
+            }
+            if (item !== driven && !l.back) { item.x = ex; item.d = ed; }
             // (the small one: where it wants to be, a little behind the big one, and how far it has walked)
             const face = l.face ?? 1, tx = item.x - face * 135, td = item.d + 25;
             l.sx ??= tx; l.sd ??= td;
@@ -862,6 +875,8 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             ripple.r = Math.min(1400, ripple.r + dt * 260);
         } else ripple = null;
         flySpore(dt, sid, pace);
+        // (the Samas played, wherever they have gone: in their colours and alive)
+        if (driven) { roam(driven, dt * pace, sid); colour.set(driven.id, 1); const dl = lifeOf(driven); dl.hop = Math.max(0, (dl.hop ?? 0) - dt * 2.4); }
         // the place he meditates at answers him (its glow grows while he sits there, and fades when he gets up)
         const at = sid.sitting ? placeAt(sid.x, sid.d) : null;
         const plantsNear = new Map();       // (how near he is to each plant: its nearest copy in the endless world)
@@ -876,6 +891,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 continue;
             }
             for (const item of items) {
+                if (item === driven) continue;
                 if (item.critter) roam(item, dt * pace, sid);
                 if (item.kind !== 'place' && item.kind !== 'being') continue;
                 const l = lifeOf(item), home = item.kind === 'place' ? `${item.x},${item.d}` : item.home;
@@ -894,7 +910,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 const dx = item.x - sid.x, dd = (item.d - sid.d) * 1.6, dist = Math.hypot(dx, dd);
                 if (item.planted) { const k = item.planted.g.key; plantsNear.set(k, Math.min(plantsNear.get(k) ?? Infinity, dist)); }
                 // a seed he walks over: he picks it up (it rises and goes, and the page counts it)
-                if (item.kind === 'seed' && !taken.has(item.id) && !sid.sitting && dist < SEED_PICK) {
+                if (item.kind === 'seed' && !taken.has(item.id) && !sid.sitting && !sid.visitor && dist < SEED_PICK) {
                     taken.add(item.id); lifeOf(item).up = 0;
                     onSeed?.({ card: item.card, id: item.cardId, x: item.x, d: item.d, light: item.P?.light });
                 }
@@ -902,7 +918,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 // a mark of the story he walks over: found (it rises in light and goes; the page writes the next fragment)
                 if (item.kind === 'mark') {
                     const l = lifeOf(item);
-                    if (!marks.found.includes(item.key) && marks.open() && !sid.sitting && dist < MARK.pick) { marks.found.push(item.key); l.up = 0; onMark?.(item.key); }
+                    if (!marks.found.includes(item.key) && marks.open() && !sid.sitting && !sid.visitor && dist < MARK.pick) { marks.found.push(item.key); l.up = 0; onMark?.(item.key); }
                     if (marks.found.includes(item.key)) l.up = Math.min(1, (l.up ?? 1) + dt * 0.55);
                 }
                 // colour: as he walks by, and inside the wave while he sits (what grows round a place, with its place)
@@ -927,6 +943,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             // (it sings as he passes near it, walking; once, until he has gone a little way off)
             if (dist > SEED_SING.away) sang.delete(g.key);
             else if (dist < SEED_SING.near && !sang.has(g.key) && !sid.sitting) { sang.add(g.key); singPlant(g.key); onSing?.(sung(g)); }
+            if (sid.visitor) continue;                                   // (the Samas only pass: nothing grows for them)
             if (dist > SEED_BACK.away) by.set(g.key, false);
             else if (dist < SEED_BACK.near && !by.get(g.key)) {
                 by.set(g.key, true);
@@ -1057,6 +1074,15 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         };
         const lift = l.lift ?? 0, hop = Math.sin(Math.PI * (l.hop ?? 0)) * 30 * a;
         if (item.critter === 'samas') {
+            // (played: a warm light round the two, in the colour of their chakra, breathing)
+            const played = l.played ?? 0;
+            if (played > 0.01) {
+                const sdx = (l.sx ?? item.x) - item.x, br = 1 + 0.06 * Math.sin(t * 1.6);
+                c.save(); c.scale(1, 0.85);
+                halo(c, sdx / 2, -170 / 0.85, 330 * br, SAMAS_LIGHT, 0.32 * played);
+                c.restore();
+                halo(c, sdx / 2, -4, 210, SAMAS_LIGHT, 0.22 * played);
+            }
             // the small one, a little behind (drawn first, then the big one in front of it)
             const sdx = (l.sx ?? item.x) - item.x, sdd = (l.sd ?? item.d) - item.d;
             c.save(); c.translate(sdx, -sdd * 0.3);
@@ -1629,11 +1655,13 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         const half = view.width / 2 / view.scaleAt(view.far) + 400;
         const shown = [];
         for (const item of patches(view.cam - half, view.cam + half, view.near - 400, view.far + 200)) {
+            if (item === driven) continue;
             // (what lies flat on the ground goes with what is behind him, first)
             const flat = (item.kind === 'place' && item.place.flat) || item.kind === 'lake';
             if (item.kind !== 'streak' && order(item) <= view.far + (item.kind === 'tree' ? 200 : 0) && item.d > view.near - 400 && keep(flat ? Infinity : order(item))) shown.push(item);
         }
         if (spore && spore.d < view.far && spore.d > view.near - 400 && keep(spore.d)) shown.push(spore);
+        if (driven && driven.d < view.far && driven.d > view.near - 400 && keep(order(driven))) shown.push(driven);
         const under = (item) => (item.kind === 'place' && item.place.flat) || item.kind === 'lake' ? Infinity : order(item);
         shown.sort((a, b) => under(b) - under(a));
         for (const item of shown) {
@@ -1781,6 +1809,15 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         return best && Object.assign(best, { key: `samas:${Math.round(best.base.x)},${Math.round(best.base.d)}` });
     }
 
+    // The Samas played while he meditates beside them (LabSid.vue): `drive(item)` takes them (they go where item.drive,
+    // { x, d }, says), `drive(null)` lets them go home to their figure of eight; `hopSamas` makes the two hop
+    function drive(item) {
+        if (driven && driven !== item) lifeOf(driven).back = { x: driven.x, d: driven.d };
+        driven = item;
+        if (item) item.drive = { x: item.x, d: item.d };
+    }
+    function hopSamas(item = driven) { if (item) lifeOf(item).hop = 1; }
+
     // The door of a house near (x, depth), within `range` of where one stands to go in: { x, d, up } or null
     function doorNear(x, d, range = 600) {
         let best = null;
@@ -1869,5 +1906,5 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     }
     // (seedLight: the light of a card's seeds, for the page to fly one from the button to where it is planted)
     const seedLight = (card) => { if (card === STAR_SEED) return STAR_LIGHT; const z = ZONES.find((q) => q.card === card); return z ? colourOf([{ z, w: 1 }], 'bead', 0.5).light : [255, 244, 214]; };
-    return { update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, samasNear, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, setClock: (v) => { clock = ((v % 1) + 1) % 1; } };
+    return { update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, samasNear, drive, hopSamas, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, setClock: (v) => { clock = ((v % 1) + 1) % 1; } };
 }
