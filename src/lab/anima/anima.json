@@ -161,6 +161,60 @@
    "fill": true,
    "paint": true
   },
+  "anPondShrooms": {
+   "box": [
+    1821,
+    1207,
+    214,
+    271
+   ],
+   "unit": 0.8582,
+   "fill": true,
+   "paint": true
+  },
+  "anLantern": {
+   "box": [
+    1482,
+    1143,
+    318,
+    351
+   ],
+   "unit": 0.8582,
+   "fill": true,
+   "paint": true
+  },
+  "anCurls": {
+   "box": [
+    297,
+    895,
+    285,
+    581
+   ],
+   "unit": 0.8582,
+   "fill": false
+  },
+  "anTurq": {
+   "box": [
+    2037,
+    901,
+    561,
+    592
+   ],
+   "unit": 0.8582,
+   "fill": true,
+   "paint": true
+  },
+  "anTongue": {
+   "box": [
+    2606,
+    1013,
+    241,
+    497
+   ],
+   "unit": 0.8582,
+   "fill": true,
+   "paint": true
+  },
   "anFrond": {
    "box": [
     996,

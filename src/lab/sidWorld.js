@@ -191,14 +191,17 @@ function maze() {
 }
 // the seed's shape (seedShape.js: a seed with a particle of light inside it, until the illustrator draws it)
 const SEED_PATHS = typeof Path2D === 'undefined' ? null : { outline: new Path2D(SEED_OUTLINE), seam: new Path2D(SEED_SEAM) };          // (how big a seed is drawn: big enough to be seen from afar)
+// (Juan's plants, drawn at Sid's own size, grow up to a little more than the size he drew them: scale 0.6 of a most
+// of 2, `mostOf`, as he drew them after some nine steps; the few still cut out of the cards' scenes grow as big as
+// their pictures allow, a little past sharp, so the garden is of one size: 29/11/2026)
 const SEED_PLANTS = {
-    ciclos: [['fan0', 0.75, 0.35], ['fan1', 0.7, 0.35], ['fan2', 0.6, 0.35], ['fan3', 0.75, 0.35]],
-    metta: [['bloom0', 1, 0.4], ['bloom1', 1, 0.4], ['bloom2', 1, 0.4], ['bloom3', 1.1, 0.4], ['bloom4', 1.15, 0.4], ['anFan', 0.7, 0.35]],
-    upekkha: [['shrooms', 1, 0], ['shroom', 1.1, 0], ['pondTuft0', 1, 0.5], ['pondTuft2', 0.9, 0.5], ['pondSprout', 1.1, 0.6]],
-    paciencia: [...CURLS.map((name) => [name, 0.85, 0.5]), ['anFrond', 0.75, 0.45]],
-    gratitud: [['grPlant', 0.85, 0.4], ['grPalm', 0.5, 0.3]],
-    // (its reddish mushrooms, Juan's, in place of the pink caps, which were Desafío's)
-    celebracion: [['mushrooms', 0.8, 0], ['anShrooms', 0.9, 0]],
+    ciclos: [['fan0', 1.29, 0.35], ['fan1', 1.29, 0.35], ['fan2', 1.29, 0.35], ['fan3', 1.29, 0.35]],
+    metta: [['anLantern', 0.6, 0.4], ['anFan', 0.6, 0.35]],
+    upekkha: [['anPondShrooms', 0.6, 0], ['pondTuft0', 1.53, 0.5], ['pondTuft2', 1.53, 0.5], ['pondSprout', 1.53, 0.6]],
+    paciencia: [['anCurls', 0.6, 0.5], ['anFrond', 0.6, 0.45]],
+    gratitud: [['anTurq', 0.6, 0.4], ['grPalm', 0.72, 0.3]],
+    // (its snake plant and its reddish mushrooms, Juan's, in place of the fire's mushrooms and Desafío's pink caps)
+    celebracion: [['anTongue', 0.6, 0.35], ['anShrooms', 0.6, 0]],
     // (the young fern that grows out of Transformación's great seed, with its little light: FERN_LIGHT)
     transformacion: [['trFern', 0.75, 0.3]],
 };

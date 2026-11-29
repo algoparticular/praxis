@@ -11,9 +11,10 @@
 // (the line a little thickened first, so small gaps do not let the outside in); bits too small to be a shape (between
 // the hairs of the Samas) stay empty. The colours are not hers: chosen here (Samas's orange, the cards' colours of the
 // plants), to change here.
-// The originals are not kept in the repo once converted (they are in its history, commit 5888fc7:
-// git checkout 5888fc7 -- originales/anima).
-// Usage: git checkout 5888fc7 -- originales/anima && node scripts/convert-lab-anima.mjs
+// The originals are not kept in the repo once converted (they are in its history: the first set in commit 5888fc7,
+// the second, originales/anima/anima 2, in 6afde88; Aura, in the same upload, waits in originales/aura to be animated).
+// Usage: git checkout 5888fc7 -- originales/anima && git checkout 6afde88 -- 'originales/anima/anima 2' &&
+// node scripts/convert-lab-anima.mjs
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,7 +33,8 @@ const LINE = '#1B1B1B';       // the line of the coloured version (the herbarium
 // that take another colour, `capFill` (a mushroom's caps; its stems and the underside `fill`); `lids`: segments, by layer (px
 // of the piece's picture), that close a shape her line leaves open (the foot of a mushroom's stem), only to find what is
 // inside (they are not drawn); `gap`, `smallest`: for a piece of thin shapes (the frond's leaflets), a thinner
-// thickening of the line and smaller shapes kept; `shade`: a soft band of a colour inside the shape along its left edge,
+// thickening of the line and smaller shapes kept; `only`: points (px of the piece's picture) inside the only shapes to paint (the rest stay
+// empty: the gaps between a mushroom's stems); `shade`: a soft band of a colour inside the shape along its left edge,
 // the side of its hatching (the Samas, as the print has them); `own: false`: no colours of its own (the stones: the
 // world paints them in its zone's)
 const SAMA = { fill: '#F9D5C2', shade: { colour: '#F2A08C', width: 0.3 } };
@@ -61,6 +63,15 @@ const PIECES = {
         caps: [[120, 60], [69, 197], [190, 177]],
         lids: { 6: [[93, 220, 169, 216]] } },
     anFan: { layers: [11, 12, 13, 14], gap: 1, smallest: 10, fills: { 11: '#F6C3CF', 12: '#A3DCE2', 13: '#A3DCE2' } },
+    // Juan's second set (originales/anima/anima 2, `from`), drawn to take the place of the plants cut out of the cards'
+    // scenes that looked poor in the herbarium: Upekkha's pond mushrooms, Metta's little lantern, Paciencia's curling
+    // grass, Gratitud's turquoise fan and, for Celebración, a snake plant in place of the fire's mushrooms
+    anPondShrooms: { from: 'anima 2', layers: [1, 2], fill: '#F8EBA6', gap: 1, smallest: 8,
+        only: [[155, 63], [35, 106], [98, 162], [26, 185], [161, 182]] },   // (only its caps: the gaps between its stems stay empty)
+    anLantern: { from: 'anima 2', layers: [17, 18, 19], fill: '#FCE49C', gap: 1, smallest: 8 },
+    anCurls: { from: 'anima 2', layers: [11, 12, 13, 14, 15, 16], smallest: Infinity },   // (only line: its curls are not to be painted)
+    anTurq: { from: 'anima 2', layers: [20, 21], fills: { 20: '#9EE0DA' }, gap: 1, smallest: 10 },
+    anTongue: { from: 'anima 2', layers: [22, 23], fill: '#D3CFF0', gap: 1, smallest: 10, lids: { 22: [[12, 436, 228, 436]] } },
     anFrond: { layers: [1, 2, 3, 4, 5], fill: '#F5B1AC', gap: 1, smallest: 10 },
 };
 
@@ -68,8 +79,8 @@ const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), pa
 const W = Math.round(3840 * SCALE), H = Math.round(2160 * SCALE);
 
 // a layer: its ink (0..1) over the whole scaled drawing
-async function layer(n) {
-    const { data } = await sharp(path.join(source, `Ilustración_sin_título-${n}.png`)).resize(W, H).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+async function layer(n, from = '') {
+    const { data } = await sharp(path.join(source, from, `Ilustración_sin_título-${n}.png`)).resize(W, H).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     const ink = new Float32Array(W * H);
     for (let i = 0; i < W * H; i++) {
         const dark = 1 - (data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2]) / 3 / 255;
@@ -155,7 +166,7 @@ const art = { size: [W, H], scale: SCALE, unit: UNIT, pieces: {} };
 const cache = new Map();
 for (const [name, spec] of Object.entries(PIECES)) {
     const inks = [];
-    for (const n of spec.layers) { if (!cache.has(n)) cache.set(n, await layer(n)); inks.push([n, cache.get(n)]); }
+    for (const n of spec.layers) { const key = `${spec.from ?? ''}/${n}`; if (!cache.has(key)) cache.set(key, await layer(n, spec.from)); inks.push([n, cache.get(key)]); }
     // the piece's box: round all its layers, with a little room
     let [x0, y0, x1, y1] = [W, H, -1, -1];
     for (const [, ink] of inks) { const b = boxOfInk(ink); x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]); x1 = Math.max(x1, b[2]); y1 = Math.max(y1, b[3]); }
@@ -169,14 +180,18 @@ for (const [name, spec] of Object.entries(PIECES)) {
         const piece0 = [x0, y0];
         const got = inside(ink, box, { smallest: spec.smallest, gap: spec.gap, lids: (spec.lids?.[n] ?? []).map(([a, b, c, d]) => [a + x0, b + y0, c + x0, d + y0]) });
         // (the shapes holding a cap's point take the cap's colour)
-        const capShapes = new Set();
+        const capShapes = new Set(), keep = new Set();
+        for (const [cx, cy] of spec.only ?? []) {
+            const lx = cx + piece0[0] - box[0], ly = cy + piece0[1] - box[1];
+            if (lx >= 0 && ly >= 0 && lx < got.bw && ly < got.bh && got.shape[ly * got.bw + lx] >= 0) keep.add(got.shape[ly * got.bw + lx]);
+        }
         for (const [cx, cy] of spec.caps ?? []) {
             const lx = cx + piece0[0] - box[0], ly = cy + piece0[1] - box[1];
             if (lx >= 0 && ly >= 0 && lx < got.bw && ly < got.bh && got.shape[ly * got.bw + lx] >= 0) capShapes.add(got.shape[ly * got.bw + lx]);
         }
         for (let y = 0; y < got.bh; y++) for (let x = 0; x < got.bw; x++) {
             const k = y * got.bw + x;
-            if (!got.fill[k]) continue;
+            if (!got.fill[k] || (spec.only && !keep.has(got.shape[k]))) continue;
             const i = (y + box[1] - y0) * bw + (x + box[0] - x0);
             fill[i] = 1;
             paint[i] = capShapes.has(got.shape[k]) ? spec.capFill : spec.fills?.[n] ?? spec.fill ?? null;

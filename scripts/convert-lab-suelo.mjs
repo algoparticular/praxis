@@ -48,12 +48,16 @@ const PIECES = {
     grass6: { from: 'ciclos/plants', crop: atlas(11), unit: 0.8, inside: 'none' },
     // Upekkha's line drawing: the grove of big mushrooms with its crystals, crystals and small mushrooms (in its card the
     // mushrooms are yellow and the crystals a pale lilac)
-    grove: { from: 'upekkha/rocks', crop: [135, 0, 815, 362], unit: 1, inside: 'closed', keep: 0.002, paint: '#F6E27A' },
+    grove: { from: 'upekkha/rocks', crop: [135, 0, 815, 362], unit: 1, inside: 'closed', keep: 0.002, paint: '#F6E27A', lids: [[325, 353, 600, 353]],
+        // (its caps yellow, their undersides and stems cream, the crystals lilac; the gaps between the stems stay empty)
+        shapes: [[268, 104, '#F6E27A'], [511, 54, '#F6E27A'], [591, 199, '#F6E27A'], [470, 293, '#F6E27A'], [226, 159, '#FCF6DC'], [372, 115, '#FCF6DC'], [334, 256, '#FCF6DC'], [432, 253, '#FCF6DC'], [515, 305, '#FCF6DC'],
+            [614, 269, '#E8E2FA'], [636, 266, '#E8E2FA'], [578, 316, '#E8E2FA'], [599, 320, '#E8E2FA'], [630, 316, '#E8E2FA'], [554, 321, '#E8E2FA'], [660, 313, '#E8E2FA'],
+            [687, 306, '#E8E2FA'], [739, 277, '#E8E2FA'], [744, 326, '#E8E2FA']] },
     crystals: { from: 'upekkha/rocks', crop: [172, 452, 172, 136], unit: 1.1, inside: 'closed', keep: 0.05, paint: '#E8E2FA' },
     crystalsSmall: { from: 'upekkha/rocks', crop: [412, 572, 146, 70], unit: 1.25, inside: 'closed', keep: 0.05, paint: '#E8E2FA' },
     crystal: { from: 'upekkha/rocks', crop: [698, 552, 94, 76], unit: 1.35, inside: 'closed', keep: 0.2, paint: '#E8E2FA' },
-    shrooms: { from: 'upekkha/rocks', crop: [864, 528, 94, 94], unit: 1.35, inside: 'closed', keep: 0.2, paint: '#F6E27A' },
-    shroom: { from: 'upekkha/rocks', crop: [543, 428, 74, 78], unit: 1.35, inside: 'closed', keep: 0.2, paint: '#F6E27A' },
+    shrooms: { from: 'upekkha/rocks', crop: [864, 528, 94, 94], unit: 1.35, inside: 'closed', keep: 0.2, paint: '#F6E27A', shapes: [[25, 24, '#F6E27A'], [65, 24, '#F6E27A'], [72, 59, '#F6E27A']] },
+    shroom: { from: 'upekkha/rocks', crop: [543, 428, 74, 78], unit: 1.35, inside: 'closed', keep: 0.2, paint: '#F6E27A', shapes: [[14, 22, '#F6E27A'], [53, 38, '#F6E27A']] },
     // Celebración's mushrooms
     mushrooms: { from: 'celebracion/mushrooms', unit: 1.5, inside: 'colour', dark: 110 },
     // Upekkha's pond, the special place of its zone (its water and its line; the card cuts it at its left edge: it is made
@@ -263,6 +267,15 @@ for (const [name, piece] of Object.entries(PIECES)) {
         }
         const outside = new Uint8Array(N), stack = [];
         const seed = (x, y) => { const i = y * W + x; if (!wall[i] && !outside[i]) { outside[i] = 1; stack.push(i); } };
+        // (`lids`: segments, px of the crop, that close what the line leaves open, only to find what is inside: the
+        // stems of Upekkha's grove, cut at the ground)
+        for (const [ax, ay, bx, by] of piece.lids ?? []) {
+            const n = Math.ceil(Math.hypot(bx - ax, by - ay));
+            for (let k = 0; k <= n; k++) {
+                const cx = Math.round(ax + (bx - ax) * k / n), cy = Math.round(ay + (by - ay) * k / n);
+                for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (cx + dx >= 0 && cy + dy >= 0 && cx + dx < W && cy + dy < H) wall[(cy + dy) * W + cx + dx] = 1;
+            }
+        }
         for (let x = 0; x < W; x++) { seed(x, 0); seed(x, H - 1); }
         for (let y = 0; y < H; y++) { seed(0, y); seed(W - 1, y); }
         while (stack.length) {
@@ -284,6 +297,46 @@ for (const [name, piece] of Object.entries(PIECES)) {
                 if (X >= 0 && Y >= 0 && X < W && Y < H && outside[Y * W + X] && dx * dx + dy * dy <= GAP * GAP) { near = true; break; }
             }
             inside[i] = near ? 0 : 1;
+        }
+    }
+    // `shapes`: only the shapes inside holding one of these points (px of the crop) are painted, each in its colour (a
+    // mushroom's caps; the crystals lilac by the yellow mushrooms of Upekkha's grove), and the rest stay empty (the gaps
+    // between stems, which the line closes but are not the mushroom). (SHAPES=name prints its shapes, to choose them)
+    const colourAt = new Array(N).fill(null);
+    if (piece.inside === 'closed' && (piece.shapes || process.env.SHAPES === name)) {
+        const label = new Int32Array(N).fill(-1), list = [];
+        for (let s = 0; s < N; s++) {
+            if (inside[s] < 0.5 || label[s] >= 0 || line[s] > 0.35) continue;
+            const part = [s]; label[s] = list.length;
+            for (let k = 0; k < part.length; k++) {
+                const i = part[k], x = i % W, y = (i / W) | 0;
+                for (const [X, Y] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+                    if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+                    const j = Y * W + X;
+                    if (inside[j] >= 0.5 && line[j] <= 0.35 && label[j] < 0) { label[j] = list.length; part.push(j); }
+                }
+            }
+            list.push(part);
+        }
+        if (process.env.SHAPES === name) for (const part of list) { const m = part[part.length >> 1]; console.log('shape', part.length, 'at', m % W, (m / W) | 0); }
+        if (piece.shapes) {
+            const pick = new Map();
+            for (const [x, y, colour] of piece.shapes) { const l = label[y * W + x]; if (l >= 0) pick.set(l, colour); else console.warn(`${name}: no shape at ${x},${y}`); }
+            // each kept shape, and the line round it up to its middle, takes its colour; the others are emptied
+            const near = new Int32Array(N).fill(-1);
+            for (let i = 0; i < N; i++) if (label[i] >= 0 && pick.has(label[i])) near[i] = label[i];
+            for (let pass = 0; pass < GAP + 2; pass++) {
+                const next = near.slice();
+                for (let i = 0; i < N; i++) {
+                    if (near[i] >= 0 || inside[i] < 0.5) continue;
+                    const x = i % W, y = (i / W) | 0;
+                    for (const [X, Y] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+                        if (X >= 0 && Y >= 0 && X < W && Y < H && near[Y * W + X] >= 0) { next[i] = near[Y * W + X]; break; }
+                    }
+                }
+                near.set(next);
+            }
+            for (let i = 0; i < N; i++) { if (near[i] >= 0) colourAt[i] = pick.get(near[i]); else inside[i] = 0; }
         }
     }
     // trimmed to what is drawn, with a little room round it
@@ -311,7 +364,8 @@ for (const [name, piece] of Object.entries(PIECES)) {
         const i = (y + y0) * W + x + x0, k = (y * bw + x) * 4;
         if (paint) {
             const l = Math.min(1, line[i] / Math.max(0.001, data[i * 4 + 3] / 255 || 1)), a = Math.max(line[i], inside[i]);
-            for (let c = 0; c < 3; c++) own[k + c] = Math.round(paint[c] + (data[i * 4 + c] - paint[c]) * (line[i] > 0 ? l : 0));
+            const p = colourAt[i] ? [1, 3, 5].map((q) => parseInt(colourAt[i].slice(q, q + 2), 16)) : paint;
+            for (let c = 0; c < 3; c++) own[k + c] = Math.round(p[c] + (data[i * 4 + c] - p[c]) * (line[i] > 0 ? l : 0));
             own[k + 3] = Math.round(Math.min(1, a) * 255);
         } else {
             for (let c = 0; c < 3; c++) own[k + c] = data[i * 4 + c];

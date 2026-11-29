@@ -53,7 +53,7 @@ La historia de Sid, en 18 fragmentos de las notas de Algo Particular (y entre el
 Al acercarse a un lugar, sobre él se escribe a mano una frase de su carta, y se va al alejarse. En cada visita, la siguiente. Son 28, cuatro por lugar, frases de Belén enteras.
 
 ### Los Samas y el gatito
-Dibujados por Juan en capas (`originales/anima`, pasados a `src/lab/anima` por `scripts/convert-lab-anima.mjs`), andan por todo el mundo, uno de cada uno en cada celda de la grilla, lejos del lugar y del laberintito: los dos Samas juntos, caminando despacio en un ocho (el chico sigue de cerca al grande), y el gatito solo, sentado junto a unos hongos rojizos, que cada tanto salta a otro lugar cerca de ellos. Como los personajes de los lugares, están quietos en tinta hasta que llega Sid; ahí toman sus colores (pálidos, como en la impresión: los Samas durazno con una sombra coral del lado de sus rayitas, el gatito amarillo), se frenan, lo miran y saltan una vez. Caminando, cada pie sube por turno, los brazos se balancean y el bastón va con ellos; quietos, respiran y las antenas se mecen; el gatito mueve la cola y parpadea. Su línea siempre es la tinta de Sid en esa zona. Al acercarse, los Samas dicen una frase al azar de las cartas de su chakra, el sacro (Re): Dana, Khanti, Desafío, Paciencia y Transformación (`SAMAS` en `src/lab/thoughts.js`, frases de Belén tal cual). Juan también dibujó unas piedras (una pila sobre dos grandes, con pasto), que van sueltas por el mundo entre las de la ilustradora, y tres plantas para el Herbario: los Hongos rojizos de Celebración (en lugar de los Hongos gemelos, que eran de Desafío), el Abanico rosado de Metta y la Fronda de Paciencia (nombres para revisar).
+Dibujados por Juan en capas (`originales/anima`, pasados a `src/lab/anima` por `scripts/convert-lab-anima.mjs`), andan por todo el mundo, uno de cada uno en cada celda de la grilla, lejos del lugar y del laberintito: los dos Samas juntos, caminando despacio en un ocho (el chico sigue de cerca al grande), y el gatito solo, sentado junto a unos hongos rojizos, que cada tanto salta a otro lugar cerca de ellos. Como los personajes de los lugares, están quietos en tinta hasta que llega Sid; ahí toman sus colores (pálidos, como en la impresión: los Samas durazno con una sombra coral del lado de sus rayitas, el gatito amarillo), se frenan, lo miran y saltan una vez. Caminando, cada pie sube por turno, los brazos se balancean y el bastón va con ellos; quietos, respiran y las antenas se mecen; el gatito mueve la cola y parpadea. Su línea siempre es la tinta de Sid en esa zona. Al acercarse, los Samas dicen una frase al azar de las cartas de su chakra, el sacro (Re): Dana, Khanti, Desafío, Paciencia y Transformación (`SAMAS` en `src/lab/thoughts.js`, frases de Belén tal cual). Juan también dibujó unas piedras (una pila sobre dos grandes, con pasto), que van sueltas por el mundo entre las de la ilustradora, y tres plantas para el Herbario: los Hongos rojizos de Celebración (en lugar de los Hongos gemelos, que eran de Desafío), el Abanico rosado de Metta y la Fronda de Paciencia (nombres para revisar). Después redibujó cinco que, recortadas de las cartas, se veían pobres: el Farolito, el Hongo del estanque, el Pasto en rulo, el Abanico turquesa y, en lugar de los Hongos de la fogata, una Lengua de suegra. Sus plantas, dibujadas al tamaño de Sid, crecen hasta algo más de como las dibujó; las que siguen recortadas de las cartas (Abanico del ocaso, Flor de luz, Brote del estanque, Palmera agradecida, Helecho de luz) crecen todo lo que su imagen permite, así el jardín es de un solo tamaño. En los hongos amarillos de Upekkha se pintan solo sus sombreros y sus pies, no los huecos entre ellos.
 
 ### Día, noche y secretos
 Un ciclo cada 90 s: sol y luna que salen y se ponen; de día mariposas y abejas de luz, de noche luciérnagas, esporas y estrellas fugaces. Mientras Sid medita, el tiempo del mundo casi se detiene. Sentado de noche un rato, a veces (como mucho una vez por visita) la cámara mira al cielo y las estrellas forman la constelación de la carta de la zona.
@@ -68,7 +68,7 @@ Un ciclo cada 90 s: sol y luna que salen y se ponen; de día mariposas y abejas 
 | Paciencia | La barca sobre su micelio, con la piña | La tripulación de la barca | La piña | Pasto en rulo, Fronda |
 | Gratitud | La casa, la palmera con su lucecita y el bote en el lago | | La palmera con su lucecita | Abanico turquesa, Palmera agradecida |
 | Transformación | El árbol que nace de su semilla, sobre su pozo | El pequeño de la vara y el anciano del cuenco | El brote | Helecho de luz |
-| Celebración | La fogata | Los Samas, los zorros, los gatos y los peludos, bailando | La fogata | Hongos de la fogata, Hongos rojizos |
+| Celebración | La fogata | Los Samas, los zorros, los gatos y los peludos, bailando | La fogata | Lengua de suegra, Hongos rojizos |
 
 ## Progresión y memoria
 
@@ -106,11 +106,11 @@ Hoy se llega solo desde el laberinto del footer de Inicio y del menú: está esc
 | Carta | Plantas |
 |---|---|
 | Ciclos | Abanico del ocaso |
-| Metta | Farolito, Abanico rosado (de Juan) |
-| Upekkha | Hongo del estanque, Flor de luz, Brote del estanque |
-| Paciencia | Pasto en rulo, Fronda (de Juan) |
-| Gratitud | Abanico turquesa, Palmera agradecida |
-| Celebración | Hongos de la fogata, Hongos rojizos (de Juan, en lugar de los Hongos gemelos) |
+| Metta | Farolito (redibujado por Juan), Abanico rosado (de Juan) |
+| Upekkha | Hongo del estanque (redibujado por Juan), Flor de luz, Brote del estanque |
+| Paciencia | Pasto en rulo (redibujado por Juan), Fronda (de Juan) |
+| Gratitud | Abanico turquesa (redibujado por Juan), Palmera agradecida |
+| Celebración | Lengua de suegra (de Juan, en lugar de los Hongos de la fogata), Hongos rojizos (de Juan, en lugar de los Hongos gemelos) |
 | Transformación | Helecho de luz |
 
 **Lo que no anda:**
