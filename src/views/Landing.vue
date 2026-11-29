@@ -10,7 +10,6 @@
     import { createStarField } from '../composables/useStarField.js';
     import { createHeroSpiral } from '../composables/useHeroSpiral.js';
     import { createCharacterLife } from '../composables/useCharacterLife.js';
-    import { oracleTop } from '../composables/oracleScroll.js';
     import ModeSelector from '../components/ModeSelector.vue';
     import OracleScene from '../components/OracleScene.vue';
     import { iconConstellation } from '../composables/iconConstellation.js';
@@ -25,11 +24,6 @@
         router.push({ path: url }); //, replace: true
     };
 
-    //The hero's call to action glides down to the oracle block
-    const goToOracle = () => {
-        window.scrollTo({ top: oracleTop(), behavior: reducedMotion ? 'auto' : 'smooth' });
-    };
-
 
     //Cells and particles in three.js; the static cells come back if WebGL is not available
     const cellCanvas = ref(null);
@@ -42,10 +36,7 @@
 
     //Night sky of the oracle block: twinkling stars and the odd shooting star
     const starCanvas = ref(null);
-    const skyTail = ref(null);
-    const tailCanvas = ref(null);
     let starField = null;
-    let tailField = null;
     let unmounted = false;
 
     // Constellations: the mode looked at (hover or focus, or held by a finger) is drawn in the sky with its stars
@@ -63,7 +54,6 @@
         cellField?.destroy();
         spiral?.destroy();
         starField?.destroy();
-        tailField?.destroy();
         stopCorners.forEach((stop) => stop());
         stopReveals.forEach((stop) => stop());
     });
@@ -72,8 +62,6 @@
 	onMounted (() => {         
         spiral = createHeroSpiral(spiralCanvas.value, { animate: !reducedMotion });
         starField = createStarField(starCanvas.value, document.getElementById('oracle'), { onShoot: () => play('star') });
-        //The sky keeps going into the top of the next block and fades out as the background turns violet
-        tailField = createStarField(tailCanvas.value, skyTail.value, { shooting: false });
 
         import('../composables/useCellField.js')
             .then(({ createCellField }) => createCellField(cellCanvas.value, document.getElementById('hero')))
@@ -84,38 +72,44 @@
             });
 
         if (!reducedMotion) {
-            //Entrance: the title rises first, its action follows, then the particle settles in.
-            //translate/scale are independent properties so they do not fight the parallax, which owns transform.
+            //Entrance, once the violet block comes into view (it follows the oracle): the title rises first, then the
+            //particle settles in. translate/scale are independent properties so they do not fight the parallax, which owns transform.
             const enter = (el, { y = 24, scale = 1, delay = 0, duration = 1100 }) => el.animate(
                 { opacity: [0, 1], translate: [`0 ${y}px`, '0 0'], scale: [scale, 1] },
                 { duration, delay, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
             );
-            enter(document.querySelector('#hero h1'), { y: 28, delay: 150 });
-            enter(document.querySelector('#hero h1 span'), { y: 14, delay: 650, duration: 900 });
             //Once settled, the character lives (see useCharacterLife): floats, breathes and reacts to the pointer.
             //The kinesis parallax keeps the vertical transform; everything there goes through independent properties.
             let scrollLift = 0;                                     //set by the scroll handler below
+            const heroTitle = document.querySelector('#hero h1');
             const particle = document.querySelector('#hero .splash.particle');
             const life = createCharacterLife(particle, document.getElementById('hero'), { spiral, getLift: () => scrollLift });
-            enter(particle, { y: 40, scale: 0.88, delay: 350, duration: 1600 }).finished.then(life.start).catch(() => {});
             stopReveals.push(() => life.destroy());
+            heroTitle.style.opacity = 0;
+            particle.style.opacity = 0;
+            stopReveals.push(inView('#hero', () => {
+                heroTitle.style.opacity = particle.style.opacity = '';
+                enter(heroTitle, { y: 28, delay: 150 });
+                enter(particle, { y: 40, scale: 0.88, delay: 350, duration: 1600 }).finished.then(life.start).catch(() => {});
+            }, { amount: 0.35 }));
 
-            //Leaving the hero: the title lifts and fades while the particle drifts up slower, so the violet hands over to the night
-            const heroTitle = document.querySelector('#hero > a');
+            //Leaving the hero: the title lifts and fades while the particle drifts up slower, before the dawn of the quote
+            const heroTitleBox = document.querySelector('#hero > .title');
             stopCorners.push(scroll(({ y }) => {
                 const p = Math.min(1, Math.max(0, y.progress));
-                heroTitle.style.opacity = 1 - p * 1.4;
-                heroTitle.style.translate = `0 ${-p * 60}px`;
+                heroTitleBox.style.opacity = 1 - p * 1.4;
+                heroTitleBox.style.translate = `0 ${-p * 60}px`;
                 scrollLift = -p * 110;
             }, { target: document.getElementById('hero'), offset: ['start start', 'end 40%'] }));
 
-            //The violet turns into the navy of the next block while the seam between them rises through the screen
+            //The navy of the oracle turns into the violet of the hero while the seam between them rises through the screen
+            //(--mix: 0 is the violet, so it stays violet without motion; 1 is the navy)
             const landing = document.querySelector('.landing');
             stopCorners.push(scroll(({ y }) => {
-                landing.style.setProperty('--mix', Math.min(1, Math.max(0, y.progress)).toFixed(3));
-            }, { target: document.getElementById('hero'), offset: ['end end', 'end 45%'] }));
+                landing.style.setProperty('--mix', (1 - Math.min(1, Math.max(0, y.progress))).toFixed(3));
+            }, { target: document.getElementById('hero'), offset: ['start end', 'start 45%'] }));
 
-            //Dawn: the navy becomes orange while the quote rises, after the seam with the oracle block has left the screen
+            //Dawn: the violet becomes orange while the quote rises, after the seam with the hero has left the screen
             stopCorners.push(scroll(({ y }) => {
                 landing.style.setProperty('--dawn', Math.min(1, Math.max(0, y.progress)).toFixed(3));
             }, { target: document.querySelector('#uno h2'), offset: ['start 62%', 'start 18%'] }));
@@ -130,71 +124,6 @@
                 oracleGfx.style.translate = `0 ${-p * 70}px`;
             }, { target: document.getElementById('oracle'), offset: ['end 85%', 'end 35%'] }));
 
-            //The seed of the quote is the brand mark of the header: same artwork, same size. It turns as it climbs and
-            //unwinds to zero exactly when it reaches the header's mark, where the two coincide and a flash goes off.
-            //The quote is centred and the mark sits in the left corner, so on the last stretch the seed curves off
-            //towards it, like a seed carried by the wind.
-            const seed = document.querySelector('#uno img');
-            const mark = document.querySelector('header #logo img');
-            let lastGap = null;
-
-            const flash = (box) => {
-                const x = box.left + box.width / 2, y = box.top + box.height / 2;
-                const burst = document.createElement('div');
-                Object.assign(burst.style, { position: 'fixed', left: `${x}px`, top: `${y}px`, width: '0', height: '0', zIndex: 12, pointerEvents: 'none' });
-                const piece = (css, keyframes, options) => {
-                    const el = document.createElement('div');
-                    Object.assign(el.style, { position: 'absolute', ...css });
-                    burst.appendChild(el);
-                    el.animate(keyframes, { easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both', ...options });
-                    return el;
-                };
-                //A soft light that blooms and fades
-                piece({ left: '-70px', top: '-70px', width: '140px', height: '140px', borderRadius: '50%',
-                    background: 'radial-gradient(circle, rgba(255, 250, 210, 0.95) 0%, rgba(255, 230, 170, 0.45) 35%, rgba(255, 230, 170, 0) 70%)' },
-                    { opacity: [0, 1, 0], scale: [0.3, 1.1, 1.5] }, { duration: 900 });
-                //A ring that spreads out
-                piece({ left: '-20px', top: '-20px', width: '40px', height: '40px', borderRadius: '50%', border: '2px solid rgba(247, 248, 241, 0.9)', boxSizing: 'border-box' },
-                    { opacity: [0.9, 0], scale: [0.8, 3.4] }, { duration: 800 });
-                //Six sparks flying outwards
-                for (let i = 0; i < 6; i++) {
-                    const angle = (Math.PI * 2 * i) / 6 + Math.PI / 6;
-                    const dx = Math.cos(angle) * 38, dy = Math.sin(angle) * 38;
-                    const spark = piece({ left: '-7px', top: '-9px', fontSize: '14px', lineHeight: '1', color: '#FFF6C8', textShadow: '0 0 6px #FFE9A8' },
-                        { opacity: [1, 0], translate: ['0 0', `${dx}px ${dy}px`], scale: [0.4, 1] }, { duration: 750, delay: 40 });
-                    spark.textContent = '✦';
-                }
-                document.body.appendChild(burst);
-                setTimeout(() => burst.remove(), 1100);
-                play('star');
-            };
-
-            let queued = false;
-            const align = () => {
-                queued = false;
-                if (!seed.complete || !mark.complete) return;
-                const m = mark.getBoundingClientRect();
-                const s = seed.getBoundingClientRect();
-                const gap = (s.top + s.height / 2) - (m.top + m.height / 2);             //vertical distance between the two centres
-                //Measured from the middle of the section, where the seed sits before it moves (its own box already carries the shift)
-                const home = seed.parentElement.getBoundingClientRect();
-                const sideways = (m.left + m.width / 2) - (home.left + home.width / 2);
-                //The sideways flight only starts near the mark; the farther it has to travel (wide screens), the earlier it
-                //starts, so the curve looks the same on a phone and on a desktop
-                const reach = Math.max(240, Math.abs(sideways));
-                const t = Math.max(0, 1 - Math.abs(gap) / reach);
-                const close = t * t * (3 - 2 * t);
-                seed.style.rotate = `${Math.max(-160, Math.min(160, gap * 0.3))}deg`;
-                seed.style.translate = `${sideways * close}px 0`;
-                //The centres crossed: the two are on top of each other
-                if (lastGap !== null && Math.sign(gap) !== Math.sign(lastGap) && Math.abs(gap) < 240) flash(m);
-                lastGap = gap;
-            };
-            const onScroll = () => {
-                if (!queued) { queued = true; requestAnimationFrame(align); }
-            };
-            window.addEventListener('scroll', onScroll, { passive: true });
-            stopCorners.push(() => window.removeEventListener('scroll', onScroll));
         }
 
         //The oracle block frames itself while scrolling: its four corners appear one by one, clockwise.
@@ -233,12 +162,11 @@
                 el.style.opacity = '';
                 return animation.finished;
             };
-            //The seed arrives first, above the quote, and the quote follows line by line
-            const quote = [document.querySelector('#uno img'), ...document.querySelectorAll('#uno h2 .line')];
+            //The quote comes up line by line, and the labyrinth into Sid's world after it
+            const quote = [...document.querySelectorAll('#uno h2 .line'), document.querySelector('#uno .world')];
             quote.forEach((el) => { el.style.opacity = 0; });
             stopReveals.push(inView('#uno h2', () => {
-                //Added on top, so the seed can already be curving towards the mark while it is still arriving
-                quote.forEach((el, i) => reveal({ el, y: 32, delay: i * 450, duration: 1300, composite: i === 0 ? 'add' : 'replace' }));
+                quote.forEach((el, i) => reveal({ el, y: 32, delay: i * 450, duration: 1300 }));
             }, { amount: 0.6 }));
 
             stopReveals.push(inView('#oracle .copy', () => {
@@ -257,14 +185,32 @@
             </template>
         </Header>
        
+        <kinesis-container id="oracle" data-cursor="yellow" tag="section" easing="cubic-bezier(0.23, 1, 0.32, 1)" event="scroll" :active="!reducedMotion">
+            <canvas class="star-field" ref="starCanvas"></canvas>
+            <div class="corner topLeft"></div>
+            <div class="corner bottomLeft"></div>
+            <div class="corner topRight"></div>
+            <div class="corner bottomRight"></div>
+            <div class="copy">
+                <div class="heading">
+                    <h3>{{ $t("landing.oracleTitle") }}</h3>
+                </div>
+                <p>{{ $t("praxis.praxisIntro") }}</p>
+                <ModeSelector @show="drawMode" />
+            </div>
+        
+            <div class="gfx">
+                <OracleScene />
+            </div>
+        </kinesis-container>
+
         <kinesis-container id="hero" tag="section" easing="cubic-bezier(0.23, 1, 0.32, 1)" :perspective="100" :active="!reducedMotion">
-            <a href="/#oraculo" @click.prevent="goToOracle">
+            <div class="title">
                 <kinesis-element
                     tag="h1">
                     {{ $t("landing.intro") }}
-                    <br><span>{{ $t("landing.introAction") }} →</span>
-                </kinesis-element>                            
-            </a>
+                </kinesis-element>
+            </div>
             
             <!-- The character and his spiral are separate layers: the picture is just him, the dots are drawn and animated on the canvas -->
             <kinesis-element
@@ -312,30 +258,11 @@
                 type="depth"/>        
         </kinesis-container>
 
-        <kinesis-container id="oracle" data-cursor="yellow" tag="section" easing="cubic-bezier(0.23, 1, 0.32, 1)" event="scroll" :active="!reducedMotion">
-            <canvas class="star-field" ref="starCanvas"></canvas>
-            <div class="corner topLeft"></div>
-            <div class="corner bottomLeft"></div>
-            <div class="corner topRight"></div>
-            <div class="corner bottomRight"></div>
-            <div class="copy">
-                <div class="heading">
-                    <h3>{{ $t("landing.oracleTitle") }}</h3>
-                </div>
-                <p>{{ $t("praxis.praxisIntro") }}</p>
-                <ModeSelector @show="drawMode" />
-            </div>
-        
-            <div class="gfx">
-                <OracleScene />
-            </div>
-        </kinesis-container>
-
         <div id="colorMe">
             <section id="uno">
-                <div class="sky-tail" ref="skyTail"><canvas ref="tailCanvas"></canvas></div>
-                <img src="../assets/SeedWhite.svg" alt="" loading="lazy"/>
                 <h2><span class="line" v-for="(line, i) in $t('landing.uno').split('\n')" :key="i">{{ line }}</span></h2>
+                <!-- the labyrinth of the footer and the menu: the way into Sid's world -->
+                <a class="world" href="/sid" :aria-label="$t('nav.lab')" :title="$t('nav.lab')" @click.prevent="handleNavigate('/sid')"></a>
             </section>
         </div>
 
@@ -352,8 +279,9 @@
     }
 
     /* HERO */
-    /* As the page scrolls, the violet turns into the navy of the oracle block (--mix goes 0..1, set from the script).
-       The hero and the top of the oracle block share --tint, so the seam between them never shows a different color. */
+    /* It follows the oracle block: as its top comes up, the navy of the oracle turns into its violet (--mix goes 1..0, set
+       from the script; 0, the violet, without motion). The hero and the bottom of the oracle block share --tint, so the
+       seam between them never shows a different color. */
     .landing {
         --mix: 0;
         --tint: #6A428D;
@@ -370,9 +298,6 @@
         height: 115vh;
         min-height: 667px;
         padding: 5vh 0;
-        /* A coral glow at the top only: an inset shadow also leaked along the bottom edge and drew a line against the oracle block */
-        background-image: linear-gradient(180deg, rgba(255, 111, 97, 0.32) 0, rgba(255, 111, 97, 0) 120px);
-        background-repeat: no-repeat;
         /* The background layer overflows on purpose (see .splash.background): that must not make the page scroll sideways */
         overflow-x: clip;
     }
@@ -389,15 +314,6 @@
         font-size: 36px;
         letter-spacing: 1px;
         line-height: 120%;
-    }
-
-    h1 span {
-        display: inline-block;
-        margin-top: 8px;
-        font-family: 'Nunito', helvetica, sans-serif;
-        text-transform: uppercase;
-        font-size: 12px;
-        color: #F7F8F1;        
     }
 
     .splash {        
@@ -467,11 +383,11 @@
         left: 9vw;
     }    
 
-    /* The hero's content fades out into its own violet, which is where the oracle block begins */
+    /* The hero's content fades in out of the oracle's dusk and out into its own violet, where the dawn of the quote begins */
     .splash.background,
     .cell-field {
-        -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 60%, transparent 100%);
-        mask-image: linear-gradient(to bottom, #000 0%, #000 60%, transparent 100%);
+        -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 60%, transparent 100%);
+        mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 60%, transparent 100%);
     }
 
     .splash.background {
@@ -536,7 +452,7 @@
 <!-- Oracle -->
 <style scoped>
     /* ORACLE */
-    /* The tint at several opacities, for the soft top of the block */
+    /* The tint at several opacities, for the soft bottom of the block */
     .landing {
         --tint-82: rgba(106, 66, 141, 0.82);
         --tint-55: rgba(106, 66, 141, 0.55);
@@ -556,20 +472,24 @@
     }
 
     #oracle {
-        /* Height of the zone where the hero's violet sinks into the navy. It sits above the content, which is all on the dark. */
-        --sky: 36vh;
+        /* It opens the page: room for the header over it */
+        --top: 96px;
+        /* Height of the zone at its bottom where the navy rises into the violet of the hero, under the content, which is all on the dark */
+        --dusk: 36vh;
         box-sizing: border-box;
-        padding-top: var(--sky);
+        padding-top: var(--top);
+        padding-bottom: var(--dusk);
         background-color: #143246;
-        /* The top of the block is the violet of the hero, eased down into the navy */
-        background-image: linear-gradient(180deg,
+        /* The bottom of the block is the violet of the hero, eased up into the navy */
+        background-image: linear-gradient(0deg,
             var(--tint) 0%,
             var(--tint-82) 14%,
             var(--tint-55) 32%,
             var(--tint-28) 52%,
             var(--tint-10) 74%,
             var(--tint-0) 100%);
-        background-size: 100% var(--sky);
+        background-size: 100% var(--dusk);
+        background-position: bottom;
         background-repeat: no-repeat;
         isolation: isolate;
         overflow-x: clip;
@@ -580,10 +500,10 @@
         flex-direction: column;
         gap: 80px;
         width: 100vw;
-        min-height: calc(150vh + var(--sky));
+        min-height: calc(115vh + var(--dusk));
     }
 
-    /* The sky fades in from the top so the stars do not start on a visible edge */
+    /* The sky fades out at the bottom, as the navy turns violet */
     .star-field {
         position: absolute;
         inset: 0;
@@ -593,8 +513,8 @@
         pointer-events: none;
         opacity: 0;
         transition: opacity 1.2s ease-out;
-        -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent calc(var(--sky) * 0.15), #000 calc(var(--sky) * 0.95));
-        mask-image: linear-gradient(to bottom, transparent 0, transparent calc(var(--sky) * 0.15), #000 calc(var(--sky) * 0.95));
+        -webkit-mask-image: linear-gradient(to top, transparent 0, transparent calc(var(--dusk) * 0.15), #000 calc(var(--dusk) * 0.95));
+        mask-image: linear-gradient(to top, transparent 0, transparent calc(var(--dusk) * 0.15), #000 calc(var(--dusk) * 0.95));
     }
 
     .copy {
@@ -648,7 +568,7 @@
 
         position: absolute;
         z-index: 3;
-        top: calc(var(--sky) + 2vw);
+        top: calc(var(--top) + 2vw);
         left: 2vw;
         width: 30vw;
         height: 30vw;
@@ -656,7 +576,7 @@
 
     .corner.bottomLeft {
         top: auto;
-        bottom: 2vw;
+        bottom: calc(var(--dusk) + 2vw);
         transform: scaleY(-1);
     }
 
@@ -669,7 +589,7 @@
     .corner.bottomRight {
         top: auto;
         left: auto;
-        bottom: 2vw;
+        bottom: calc(var(--dusk) + 2vw);
         right: 2vw;
         transform: scale(-1, -1);
     }
@@ -688,8 +608,8 @@
             align-items: center;
             justify-content: center;
             gap: 100px;
-            --sky: 46vh;
-            min-height: calc(100vh + var(--sky));
+            --dusk: 46vh;
+            min-height: calc(100vh + var(--dusk));
         }
 
         #oracle .copy {
@@ -712,9 +632,9 @@
 <!-- UNO Quote -->
 <style scoped>
     /* UNO */
-    /* From the dark of the oracle into the orange, as the scroll goes on */
+    /* From the violet of the hero into the orange, as the scroll goes on */
     #colorMe {
-        background-color: #143246;
+        background-color: #6A428D;
     }
 
     #uno {
@@ -730,15 +650,15 @@
         padding-top: 72vh;
         box-sizing: border-box;
         /* A wide band of orange holds behind the quote, with room around it, and then clears into the cream of the footer */
-        background: linear-gradient(180deg, #143246 0%, #4a3a6e 20%, #c8636f 36%, #FF6F61 48%, #FF6F61 82%, #F7F8F1 100%);
+        background: linear-gradient(180deg, #6A428D 0%, #a8547a 24%, #FF6F61 48%, #FF6F61 82%, #F7F8F1 100%);
     }
 
-    /* Dawn: once the seam with the oracle block is out of sight, the whole screen turns from navy to orange as the quote
-       comes up (--dawn goes 0..1, set from the script). Mixed in oklch so it passes through violet and rose, not mud. */
+    /* Dawn: once the seam with the hero is out of sight, the whole screen turns from violet to orange as the quote
+       comes up (--dawn goes 0..1, set from the script). Mixed in oklch so it passes through rose, not mud. */
     @supports (color: color-mix(in oklch, red 50%, blue)) {
         .landing {
             --dawn: 0;
-            --sunrise: color-mix(in oklch, #FF6F61 calc(var(--dawn) * 100%), #143246);
+            --sunrise: color-mix(in oklch, #FF6F61 calc(var(--dawn) * 100%), #6A428D);
         }
 
         #uno {
@@ -746,31 +666,34 @@
         }
     }
 
-    /* Stars carry on over the dark top of this block and fade out as it turns violet */
-    .sky-tail {
+    /* The labyrinth into Sid's world, centred under the quote: the icon of the footer and the menu, in cream, glowing
+       when touched or hovered. The icon is a mask on ::before and the glow a filter on the link: a mask clips its own shadow */
+    #uno .world {
+        position: relative;
+        display: block;
+        flex: 0 0 auto;
+        width: 56px;
+        min-width: 56px;
+        height: 56px;
+        margin-top: 48px;
+        filter: drop-shadow(0 0 6px rgba(247, 248, 241, 0.35));
+        transition: filter 250ms ease-out, transform 250ms ease-out;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    #uno .world::before {
+        content: '';
         position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 55vh;
-        z-index: -1;
-        pointer-events: none;
-        -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 25%, transparent 100%);
-        mask-image: linear-gradient(to bottom, #000 0%, #000 25%, transparent 100%);
+        inset: 0;
+        background-color: #F7F8F1;
+        -webkit-mask: url('../assets/icon/Lab.svg') center / contain no-repeat;
+        mask: url('../assets/icon/Lab.svg') center / contain no-repeat;
     }
 
-    .sky-tail canvas {
-        width: 100%;
-        height: 100%;
-    }
-
-    /* Same size and glow as the brand mark of the header, so the two can line up exactly */
-    #uno img {
-        width: 40px;
-        height: auto;
-        /* Room between the seed and the quote, for the flash when it meets the mark */
-        margin-bottom: 48px;
-        filter: drop-shadow(0px 2px 3px rgba(234, 234, 234, 0.36));
+    #uno .world:hover,
+    #uno .world:focus-visible {
+        filter: drop-shadow(0 0 10px rgba(247, 248, 241, 0.95));
+        transform: scale(1.08);
     }
 
     #uno h2 .line {
@@ -796,8 +719,11 @@
             font-size: 48px;            
         }
 
-        #uno img {
-            margin-bottom: 72px;
+        #uno .world {
+            width: 64px;
+            min-width: 64px;
+            height: 64px;
+            margin-top: 72px;
         }
     }
 </style>
