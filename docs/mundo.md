@@ -42,7 +42,7 @@ Sentado en loto en un lugar, la cámara se acerca a Sid y se abre la carta de es
 - **Plantar:** sentado lejos de los lugares, Sid planta la primera que encontró. La semilla vuela del botón a su corazón, lo atraviesa como pura luz, sigue bajo tierra como un brillo y nace de la tierra con una explosión de partículas. Suena como la ley de octava: el acorde de su carta sube nota a nota a lo largo de todo el camino, y al brotar suena entero una octava arriba.
 - **Crecer:** brota una planta de su carta, con sus colores (la de Transformación, el helecho de luz que sale de su semilla gigante, con su lucecita). Crece un paso cuando Sid vuelve a ella después de haberse ido y otro cuando medita a su lado, una vez por visita cada uno, hasta 1,4 veces su tamaño (o 2 si su dibujo lo aguanta); después, a su lado, baila.
 - **Cantar:** cada planta tiene una nota del acorde de su carta (si choca con el mundo donde crece, la más cercana que encaja; más grave o más aguda según cuánto creció). Canta cuando Sid pasa cerca y al tocarla; mientras medita entre sus plantas, cantan por turno, de izquierda a derecha.
-- **El Herbario:** la primera planta de cada tipo vuela a la libreta y entra al Herbario, su página de plantas: 11 tipos, cada uno en sus colores y con su nombre (los que faltan, siluetas). Al tocar en la libreta una planta ya sembrada, suena su nota y se mueve (una silueta solo tiembla). Una semilla crece primero en un tipo que todavía no está; la de estrella da cualquiera que falte, así meditar de noche es el comodín. Completarlo lleva al menos tres visitas.
+- **El Herbario:** la primera planta de cada tipo vuela a la libreta y entra al Herbario, su página de plantas: 13 tipos, cada uno en sus colores y con su nombre (los que faltan, siluetas). Al tocar en la libreta una planta ya sembrada, suena su nota y se mueve (una silueta solo tiembla). Una semilla crece primero en un tipo que todavía no está; la de estrella da cualquiera que falte, así meditar de noche es el comodín. Completarlo lleva al menos tres visitas.
 
 ### La historia y la Bitácora
 La historia de Sid, en 18 fragmentos de las notas de Algo Particular (y entre ellos el principio de correspondencia de *El Kybalion*, "Como es arriba, es abajo"). Cada uno está en un laberintito de luz blanco y crema, el ícono que abre el mundo, que flota lejos de los lugares con una columna de luz para verlo de lejos; nunca dos juntos. Al pasar Sid por debajo, una luz lo recorre de afuera hacia el centro, sube y se va, y se escribe a mano un fragmento de los que faltan, al azar. Sus letras vuelan a la libreta y entra a la Bitácora, su página de la historia: los 18 en siete párrafos por tema (los que faltan, una línea de estrellitas), que se completa salteada. Si sobre un lugar estaba escrita su frase, se va primero, para que no se pisen.
@@ -52,6 +52,9 @@ La historia de Sid, en 18 fragmentos de las notas de Algo Particular (y entre el
 ### Lo que piensa cada lugar
 Al acercarse a un lugar, sobre él se escribe a mano una frase de su carta, y se va al alejarse. En cada visita, la siguiente. Son 28, cuatro por lugar, frases de Belén enteras.
 
+### Los Samas y el gatito
+Dibujados por Juan en capas (`originales/anima`, pasados a `src/lab/anima` por `scripts/convert-lab-anima.mjs`), andan por todo el mundo, uno de cada uno en cada celda de la grilla, lejos del lugar y del laberintito: los dos Samas juntos, caminando despacio en un ocho (el chico sigue de cerca al grande), y el gatito solo, sentado junto a unos hongos rojizos, que cada tanto salta a otro lugar cerca de ellos. Como los personajes de los lugares, están quietos en tinta hasta que llega Sid; ahí toman sus colores (pálidos, como en la impresión: los Samas durazno con una sombra coral del lado de sus rayitas, el gatito amarillo), se frenan, lo miran y saltan una vez. Caminando, cada pie sube por turno, los brazos se balancean y el bastón va con ellos; quietos, respiran y las antenas se mecen; el gatito mueve la cola y parpadea. Su línea siempre es la tinta de Sid en esa zona. Al acercarse, los Samas dicen una frase al azar de las cartas de su chakra, el sacro (Re): Dana, Khanti, Desafío, Paciencia y Transformación (`SAMAS` en `src/lab/thoughts.js`, frases de Belén tal cual). Juan también dibujó unas piedras (una pila sobre dos grandes, con pasto), que van sueltas por el mundo entre las de la ilustradora, y tres plantas para el Herbario: los Hongos rojizos de Celebración (en lugar de los Hongos gemelos, que eran de Desafío), el Abanico rosado de Metta y la Fronda de Paciencia (nombres para revisar). Después redibujó cinco que, recortadas de las cartas, se veían pobres: el Farolito, el Hongo del estanque, el Pasto en rulo, el Abanico turquesa y, en lugar de los Hongos de la fogata, una Lengua de suegra. Sus plantas, dibujadas al tamaño de Sid, crecen hasta algo más de como las dibujó; después redibujó también el Abanico del ocaso, la Flor de luz y la Palmera agradecida, y sumó un Arbolito para Ciclos: solo el Helecho de luz de Transformación sigue recortado de su carta, y crece todo lo que su imagen permite, así el jardín es de un solo tamaño. En los hongos amarillos de Upekkha se pintan solo sus sombreros y sus pies, no los huecos entre ellos.
+
 ### Día, noche y secretos
 Un ciclo cada 90 s: sol y luna que salen y se ponen; de día mariposas y abejas de luz, de noche luciérnagas, esporas y estrellas fugaces. Mientras Sid medita, el tiempo del mundo casi se detiene. Sentado de noche un rato, a veces (como mucho una vez por visita) la cámara mira al cielo y las estrellas forman la constelación de la carta de la zona.
 
@@ -59,18 +62,18 @@ Un ciclo cada 90 s: sol y luna que salen y se ponen; de día mariposas y abejas 
 
 | Zona | El lugar | Quiénes están | La constelación | Sus plantas en el herbario |
 |---|---|---|---|---|
-| Ciclos | El árbol de la ilustradora | | La espiral | Abanico del ocaso |
-| Metta | El nido de hongos | Seis seres, un zorro y un gatito | El corazón | Farolito |
-| Upekkha | El estanque, con lo que crece alrededor | | El yin y el yang | Hongo del estanque, Flor de luz, Brote del estanque |
-| Paciencia | La barca sobre su micelio, con la piña | La tripulación de la barca | La piña | Pasto en rulo |
+| Ciclos | El árbol de la ilustradora | | La espiral | Abanico del ocaso, Arbolito |
+| Metta | El nido de hongos | Seis seres, un zorro y un gatito | El corazón | Farolito, Abanico rosado |
+| Upekkha | El estanque, con lo que crece alrededor | | El yin y el yang | Hongo del estanque, Flor de luz |
+| Paciencia | La barca sobre su micelio, con la piña | La tripulación de la barca | La piña | Pasto en rulo, Fronda |
 | Gratitud | La casa, la palmera con su lucecita y el bote en el lago | | La palmera con su lucecita | Abanico turquesa, Palmera agradecida |
 | Transformación | El árbol que nace de su semilla, sobre su pozo | El pequeño de la vara y el anciano del cuenco | El brote | Helecho de luz |
-| Celebración | La fogata | Los Samas, los zorros, los gatos y los peludos, bailando | La fogata | Hongos de la fogata, Hongos gemelos |
+| Celebración | La fogata | Los Samas, los zorros, los gatos y los peludos, bailando | La fogata | Lengua de suegra, Hongos rojizos |
 
 ## Progresión y memoria
 
 - **Lo que queda en el teléfono**, sin cuentas: las visitas, las semillas que lleva, lo plantado (por zona, así se encuentra aunque las zonas cambien de lugar), qué frase toca en cada lugar, los fragmentos encontrados, lo que ya se vio en la libreta y las pistas ya aprendidas.
-- **Lo que se completa:** la Bitácora (18 fragmentos) y el Herbario (11 tipos, al menos tres visitas).
+- **Lo que se completa:** la Bitácora (18 fragmentos) y el Herbario (13 tipos, al menos tres visitas).
 - **Lo que crece de visita en visita:** las plantas, un paso al volver y otro al meditar a su lado.
 - **Empezar de nuevo:** el laberinto del menú, apretado 3 s, olvida todo, como en una primera visita.
 - **Volver al mundo:** si el teléfono cierra la app instalada en segundo plano, al abrirla vuelve al mundo (si se estuvo en él en las últimas 6 horas).
@@ -102,12 +105,12 @@ Hoy se llega solo desde el laberinto del footer de Inicio y del menú: está esc
 
 | Carta | Plantas |
 |---|---|
-| Ciclos | Abanico del ocaso |
-| Metta | Farolito |
-| Upekkha | Hongo del estanque, Flor de luz, Brote del estanque |
-| Paciencia | Pasto en rulo |
-| Gratitud | Abanico turquesa, Palmera agradecida |
-| Celebración | Hongos de la fogata, Hongos gemelos |
+| Ciclos | Abanico del ocaso (redibujado por Juan), Arbolito (de Juan) |
+| Metta | Farolito (redibujado por Juan), Abanico rosado (de Juan) |
+| Upekkha | Hongo del estanque y Flor de luz (redibujados por Juan; el Brote del estanque salió el 29/11/2026) |
+| Paciencia | Pasto en rulo (redibujado por Juan), Fronda (de Juan) |
+| Gratitud | Abanico turquesa y Palmera agradecida (redibujados por Juan) |
+| Celebración | Lengua de suegra (de Juan, en lugar de los Hongos de la fogata), Hongos rojizos (de Juan, en lugar de los Hongos gemelos) |
 | Transformación | Helecho de luz |
 
 **Lo que no anda:**
