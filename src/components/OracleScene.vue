@@ -5,12 +5,15 @@
     // on the rug are planes at their own depths, moved by the pointer or the tilt (useParallax). Sid breathes in a soft
     // light; the bonsai floats and its crown sways; a band of light runs over the cards now and then; the candle's
     // stippled flame is particles that tremble and flicker in a warm glow drawn in code, and the grains rising from the
-    // bowl are particles too, some where the drawing has them and more that keep rising and fading. The sky is not part
+    // bowl are particles too, some where the drawing has them and more that keep rising and fading. Two things answer a
+    // touch: the candle is blown out (its flame leans away and goes, a wisp of smoke rises from the wick) and lights again
+    // by itself after RELIGHT; the incense in the bowl lets out a puff of golden smoke. The sky is not part
     // of it: the block has its own live stars (useStarField.js). From oracleScene.json and public/assets/oracle (made by
     // scripts/convert-oracle.mjs). Without WebGL it is the flat drawing (still.webp); with reduced motion it is still.
     import { onBeforeUnmount, onMounted, ref } from 'vue';
     import art from '../composables/oracleScene.json';
     import { assetUrl } from '../assetUrl.js';
+    import { play } from '../composables/useSound.js';
 
     // Checked here, so the landing does not load the stage's code unless it is used
     const hasWebGL = () => {
@@ -55,6 +58,117 @@
     const GOLD = 0xe6e973;
     const FLAME = art.flame;
     const BOWL = [630, 1392];               // where the grains leave the bowl (art px)
+
+    // ---- Touch: the candle is blown out and lights again by itself; the incense lets out a puff of smoke
+    const RELIGHT = 7;                      // s the candle stays out
+    const WICK = [1485, 1162];              // where the flame stands on the wick (art px)
+    const hit = ref({ candle: null, bowl: null });
+    const candle = { out: null, lit: null };    // when it was blown and when it lit again (performance.now, s)
+    const clock = () => performance.now() / 1000;
+    const ease = (k) => { const c = Math.min(1, Math.max(0, k)); return c * c * (3 - 2 * c); };
+
+    // Smoke: particles born at a point that rise, slowing, along one plume that sways as a whole (so they read as smoke,
+    // not as sparks), spreading, growing softer and fading as they go. Each puff is a handful born over a moment.
+    const smoke = ({ count, from, rise, life, spread, sway, size, color }) => {
+        const p = Array.from({ length: count }, () => ({ born: -99, life: 1, side: 0, wave: 0, size: 1, rise: 1 }));
+        let next = 0;
+        let now = 0;
+        const queue = [];
+        return {
+            puff(n, over = 0.6) { for (let i = 0; i < n; i++) queue.push(over * Math.random()); },
+            group: {
+                count,
+                update(t, data) {
+                    now = t;
+                    while (queue.length) {
+                        const q = p[next];
+                        next = (next + 1) % count;
+                        Object.assign(q, { born: t + queue.pop(), life: life * (0.75 + Math.random() * 0.5), side: Math.random() * 2 - 1,
+                            wave: Math.random() * 6.28, size: 0.7 + Math.random() * 0.7, rise: 0.8 + Math.random() * 0.4 });
+                    }
+                    const drift = stage.drift(L.front.z);
+                    p.forEach((q, i) => {
+                        const age = (now - q.born) / q.life;
+                        if (age < 0 || age > 1) { data.alphas[i] = 0; data.sizes[i] = 0; return; }
+                        const up = rise * q.rise * (1 - (1 - age) ** 2.2);            // fast at first, then it lingers
+                        // the plume sways as one, more the higher it is; each particle spreads out from it and curls
+                        const plume = (Math.sin(t * 0.9 - up * 0.012) * 0.6 + Math.sin(t * 0.43 - up * 0.02 + 1.7) * 0.4) * sway * (up / rise);
+                        const curl = Math.sin(t * 1.7 + q.wave + age * 6) * spread * 0.35 * age;
+                        const x = from[0] + plume + q.side * spread * age ** 1.3 + curl;
+                        const y = from[1] - up;
+                        data.positions[i * 3] = sx(x) + drift.x;
+                        data.positions[i * 3 + 1] = sy(y) + drift.y + L.front.y;
+                        data.sizes[i] = Math.max(1.6, size * q.size * (1 + 1.6 * age) * F.k * 2.4);
+                        data.alphas[i] = Math.min(1, age * 10) * (1 - age) ** 1.4;
+                        if (data.tints && color) {
+                            const c = color(age);
+                            data.tints[i * 3] = c[0]; data.tints[i * 3 + 1] = c[1]; data.tints[i * 3 + 2] = c[2];
+                        }
+                    });
+                },
+            },
+        };
+    };
+    const gold = [0xe6 / 255, 0xe9 / 255, 0x73 / 255];
+    const incense = smoke({ count: 220, from: [BOWL[0], BOWL[1] - 24], rise: 560, life: 4.6, spread: 80, sway: 64, size: 3.4,
+        color: (k) => gold.map((c) => c + (1 - c) * 0.35 * k) });
+    const wisp = smoke({ count: 80, from: [WICK[0], WICK[1] - 6], rise: 400, life: 3.4, spread: 30, sway: 36, size: 9,
+        color: (k) => [0.86 - 0.1 * k, 0.87 - 0.1 * k, 0.8 - 0.06 * k] });
+
+    const blowCandle = () => {
+        if (!stage || candle.out !== null) return;
+        candle.out = clock();
+        candle.lit = null;
+        play('blow');
+        // the wisp keeps coming off the wick for a moment after the flame has gone
+        wisp.puff(30, 0.5);
+        setTimeout(() => wisp.puff(26, 1.6), 500);
+    };
+    const burnIncense = () => {
+        if (!stage) return;
+        incense.puff(70, 1.1);
+        dust?.boost(1, 0.8);
+        play('tap');
+    };
+
+    // The flame: blown (leaning away, smaller, gone in half a second), out, and back after RELIGHT with a little flare
+    const flame = () => {
+        const base = [sx(WICK[0]), sy(WICK[1])];
+        let on = 1, lean = 0, size = 0;
+        const now = clock();
+        if (candle.out !== null) {
+            const s = now - candle.out;
+            if (s < RELIGHT) {
+                const k = ease(s / 0.45);
+                on = 1 - k;
+                lean = -28 * Math.sin(Math.min(1, s / 0.45) * Math.PI * 0.6);
+                size = -0.55 * k;
+            } else {
+                candle.out = null;
+                candle.lit = now;
+                dust?.boost(0, 1.2);
+                play('tap');
+            }
+        }
+        if (candle.lit !== null) {
+            const k = ease((now - candle.lit) / 0.8);
+            on = k;
+            size = -0.7 * (1 - k);
+            if (k >= 1) candle.lit = null;
+        }
+        dust?.fade(0, on);
+        dust?.grow(0, size, base[0], base[1]);
+        dust?.turn(0, lean, base[0], base[1]);
+        return on;
+    };
+
+    // The touch targets are on the frame, not the canvas (which is bigger by ROOM on every side): from stage px to the frame's
+    const targetOf = ([left, top, w, h], ww, hh) => {
+        const ox = ww * ROOM / (1 + 2 * ROOM), oy = hh * ROOM / (1 + 2 * ROOM);
+        const r = rectOf([left, top, w, h]);
+        const pad = Math.max(0, (44 - Math.min(r.w, r.h)) / 2);           // never smaller than a finger
+        return { left: `${r.left - ox - pad}px`, top: `${r.top - oy - pad}px`, width: `${r.w + 2 * pad}px`, height: `${r.h + 2 * pad}px` };
+    };
 
     // The grains that keep rising from the bowl: each its own cycle, drifting apart as they rise and fading at the top
     const GRAINS = 46;
@@ -118,6 +232,11 @@
         L.candle.place(rectOf(B.candle));
         const wd = FLAME.h * 4.5 * F.k;
         L.warm.place({ left: sx(FLAME.x) - wd / 2, top: sy(FLAME.y) - wd / 2, w: wd, h: wd });
+        // the candle with its flame over it; the bowl with the smoke over it
+        hit.value = {
+            candle: targetOf([B.candle[0], FLAME.y - FLAME.h / 2 - 10, B.candle[2], B.candle[1] + B.candle[3] - (FLAME.y - FLAME.h / 2 - 10)], w, h),
+            bowl: targetOf([B.bowl[0], B.bowl[1] - 90, B.bowl[2], B.bowl[3] + 90], w, h),
+        };
     };
 
     const frame = ({ x, y, t, ramp }) => {
@@ -132,9 +251,10 @@
         // The bonsai floats
         L.bonsai.y = Math.sin(t * 0.75) * 7 * ramp;
         L.bonsai.rotate = Math.sin(t * 0.5) * 2 * ramp;
-        // The candle's light flickers with its flame
+        // The candle's light flickers with its flame, and goes with it when it is blown out
+        const lit = flame();
         const flicker = 0.5 * Math.sin(t * 9.3) + 0.3 * Math.sin(t * 13.7 + 1) + 0.2 * Math.sin(t * 4.1);
-        L.warm.opacity = 0.8 + 0.12 * flicker;
+        L.warm.opacity = (0.8 + 0.12 * flicker) * lit;
         L.warm.scale = 1 + 0.04 * flicker;
         const front = stage.drift(L.front.z);
         dust?.shift(0, front.x, front.y + L.front.y);
@@ -180,6 +300,10 @@
                     points: () => art.sand.map(([x, y, r]) => [sx(x), sy(y), Math.max(1.2, 2 * r * F.k * 1.3), GOLD]) },
                 // 2: and the ones that keep rising
                 { colors: [GOLD], dynamic: grainGroup, parallax: 0, drift: 0, twinkle: 0.3, reach: 0, order: after(L.bowl) + 0.1 },
+                // 3: the incense's smoke, when the bowl is touched
+                { colors: [GOLD], dynamic: incense.group, parallax: 0, drift: 0, twinkle: 0.3, reach: 0, order: after(L.bowl) + 0.2 },
+                // 4: the wisp off the wick, when the candle is blown out
+                { colors: [0xdfe2d4], look: 'soft', dynamic: wisp.group, parallax: 0, drift: 0, twinkle: 0.1, reach: 0, order: after(L.candle) + 0.1 },
             ],
         });
         if (reduced) { stage.start(); dust?.reveal(); }
@@ -201,6 +325,10 @@
     <div class="oracleScene" ref="root">
         <img v-if="flat" class="still" :src="assetUrl('/assets/oracle/still.webp')" alt="" loading="lazy" draggable="false">
         <canvas v-else ref="canvas"></canvas>
+        <template v-if="!flat && !reduced && hit.candle">
+            <button class="touch" :style="hit.candle" :aria-label="$t('landing.candle')" @click="blowCandle"></button>
+            <button class="touch" :style="hit.bowl" :aria-label="$t('landing.incense')" @click="burnIncense"></button>
+        </template>
     </div>
 </template>
 
@@ -219,6 +347,30 @@
         width: 128%;
         height: 128%;
         display: block;
+    }
+
+    /* Over the candle and the bowl: unseen, only there to be touched */
+    .touch,
+    .touch:hover,
+    .touch:focus {
+        position: absolute;
+        pointer-events: auto;
+        padding: 0;
+        margin: 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+        transition: none;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+    }
+
+    .touch:focus-visible {
+        outline: 1px dashed rgba(247, 248, 241, 0.5);
+        outline-offset: 2px;
+        border-radius: 12px;
     }
 
     .still {

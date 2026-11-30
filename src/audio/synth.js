@@ -966,6 +966,13 @@ export const exhale = (ctx, out, time, harmony) => {
     chordBreath(ctx, out, time, harmony, { duration, shape, level: 0.015 });
 };
 
+// A puff of air, as when a candle is blown out (the oracle block's candle): short, airy, falling as it goes
+export const blow = (ctx, out, time) => {
+    const duration = 0.55;
+    const shape = (t) => { const k = t / duration; return smooth(k / 0.12) * (1 - smooth(k)); };
+    airBreath(ctx, out, time, { duration, shape, colour: (k) => 2400 * Math.pow(0.4, k), level: 0.26 });
+};
+
 /* ---------- Ambience ---------- */
 
 // hushed: it starts quiet (a card that is silence, hush())
