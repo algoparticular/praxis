@@ -74,12 +74,24 @@ export const SAMAS = [
     { es: 'Hoy confia en las transiciones y ciclos de tu vida.', en: 'Today trust in the transitions and cycles of your life.' },
     { es: 'Cada día nacemos de nuevo.', en: 'Every single day we are born again.' },
     { es: 'Regálate la pausa en este instante, respira despacio.', en: 'Treat yourself to the break right now, breathe slowly.' },
+    // Compromiso (16) (a card where it is drawn)
+    { es: 'Hoy comprometete a seguir el camino de tu corazón.', en: 'Today, commit to following the path of your heart.' },
+    { es: 'Mientras la búsqueda hacia el anhelo del alma esté activa habrá paz.', en: 'While the search to reach your goal is active, there will be peace.' },
+    // Hogar (25) (a card where it is drawn)
+    { es: 'Esta semana encuentra un tiempo para descansar en ti, disfrutando de estar en contacto contigo.', en: 'This week find time to rest in you, enjoying being in contact with yourself.' },
+    { es: 'El hogar es ese lugar tuyo, único y especial, que viaja con vos vayas donde vayas.', en: 'Home is that place of yours, unique and special, that travels with you wherever you go.' },
+    // Perdón (28) (a card where it is drawn)
+    { es: 'Inhalo amor. Exhalo perdón.', en: 'I inhale love. I exhale forgiveness.' },
+    { es: 'El perdón es un regalo que hacemos a otros y a nosotros mismos.', en: 'Forgiveness is a gift that we give to others and ourselves.' },
+    // Sincronicidad (29) (a card where it is drawn)
+    { es: 'Reconoce el constante fluir de las sincronicidades en tu vida.', en: 'Recognize the constant flow of synchronicities in your life.' },
+    { es: 'Abre tus ojos para poder ver el fluir de la sincronicidad en tu vida.', en: 'Open your eyes to see the flow of synchronicity in your life.' },
 ];
 
 // The kitten (Kätus, the solar plexus, Mi) says one of the sentences of the cards whose chord stands on his note, as the
 // Samas say theirs (Belén's words as they are): Viriya, Addhitthana, Upekkha, Celebración and Coraje. For the four
 // characters, each card's invitation rather than its affirmation (asked on 30/11/2026), with a sentence or two of its
-// reading
+// reading; and to the cards whose chord stands on its note, the cards each is drawn in (docs/cartas.md, 30/11/2026)
 export const KATUS = [
     // Viriya (4)
     { es: 'Un día a la vez, una cosa a la vez, sin prisa pero sin pausa.', en: 'One day at a time, one thing at a time, slowly but surely.' },
@@ -96,6 +108,9 @@ export const KATUS = [
     // Coraje (19)
     { es: 'Inhala coraje. Exhala miedo. Repite, "Inhalo amor. Exhalo miedo."', en: 'Inhale courage. Breathe out fear. Repeat, "I breathe in love. I breathe out fear."' },
     { es: 'Para seguir el camino del corazón hay que tener coraje.', en: 'To follow the path of the heart you have to have courage.' },
+    // Perdón (28) (a card where it is drawn)
+    { es: 'Inhalo amor. Exhalo perdón.', en: 'I inhale love. I exhale forgiveness.' },
+    { es: 'Al perdonar con sinceridad en el corazón sos capaz de sanar y volverte más compasivo.', en: 'To be able to forgive with sincerity in your heart indicates that you are capable of healing and becoming more compassionate.' },
 ];
 
 // Vulpes, the fox (the heart, Fa): Metta, Ciclos and Perdón
@@ -110,6 +125,18 @@ export const VULPES = [
     // Perdón (28)
     { es: 'El perdón es un regalo que hacemos a otros y a nosotros mismos.', en: 'Forgiveness is a gift that we give to others and ourselves.' },
     { es: 'Inhalo amor. Exhalo perdón.', en: 'I inhale love. I exhale forgiveness.' },
+    // Celebración (14) (a card where it is drawn)
+    { es: 'Hoy encuentra una razón para celebrar y celebrarTE.', en: 'Today, find a reason to celebrate and celebrate yourself.' },
+    { es: 'El solo hecho de despertar cada día ya es una razón para celebrar.', en: 'Merely waking up each day is a reason to celebrate.' },
+    // Confianza (18) (a card where it is drawn)
+    { es: 'Detente a recordar las veces que superaste adversidades, pon valor en esas experiencias y confia en el poder que habita en ti.', en: 'Stop to remember the times you overcame adversity, put value in those experiences and trust the power that dwells in you.' },
+    { es: 'Confía en tu intuición y en tu propia experiencia.', en: 'Trust your intuition and your own experience.' },
+    // Desafío (21) (a card where it is drawn)
+    { es: 'Transforma ese desafío que hoy atraviesas en una oportunidad para tu autoconocimiento.', en: 'Transform that challenge that you are going through today into an opportunity for your self-awareness.' },
+    { es: 'Si no existiera cierta cuota de resistencia no podrías descubrir tu propia fuerza.', en: 'If there was not a certain amount of resistance, you couldn\'t discover your own strength.' },
+    // Esperanza (30) (a card where it is drawn)
+    { es: 'Aquieta tu ansiedad al percibir la presencia de tus guías y ancestros acompañando cada paso. Recuerda, no estás solo.', en: 'Calm your anxiety by perceiving the presence of your guides and ancestors accompanying each step. Remember, you are not alone.' },
+    { es: 'Tus ancestros están detrás tuyo alentandote a seguir.', en: 'Your ancestors are behind you encouraging you to continue.' },
 ];
 
 // Aura, the jellyfish (the throat, Sol): Sila, Sacca, Comunicación, Gratitud, Honestidad and Sincronicidad
@@ -130,6 +157,14 @@ export const AURA = [
     // Sincronicidad (29)
     { es: 'Reconoce el constante fluir de las sincronicidades en tu vida.', en: 'Recognize the constant flow of synchronicities in your life.' },
     { es: 'Abre tus ojos para poder ver el fluir de la sincronicidad en tu vida.', en: 'Open your eyes to see the flow of synchronicity in your life.' },
+    // Armonía (12) (a card where it is drawn)
+    { es: 'Crea un espacio armonioso y regalate un tiempo de encuentro interior.', en: 'Create a harmonious space and give yourself the gift of finding yourself within.' },
+    { es: 'Para poder hacerlo el primer paso es regalarte un tiempo de silencio interior.', en: 'In order to do so, the first step is to give yourself a time of inner silence.' },
+    // Confianza (18) (a card where it is drawn)
+    { es: 'Detente a recordar las veces que superaste adversidades, pon valor en esas experiencias y confia en el poder que habita en ti.', en: 'Stop to remember the times you overcame adversity, put value in those experiences and trust the power that dwells in you.' },
+    { es: 'Tu cuerpo es tu templo y sabrá contarte que es lo mejor para ti.', en: 'Your body is your temple and it will know how to tell you what is best for you.' },
+    // Creatividad (20) (a card where it is drawn)
+    { es: 'Hoy dedica al menos 1 hora a crear algo nuevo, de la forma que más disfrutes.', en: 'Today dedicate at least an hour to create something new, in the way that you most enjoy.' },
 ];
 
 // what each of Juan's characters says, by kind (sidWorld.js CRITTERS)
