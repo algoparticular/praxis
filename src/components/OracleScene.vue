@@ -295,8 +295,8 @@
                 // 0: the flame, stippled: it trembles and flickers
                 { colors: [GOLD, 0xfff6c0], parallax: 0, drift: 1.2, jitter: 0.8, twinkle: 0.6, reach: 0, bloom: true, order: after(L.candle),
                     points: () => FLAME.dots.map(([x, y, r]) => [sx(x), sy(y), Math.max(1.2, 2 * r * F.k * 1.6), GOLD]) },
-                // 1: the grains over the bowl, where the drawing has them
-                { colors: [GOLD], parallax: 0, drift: 2.5, jitter: 0.3, twinkle: 0.5, reach: 40, push: 10, order: after(L.bowl),
+                // 1: the grains over the bowl, where the drawing has them (the pointer does not push them: they kept their shape)
+                { colors: [GOLD], parallax: 0, drift: 2.5, jitter: 0.3, twinkle: 0.5, reach: 0, order: after(L.bowl),
                     points: () => art.sand.map(([x, y, r]) => [sx(x), sy(y), Math.max(1.2, 2 * r * F.k * 1.3), GOLD]) },
                 // 2: and the ones that keep rising
                 { colors: [GOLD], dynamic: grainGroup, parallax: 0, drift: 0, twinkle: 0.3, reach: 0, order: after(L.bowl) + 0.1 },
