@@ -292,7 +292,8 @@ function showTab(tab) {
 // What the places think, as the things of Everything do (thoughts.js): coming near one of the seven places, one of
 // its card's own sentences is written by hand in the sky over it, softly, with no card under it, and goes as he walks
 // away (or sits, or something else is written); the next time, the next sentence (memory.thoughts)
-const THOUGHT_NEAR = 700, THOUGHT_KEEP = 1500, THOUGHT_SHOW = 9000, SAMAS_NEAR = 600;
+const THOUGHT_NEAR = 700, THOUGHT_KEEP = 1500, THOUGHT_SHOW = 9000, SAMAS_NEAR = 600, SAMAS_FAR = 1000, SAID_KEEP = 60000;
+const said = new Map();
 const thought = reactive({ es: '', en: '', on: false });
 const thoughtEl = ref(null);
 let thinkKey = null, thinkAt = 0, thinkPlace = null, thinkIn = 0.5, thoughtQuiet = 0;     // (thoughtQuiet: till when a thought waits, as words go on the card)
@@ -304,15 +305,21 @@ function think(dt) {
     const waiting = firstVisit || [...told].some((w) => !memory.learned[`words_${w}`]);
     // (Juan's characters out in the world (the Samas, the kitten, the fox, Aura) say something as he comes near them:
     // one of the sentences of the cards of their chakra at random, over them as they go, once each time he comes)
-    const samas = portal.card == null && !waiting ? world.speakerNear(state.x, state.d, SAMAS_NEAR) : null;
+    // (a few steps away it keeps its words, SAMAS_FAR, so walking about by it does not cut them off; and coming back
+    // within SAID_KEEP it says the same again, said: what each said and when)
+    const speaking = /^(samas|cat|fox|aura):/.test(thinkKey ?? '');
+    let samas = portal.card == null && !waiting ? world.speakerNear(state.x, state.d, speaking ? SAMAS_FAR : SAMAS_NEAR) : null;
+    if (samas && samas.key !== thinkKey && Math.hypot(samas.x - state.x, (samas.d - state.d) * 1.6) > SAMAS_NEAR) samas = null;
     if (samas) {
         thinkPlace = samas;
         if (thought.on && (ui.sitting || teaching.on)) thought.on = false;
         if (performance.now() - thinkAt > THOUGHT_SHOW) thought.on = false;
         if (samas.key === thinkKey || ui.sitting || teaching.on || performance.now() < thoughtQuiet) return;
         thinkKey = samas.key; thinkAt = performance.now();
-        const says = SPEAKS[samas.critter];
-        Object.assign(thought, says[Math.floor(Math.random() * says.length)], { on: true });
+        const says = SPEAKS[samas.critter], before = said.get(samas.key);
+        const line = before && thinkAt - before.at < SAID_KEEP ? before.line : says[Math.floor(Math.random() * says.length)];
+        said.set(samas.key, { line, at: before?.line === line ? before.at : thinkAt });
+        Object.assign(thought, line, { on: true });
         return;
     }
     if (/^(samas|cat|fox|aura):/.test(thinkKey ?? '')) { thinkKey = null; thought.on = false; }
