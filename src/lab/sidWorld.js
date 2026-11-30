@@ -171,6 +171,17 @@ const CRITTER_NAME = { samas: 'samaBody', cat: 'catBody', fox: 'foxBody', aura: 
 const CRITTER_SEED = { samas: 5, cat: 17, fox: 23, aura: 29 };
 // where each stands on the ground in Juan's drawing (px of the pictures: the middle of its feet, and the ground)
 const FEET = { sama: 1845, samita: 2085, cat: 2430, ground: 1468, aura: 1257, auraGround: 1477, fox: 1380, foxGround: 1490 };
+// Their eyes, drawn in code (in place of the eyes' pieces), as Sid's: where each one's are (px of Juan's drawing, from
+// their pieces), how big a dot open and how wide a closed arc, and whether they start closed (the big Sama and Aura,
+// as drawn). Open they blink and look about, and at him as he comes; now and then they close a while in that calm
+// look of the drawing; and while he meditates beside them they close their eyes too
+const EYES_AT = {
+    sama: { at: [[1827, 1310], [1872, 1309]], r: 9, w: 17, calm: true },
+    samita: { at: [[2080, 1356], [2097, 1356]], r: 6, w: 8 },
+    cat: { at: [[2436, 1239], [2481, 1236]], r: 10, w: 13 },
+    fox: { at: [[1400, 1186], [1435, 1179]], r: 9.5, w: 11 },
+    aura: { at: [[1242, 1112], [1289, 1114]], r: 10, w: 20, calm: true },
+};
 // (Aura's tentacles: where each hangs from under her bell, px of the drawing, and the fox's tail: where it leaves his body)
 const TAIL = { fox: [1305, 1452] };
 // The Samas' legs and arms drawn in code, as Sid's (their body, eyes, mark and staff are Juan's own pieces): thick
@@ -831,6 +842,24 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         } else if (Math.sign(dx) === Math.sign(spore.vx) && Math.abs(dx) > 1900) spore = null;
         if (!spore) sporeIn = SPORE_EVERY[0] + Math.random() * (SPORE_EVERY[1] - SPORE_EVERY[0]);
     }
+    // The eyes' life (EYES_AT): `calm` 0 open .. 1 closed, `blink`, and where they look (gx, gy: -1..1)
+    function blinkLook(l, key, dt, near, sitting, lookX, startCalm) {
+        const e = l[key] ??= { calm: startCalm ? 1 : 0, want: !!startCalm, t: 2 + Math.random() * 5, blink: 0, nextBlink: 1 + Math.random() * 3, gx: 0, gy: 0, tx: 0, ty: 0, glance: 1 };
+        e.t -= dt;
+        if (e.t <= 0) { e.want = !e.want; e.t = e.want ? 3 + Math.random() * 4 : 5 + Math.random() * 7; }
+        const closed = near ? sitting : e.want;                 // (he comes: they open and look at him; he sits: they close)
+        e.calm += ((closed ? 1 : 0) - e.calm) * Math.min(1, dt * (closed ? 2.5 : 5));
+        if (!closed) {
+            e.nextBlink -= dt;
+            if (e.nextBlink <= 0) { e.blink = 0.16; e.nextBlink = 2.2 + Math.random() * 3.8; }
+        }
+        e.blink = Math.max(0, e.blink - dt);
+        if (near) { e.tx = lookX; e.ty = -0.15; } else {
+            e.glance -= dt;
+            if (e.glance <= 0) { const still = Math.random() < 0.4; e.tx = still ? 0 : Math.random() * 2 - 1; e.ty = still ? 0 : Math.random() - 0.6; e.glance = 1.5 + Math.random() * 3; }
+        }
+        e.gx += (e.tx - e.gx) * Math.min(1, dt * 7); e.gy += (e.ty - e.gy) * Math.min(1, dt * 7);
+    }
     // How Juan's characters move (CRITTERS): the Samas walk their figure of eight, slowing to a stop and turning to him
     // when he comes near (still: 0 walking .. 1 stopped), and the small one follows the big one on a spring, a little
     // behind it; the kitten sits, and now and then hops to another spot near its mushrooms (not while he is near)
@@ -912,6 +941,12 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         l.moving = (l.moving ?? 0) + (Math.min(1, moved / Math.max(dt, 1e-3) / 40) - (l.moving ?? 0)) * Math.min(1, dt * 6);
         const want = l.still > 0.5 ? Math.sign(sid.x - item.x) || 1 : Math.abs(vx) > dt * 3 ? Math.sign(vx) : l.face ?? 1;
         l.face = want; l.turn = (l.turn ?? want) + (want - (l.turn ?? want)) * Math.min(1, dt * 7);
+        // their eyes: open, looking (at him once he is near) and blinking, or closed a while in calm; closed with him as he
+        // meditates by them
+        const close = Math.hypot(item.x - sid.x, (item.d - sid.d) * 1.6) < (C.stop ?? 600) * 1.2;
+        const lookX = Math.max(-1, Math.min(1, (sid.x - item.x) / 350));
+        if (item.critter === 'samas') { blinkLook(l, 'eyes', dt, close, sid.sitting, lookX, EYES_AT.sama.calm); blinkLook(l, 'sEyes', dt, close, sid.sitting, lookX, false); }
+        else blinkLook(l, 'eyes', dt, close, sid.sitting, lookX, EYES_AT[item.critter]?.calm);
         if (item.critter === 'samas') {
             // (their heading on the floor, as his: where they go; stopped by him, three quarters to us and to him; still
             // a moment, to us)
@@ -1095,6 +1130,27 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         const u = PIECES.samaBody.unit, t = time, ph = item.phase;
         const at = (name, fx, g = FEET.ground) => { const [bx, by, w, h] = boxOf(name); return [bx - fx * u, by - g * u, w, h]; };
         const put = (name, fx, g) => { const [x, y] = at(name, fx, g); piece(c, name, x, y, 1, item.P, a, false); };
+        // (its eyes in code: dots that look and blink, or the calm arcs of the drawing; `side`: which way it faces, so
+        // looking at him is towards him; in ink and still, as drawn)
+        const eyesOf = (who, fx, g, e, side) => {
+            const E = EYES_AT[who], ink = css(screen.ink), calm = a > 0.5 ? e?.calm ?? (E.calm ? 1 : 0) : E.calm ? 1 : 0;
+            const blink = a > 0.5 && e?.blink > 0 ? 0.15 : 1, gx = (e?.gx ?? 0) * (side || 1) * a, gy = (e?.gy ?? 0) * a;
+            c.fillStyle = ink; c.strokeStyle = ink; c.lineCap = 'round';
+            for (const [ex, ey] of E.at) {
+                const x = (ex - fx) * u, y = (ey - g) * u, r = E.r * u;
+                if (calm < 0.99) {
+                    c.save(); c.globalAlpha *= 1 - calm;
+                    c.beginPath(); c.ellipse(x + gx * r * 0.45, y + gy * r * 0.4, r * 0.95, r * blink * (1 - 0.6 * calm), 0, 0, Math.PI * 2); c.fill();
+                    c.restore();
+                }
+                if (calm > 0.01) {
+                    const w = E.w * u;
+                    c.save(); c.globalAlpha *= calm; c.lineWidth = Math.max(2, r * 0.75);
+                    c.beginPath(); c.moveTo(x - w, y - r * 0.2); c.quadraticCurveTo(x, y + r * 0.9, x + w, y - r * 0.2); c.stroke();
+                    c.restore();
+                }
+            }
+        };
         // (an arm or a leg: one soft curve through its elbow or knee, never a corner, round at its ends, as his)
         const limb = (a0, joint, end, width) => {
             const mid = { x: (a0.x + end.x) / 2, y: (a0.y + end.y) / 2 }, pull = { x: joint.x + (joint.x - mid.x) * 0.35, y: joint.y + (joint.y - mid.y) * 0.35 };
@@ -1136,11 +1192,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             // the body (and what is on it), lowered with the step, breathing, swaying from its feet
             c.save(); c.translate(0, drop); c.rotate(sway); c.scale(1 / Math.sqrt(breathe), breathe);
             put(big ? 'samaBody' : 'samitaBody', fx);
-            if (big) { put('samaEyes', fx); put('samaMark', fx); } else {
-                // (its eyes open: they blink now and then)
-                const [x, y, w, h] = at('samitaEyes', fx), shut = ((t + ph * 3) % 4.3) < 0.14 && a > 0.5 ? 0.15 : 1;
-                c.save(); c.translate(x + w / 2, y + h / 2); c.scale(1, shut); piece(c, 'samitaEyes', -w / 2, -h / 2, 1, item.P, a, false); c.restore();
-            }
+            if (big) { eyesOf('sama', fx, FEET.ground, l.eyes, Math.sign(face)); put('samaMark', fx); } else eyesOf('samita', fx, FEET.ground, l.sEyes, Math.sign(face));
             c.restore();
             if (big) {
                 // (the shoulders go with the body; the free hand hangs and swings, a little out at rest)
@@ -1193,8 +1245,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             const [bx, by, bw, bh] = at('auraBell', fx, g), cx = bx + bw / 2, cy = by + bh;
             c.save(); c.translate(cx, cy); c.scale(1 / squeeze, squeeze); c.translate(-cx, -cy);
             put('auraBell', fx, g);
-            const [ex, ey, ew, eh] = at('auraEyes', fx, g);
-            c.save(); c.translate(ex + ew / 2, ey + eh / 2); c.scale(1, 1 + 0.08 * a * pulse); piece(c, 'auraEyes', -ew / 2, -eh / 2, 1, item.P, a, false); c.restore();
+            eyesOf('aura', fx, g, l.eyes, Math.sign(l.turn ?? 1));
             c.restore();
             c.restore();
             return;
@@ -1212,8 +1263,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             const [bx, by, bw, bh] = at('foxBody', fx, g), px = bx + bw * 0.4, py = by + bh;
             c.save(); c.translate(px, py); c.rotate(0.16 * a * sniff + 0.02 * a * Math.sin(t * 0.8 + ph)); c.scale(1 / Math.sqrt(breathe), breathe); c.translate(-px, -py);
             put('foxBody', fx, g);
-            const [ex, ey, ew, eh] = at('foxEyes', fx, g), shut = ((t + ph * 2.3) % 4.7) < 0.15 && a > 0.5 ? 0.15 : 1;
-            c.save(); c.translate(ex + ew / 2, ey + eh / 2); c.scale(1, shut); piece(c, 'foxEyes', -ew / 2, -eh / 2, 1, item.P, a, false); c.restore();
+            eyesOf('fox', fx, g, l.eyes, Math.sign(l.turn ?? 1));
             c.restore();
             c.restore();
             return;
@@ -1228,8 +1278,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         put('catTail', fx); c.restore();
         c.save(); c.scale(1 / Math.sqrt(breathe), breathe); c.rotate(0.03 * a * Math.sin(t * 0.7 + ph));
         put('catBody', fx);
-        const [ex, ey, ew, eh] = at('catEyes', fx), shut = ((t + ph * 2) % 5.1) < 0.15 && a > 0.5 ? 0.15 : 1;
-        c.save(); c.translate(ex + ew / 2 + 3 * a * Math.sin(t * 0.5 + ph), ey + eh / 2); c.scale(1, shut); piece(c, 'catEyes', -ew / 2, -eh / 2, 1, item.P, a, false); c.restore();
+        eyesOf('cat', fx, FEET.ground, l.eyes, Math.sign(face));
         c.restore();
         c.restore();
     }
