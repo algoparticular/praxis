@@ -66,13 +66,13 @@ Un ciclo cada 90 s: sol y luna que salen y se ponen; de día mariposas y abejas 
 
 | Zona | El lugar | Quiénes están | La constelación | Sus plantas en el herbario |
 |---|---|---|---|---|
-| Ciclos | El árbol de la ilustradora | | La espiral | Abanico del ocaso, Arbolito |
-| Metta | El nido de hongos | Seis seres, un zorro y un gatito | El corazón | Farolito, Abanico rosado |
-| Upekkha | El estanque, con lo que crece alrededor | | El yin y el yang | Hongo del estanque, Flor de luz |
-| Paciencia | La barca sobre su micelio, con la piña | La tripulación de la barca | La piña | Pasto en rulo, Fronda |
-| Gratitud | La casa, la palmera con su lucecita y el bote en el lago | | La palmera con su lucecita | Abanico turquesa, Palmera agradecida |
-| Transformación | El árbol que nace de su semilla, sobre su pozo | El pequeño de la vara y el anciano del cuenco | El brote | Helecho de luz |
-| Celebración | La fogata | Los Samas, los zorros, los gatos y los peludos, bailando | La fogata | Lengua de suegra, Hongos rojizos |
+| Ciclos | El árbol de la ilustradora | | La espiral | *Abanicus occasus*, *Arbuscula temporum* |
+| Metta | El nido de hongos | Seis seres, un zorro y un gatito | El corazón | *Lucernula benevola*, *Abanicus tenerum* |
+| Upekkha | El estanque, con lo que crece alrededor | | El yin y el yang | *Fungus aequanimus*, *Lucifera stagni* |
+| Paciencia | La barca sobre su micelio, con la piña | La tripulación de la barca | La piña | *Herba patiens*, *Frons lenta* |
+| Gratitud | La casa, la palmera con su lucecita y el bote en el lago | | La palmera con su lucecita | *Abanicus gratum*, *Palmula grata* |
+| Transformación | El árbol que nace de su semilla, sobre su pozo | El pequeño de la vara y el anciano del cuenco | El brote | *Filix lucifera* |
+| Celebración | La fogata | Los Samas, los zorros, los gatos y los peludos, bailando | La fogata | *Lingua festiva*, *Fungus festivus* |
 
 ## Progresión y memoria
 
@@ -109,13 +109,15 @@ Hoy se llega solo desde el laberinto del footer de Inicio y del menú: está esc
 
 | Carta | Plantas |
 |---|---|
-| Ciclos | Abanico del ocaso (redibujado por Juan), Arbolito (de Juan) |
-| Metta | Farolito (redibujado por Juan), Abanico rosado (de Juan) |
-| Upekkha | Hongo del estanque y Flor de luz (redibujados por Juan; el Brote del estanque salió el 29/11/2026) |
-| Paciencia | Pasto en rulo (redibujado por Juan), Fronda (de Juan) |
-| Gratitud | Abanico turquesa y Palmera agradecida (redibujados por Juan) |
-| Celebración | Lengua de suegra (de Juan, en lugar de los Hongos de la fogata), Hongos rojizos (de Juan, en lugar de los Hongos gemelos) |
-| Transformación | Helecho de luz |
+| Ciclos | *Abanicus occasus* (Abanico del ocaso) (redibujado por Juan), *Arbuscula temporum* (Arbolito) (de Juan) |
+| Metta | *Lucernula benevola* (Farolito) (redibujado por Juan), *Abanicus tenerum* (Abanico rosado) (de Juan) |
+| Upekkha | *Fungus aequanimus* (Hongo del estanque) y *Lucifera stagni* (Flor de luz) (redibujados por Juan; el Brote del estanque salió el 29/11/2026) |
+| Paciencia | *Herba patiens* (Pasto en rulo) (redibujado por Juan), *Frons lenta* (Fronda) (de Juan) |
+| Gratitud | *Abanicus gratum* (Abanico turquesa) y *Palmula grata* (Palmera agradecida) (redibujados por Juan) |
+| Celebración | *Lingua festiva* (Lengua de suegra) (de Juan, en lugar de los Hongos de la fogata), *Fungus festivus* (Hongos rojizos) (de Juan, en lugar de los Hongos gemelos) |
+| Transformación | *Filix lucifera* (Helecho de luz) |
+
+Desde el 30/11/2026 cada planta se llama en el herbario por un nombre en latín, como en las etiquetas de un herbario real, el mismo en los dos idiomas y en cursiva: un latín al estilo botánico inventado para ellas (no son especies reales), elegido con Juan (*Abanicus* para los abanicos). Entre paréntesis, sus nombres de antes.
 
 **Lo que no anda:**
 - Desparejo: Upekkha tiene 3 y casi todas las demás 1, así que llenarlo lleva por lo menos 3 visitas solo por Upekkha.

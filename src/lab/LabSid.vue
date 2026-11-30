@@ -2122,7 +2122,7 @@ onBeforeUnmount(() => {
                                 <img :src="pieceUrl(h.show)" alt="" draggable="false" @load="fitHerb">
                                 <span v-if="h.light" class="light" :style="herbLight"></span>
                             </span></span>
-                            <span class="name">{{ story.herb.has(h.id) ? ($i18n.locale === 'en' ? h.en : h.es) : '' }}</span>
+                            <span class="name">{{ story.herb.has(h.id) ? h.latin : '' }}</span>
                         </li>
                     </ul>
                     <p class="story-count" :aria-label="`${story.herb.size} / ${HERBARIUM.length}`">
@@ -2821,6 +2821,7 @@ canvas {
 .herbarium .name {
     min-height: 1.3em;
     font-family: Caveat, cursive;
+    font-style: italic;            /* (its Latin name, as on a herbarium's label) */
     font-size: 21px;
     line-height: 1.2;
     text-align: center;
