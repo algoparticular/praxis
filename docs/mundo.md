@@ -55,6 +55,14 @@ Al acercarse a un lugar, sobre él se escribe a mano una frase de su carta, y se
 ### Los Samas y el gatito
 Dibujados por Juan en capas (`originales/anima`, pasados a `src/lab/anima` por `scripts/convert-lab-anima.mjs`), andan por todo el mundo, uno de cada uno en cada celda de la grilla, lejos del lugar y del laberintito: los dos Samas juntos, caminando despacio en un ocho (el chico sigue de cerca al grande), y el gatito solo, sentado junto a unos hongos rojizos, que cada tanto salta a otro lugar cerca de ellos. Como los personajes de los lugares, están quietos en tinta hasta que llega Sid; ahí toman sus colores (pálidos, como en la impresión: los Samas durazno con una sombra coral del lado de sus rayitas, el gatito amarillo), se frenan, lo miran y saltan una vez. Caminando, cada pie sube por turno, los brazos se balancean y el bastón va con ellos; quietos, respiran y las antenas se mecen; el gatito mueve la cola y parpadea. Su línea siempre es la tinta de Sid en esa zona. Al acercarse, los Samas dicen una frase al azar de las cartas de su chakra, el sacro (Re): Dana, Khanti, Desafío, Paciencia y Transformación (`SAMAS` en `src/lab/thoughts.js`, frases de Belén tal cual). Juan también dibujó unas piedras (una pila sobre dos grandes, con pasto), que van sueltas por el mundo entre las de la ilustradora, y tres plantas para el Herbario: los Hongos rojizos de Celebración (en lugar de los Hongos gemelos, que eran de Desafío), el Abanico rosado de Metta y la Fronda de Paciencia (nombres para revisar). Después redibujó cinco que, recortadas de las cartas, se veían pobres: el Farolito, el Hongo del estanque, el Pasto en rulo, el Abanico turquesa y, en lugar de los Hongos de la fogata, una Lengua de suegra. Sus plantas, dibujadas al tamaño de Sid, crecen hasta algo más de como las dibujó; después redibujó también el Abanico del ocaso, la Flor de luz y la Palmera agradecida, y sumó un Arbolito para Ciclos: solo el Helecho de luz de Transformación sigue recortado de su carta, y crece todo lo que su imagen permite, así el jardín es de un solo tamaño. En los hongos amarillos de Upekkha se pintan solo sus sombreros y sus pies, no los huecos entre ellos.
 
+El cuerpo de los Samas, sus ojos, la marca y el bastón son los dibujos de Juan; sus piernitas y bracitos se dibujan en código como los de Sid (`SAMA_LIMBS` en `sidWorld.js`): trazos gruesos de puntas redondas, del grosor con que Juan los dibujó, con rodilla y codo, que caminan con los mismos pasos que Sid (el cuerpo baja sobre la rodilla doblada, así el pie apoyado no patina). El brazo libre del grande se balancea al revés que las piernas y el otro sostiene el bastón, que va con la mano. Se espejan hacia donde caminan. (El 29/11/2026 se probó dibujarlos enteros en código, primero como una bola de pelo en 3D y después como un huevo durazno con el pelo cayendo en el contorno; no se sentían como los dibujos de Juan.)
+
+**Vulpes y Aura, y lo que dice el gatito** (30/11/2026). Con las capas que Juan subió el 29 (`originales/vulpes`, `originales/aura`) andan también por cada celda el zorrito, Vulpes, que cada tanto trota hasta otro lugar cerca de su casa y entre trote y trote olfatea el pasto, moviendo la cola desde donde sale del cuerpo, y Aura, la medusa, que flota sobre el pasto en una vuelta lenta, con su sombra abajo, su campana que late como la de una medusa y cada uno de sus seis tentáculos ondulando por su cuenta. Sus colores son versiones pálidas del color de su chakra (corazón, garganta), como el durazno de los Samas y el amarillo del gatito: para revisar con Juan. La cola del gatito se mueve más y cada tanto da un latigazo. Y como los Samas, cada uno dice al acercarse Sid una frase de sus cartas: las de su chakra (las cartas cuyo acorde arranca en su nota) y aquellas donde está dibujado, sin repetir ninguna carta: una carta que es de dos queda solo en el que tiene su nota liderando el acorde, y Confianza (La, de Huit) en ninguno. Los Samas, de Dana, Khanti, Desafío, Paciencia y Transformación, y Compromiso y Hogar; el gatito, Kätus (plexo, Mi), de Viriya, Addhitthana, Upekkha, Celebración y Coraje; Vulpes (corazón, Fa), de Metta, Ciclos y Perdón, y Esperanza; Aura (garganta, Sol), de Sila, Sacca, Comunicación, Gratitud, Honestidad y Sincronicidad, y Armonía y Creatividad (`SPEAKS` en `src/lab/thoughts.js`, frases de Belén tal cual: de cada carta su invitación, no su afirmación, y una o dos frases de su lectura; también los Samas).
+
+**Ojos vivos** (30/11/2026). Los ojos de los Samas, el gatito, Vulpes y Aura se dibujan en código, como los de Sid, en lugar de sus piezas (`EYES_AT` en `sidWorld.js`): abiertos son puntitos que parpadean y miran alrededor; a ratos se cierran un tiempo en la mirada calma de los dibujos de Juan (los arquitos), y el Sama grande y Aura empiezan así; cuando Sid se acerca los abren y lo miran, y si medita junto a ellos los cierran con él.
+
+Si Sid medita junto a los Samas, a los 3 s una luz sale de su corazón hacia ellos y uno pasa a jugarlos: el grande camina con los mismos controles que Sid y el chico lo sigue, con una luz suave de su color. Sid se queda meditando y el mundo sigue su tiempo. Solo pasean (no juntan nada, nada crece por ellos, no abren cartas), pueden ir a cualquier parte del mundo, y saltan si se los toca. Para volver, se los lleva hasta Sid (si él queda fuera de la pantalla, su cabecita flota en el borde, del lado donde está, como la brújula de un juego, y tocarla los lleva hasta él): la semilla llama, y un toque en él, la semilla o la barra espaciadora le devuelven la luz y se levanta.
+
 ### Día, noche y secretos
 Un ciclo cada 90 s: sol y luna que salen y se ponen; de día mariposas y abejas de luz, de noche luciérnagas, esporas y estrellas fugaces. Mientras Sid medita, el tiempo del mundo casi se detiene. Sentado de noche un rato, a veces (como mucho una vez por visita) la cámara mira al cielo y las estrellas forman la constelación de la carta de la zona.
 
@@ -62,13 +70,13 @@ Un ciclo cada 90 s: sol y luna que salen y se ponen; de día mariposas y abejas 
 
 | Zona | El lugar | Quiénes están | La constelación | Sus plantas en el herbario |
 |---|---|---|---|---|
-| Ciclos | El árbol de la ilustradora | | La espiral | Abanico del ocaso, Arbolito |
-| Metta | El nido de hongos | Seis seres, un zorro y un gatito | El corazón | Farolito, Abanico rosado |
-| Upekkha | El estanque, con lo que crece alrededor | | El yin y el yang | Hongo del estanque, Flor de luz |
-| Paciencia | La barca sobre su micelio, con la piña | La tripulación de la barca | La piña | Pasto en rulo, Fronda |
-| Gratitud | La casa, la palmera con su lucecita y el bote en el lago | | La palmera con su lucecita | Abanico turquesa, Palmera agradecida |
-| Transformación | El árbol que nace de su semilla, sobre su pozo | El pequeño de la vara y el anciano del cuenco | El brote | Helecho de luz |
-| Celebración | La fogata | Los Samas, los zorros, los gatos y los peludos, bailando | La fogata | Lengua de suegra, Hongos rojizos |
+| Ciclos | El árbol de la ilustradora | | La espiral | *Abanicus occasus*, *Arbuscula temporum* |
+| Metta | El nido de hongos | Seis seres, un zorro y un gatito | El corazón | *Lucernula benevola*, *Abanicus tenerum* |
+| Upekkha | El estanque, con lo que crece alrededor | | El yin y el yang | *Fungus aequanimus*, *Lucifera stagni* |
+| Paciencia | La barca sobre su micelio, con la piña | La tripulación de la barca | La piña | *Herba patiens*, *Frons lenta* |
+| Gratitud | La casa, la palmera con su lucecita y el bote en el lago | | La palmera con su lucecita | *Abanicus gratum*, *Palmula grata* |
+| Transformación | El árbol que nace de su semilla, sobre su pozo | El pequeño de la vara y el anciano del cuenco | El brote | *Filix lucifera* |
+| Celebración | La fogata | Los Samas, los zorros, los gatos y los peludos, bailando | La fogata | *Lingua festiva*, *Fungus festivus* |
 
 ## Progresión y memoria
 
@@ -105,13 +113,15 @@ Hoy se llega solo desde el laberinto del footer de Inicio y del menú: está esc
 
 | Carta | Plantas |
 |---|---|
-| Ciclos | Abanico del ocaso (redibujado por Juan), Arbolito (de Juan) |
-| Metta | Farolito (redibujado por Juan), Abanico rosado (de Juan) |
-| Upekkha | Hongo del estanque y Flor de luz (redibujados por Juan; el Brote del estanque salió el 29/11/2026) |
-| Paciencia | Pasto en rulo (redibujado por Juan), Fronda (de Juan) |
-| Gratitud | Abanico turquesa y Palmera agradecida (redibujados por Juan) |
-| Celebración | Lengua de suegra (de Juan, en lugar de los Hongos de la fogata), Hongos rojizos (de Juan, en lugar de los Hongos gemelos) |
-| Transformación | Helecho de luz |
+| Ciclos | *Abanicus occasus* (Abanico del ocaso) (redibujado por Juan), *Arbuscula temporum* (Arbolito) (de Juan) |
+| Metta | *Lucernula benevola* (Farolito) (redibujado por Juan), *Abanicus tenerum* (Abanico rosado) (de Juan) |
+| Upekkha | *Fungus aequanimus* (Hongo del estanque) y *Lucifera stagni* (Flor de luz) (redibujados por Juan; el Brote del estanque salió el 29/11/2026) |
+| Paciencia | *Herba patiens* (Pasto en rulo) (redibujado por Juan), *Frons lenta* (Fronda) (de Juan) |
+| Gratitud | *Abanicus gratum* (Abanico turquesa) y *Palmula grata* (Palmera agradecida) (redibujados por Juan) |
+| Celebración | *Lingua festiva* (Lengua de suegra) (de Juan, en lugar de los Hongos de la fogata), *Fungus festivus* (Hongos rojizos) (de Juan, en lugar de los Hongos gemelos) |
+| Transformación | *Filix lucifera* (Helecho de luz) |
+
+Desde el 30/11/2026 cada planta se llama en el herbario por un nombre en latín, como en las etiquetas de un herbario real, el mismo en los dos idiomas y en cursiva: un latín al estilo botánico inventado para ellas (no son especies reales), elegido con Juan (*Abanicus* para los abanicos). Entre paréntesis, sus nombres de antes.
 
 **Lo que no anda:**
 - Desparejo: Upekkha tiene 3 y casi todas las demás 1, así que llenarlo lleva por lo menos 3 visitas solo por Upekkha.

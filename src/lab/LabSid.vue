@@ -12,11 +12,12 @@ import { PIVOT, TALL, LEG, ARM, STAND, HIP, FRONT_HIP, SHOULDER, REST_HAND, spre
 import { CICLOS, createWorld, STAR_SEED, STAR_LIGHT, FERN_LIGHT, pieceUrl, plantsOf } from './sidWorld.js';
 import { createStarField, CONSTELLATION_TIME } from '../composables/useStarField.js';
 import { WORLD_RESUME } from '../composables/worldResume.js';
-import { THOUGHTS, SAMAS } from './thoughts.js';
+import { THOUGHTS, SPEAKS } from './thoughts.js';
 import { FRAGMENTS, PARAGRAPHS } from './story.js';
 import { HERBARIUM, kindOf } from './herbarium.js';
 import { CONSTELLATIONS } from './constellations.js';
 import Rulito from '../components/Rulito.vue';
+import SidHead from './house/SidHead.vue';
 import { play, setCardChord, setHush, vibrate } from '../composables/useSound.js';
 import { chordFor } from '../data/cardChords.js';
 import { gardenNote } from '../audio/synth.js';
@@ -41,8 +42,8 @@ const ui = reactive({ bones: false, sitting: false, touch: false, hint: false, s
 // The first visit also opens with a few words written by hand, and the first seed with a few more (STORY)
 const HINT_AFTER = 7000, HINT_FIRST = 4000, HINT_SHOW = 4400, HINT_AT_PLACE = 5;
 let satThisVisit = false, hintTimer = 0, callTimer = 0, firstSeedCalled = false;
-function callButton() {
-    if (ui.sitting || portal.card != null) return;
+function callButton(force = false) {
+    if ((ui.sitting && !force) || portal.card != null) return;
     ui.hint = false;
     clearTimeout(callTimer);
     // (off and on again on the next frame, so the animation starts over)
@@ -301,19 +302,20 @@ function think(dt) {
     thinkIn = 0.25;
     // (never before the words that open the world have been read, nor on the first visit until its seed is planted)
     const waiting = firstVisit || [...told].some((w) => !memory.learned[`words_${w}`]);
-    // (the Samas, out in the world, say something as he comes near them: one of their sentences at random, over them
-    // as they walk, once each time he comes)
-    const samas = portal.card == null && !waiting ? world.samasNear(state.x, state.d, SAMAS_NEAR) : null;
+    // (Juan's characters out in the world (the Samas, the kitten, the fox, Aura) say something as he comes near them:
+    // one of the sentences of the cards of their chakra at random, over them as they go, once each time he comes)
+    const samas = portal.card == null && !waiting ? world.speakerNear(state.x, state.d, SAMAS_NEAR) : null;
     if (samas) {
         thinkPlace = samas;
         if (thought.on && (ui.sitting || teaching.on)) thought.on = false;
         if (performance.now() - thinkAt > THOUGHT_SHOW) thought.on = false;
         if (samas.key === thinkKey || ui.sitting || teaching.on || performance.now() < thoughtQuiet) return;
         thinkKey = samas.key; thinkAt = performance.now();
-        Object.assign(thought, SAMAS[Math.floor(Math.random() * SAMAS.length)], { on: true });
+        const says = SPEAKS[samas.critter];
+        Object.assign(thought, says[Math.floor(Math.random() * says.length)], { on: true });
         return;
     }
-    if (thinkKey?.startsWith('samas:')) { thinkKey = null; thought.on = false; }
+    if (/^(samas|cat|fox|aura):/.test(thinkKey ?? '')) { thinkKey = null; thought.on = false; }
     const near = portal.card == null && !waiting ? world.placeNear(state.x, state.d, THOUGHT_KEEP) : null;
     if (!near) { thinkKey = null; thought.on = false; return; }
     thinkPlace = near;
@@ -356,7 +358,7 @@ function openChoose() { ui.choose = true; ui.peek = false; ui.hint = false; ui.p
 function seedDown() {
     longPressed = false; ui.press = true; ui.hover = null;
     clearTimeout(pressTimer);
-    pressTimer = setTimeout(() => { longPressed = true; openChoose(); }, LONG_PRESS);
+    pressTimer = setTimeout(() => { if (samas.phase !== 'off') return; longPressed = true; openChoose(); }, LONG_PRESS);
 }
 // (still held after the menu opened: the finger slides over it, and letting go on a row chooses it)
 function seedMove(e) {
@@ -375,7 +377,7 @@ function seedUp(e) {
 function seedClick() {
     if (longPressed) { longPressed = false; return; }
     ui.choose = false;
-    sit();
+    seedPressed();
 }
 function meditate(minutes) {
     ui.choose = false; clearTimeout(peekTimer);
@@ -833,6 +835,131 @@ const state = {
     reached: null,                 // the last one (his hand comes back from it)
 };
 
+// Being the Samas (docs/mundo-semiabierto.md): sitting in lotus beside a pair of Samas for a few seconds (`after`), a
+// light goes out of his heart into them (`light` s) and one plays them: the big one walks where one says (the keys, a
+// touch, a finger held down, as he walks), the small one close behind, while he stays meditating where he sat and the
+// world goes on round them (its time is not stilled; it colours and wakes round them as round him). They only walk:
+// they gather no seeds, spores or marks, nothing grows for them and no card opens; they can go anywhere, however far from
+// him (the compass shows the way back, placeCompass). Back by him (`wake`) the seed calls; a touch on him, the seed or the space bar sends the light
+// back into his heart and he wakes. A touch on them (or J) makes them hop. Once a sitting
+const SAMAS_JOIN = { near: 650, after: 3, light: 1.2, pace: 240, trot: 400, wake: 420 };
+const samas = { phase: 'off', item: null, x: 0, d: 0, speed: 0, vx: 0, dir: { x: 1, z: 0 }, target: null, held: 0, t: 0, tried: false, here: false,
+    keys: { left: false, right: false, up: false, down: false } };
+const playingSamas = () => samas.phase === 'on';
+const samasHere = () => Math.hypot(samas.x - state.x, (samas.d - state.d) * 1.6) < SAMAS_JOIN.wake;
+function joinSamas(item) {
+    Object.assign(samas, { phase: 'out', t: 0, item, tried: true, target: null, speed: 0, vx: 0, held: 0, here: true });
+    ui.choose = false; ui.hint = false;
+    play('give');
+    visit?.secret('samas');
+}
+function wakeFromSamas() {
+    if (!playingSamas()) return;
+    Object.assign(samas, { phase: 'home', t: 0, target: null, speed: 0, vx: 0 });
+    for (const key of Object.keys(samas.keys)) samas.keys[key] = false;
+    state.guide = null; state.mark = null;
+    ui.hint = false;
+    world.drive(null);
+    play('give');
+}
+function leaveSamas() {
+    if (samas.phase === 'off') return;
+    if (samas.phase !== 'home') world.drive(null);
+    Object.assign(samas, { phase: 'off', item: null, target: null });
+    for (const key of Object.keys(samas.keys)) samas.keys[key] = false;
+}
+// (the seed and the space bar while one plays them: by him they wake him; away from him, nothing)
+function seedPressed() {
+    if (samas.phase === 'off') { sit(); return; }
+    if (playingSamas() && samasHere()) wakeFromSamas();
+}
+// The Samas walk as he does: with the keys, or towards where a touch or a finger sends them (round what is in the way)
+function driveSamas(dt) {
+    const k = samas.keys, keyed = k.left || k.right || k.up || k.down;
+    samas.held = keyed ? samas.held + dt : 0;
+    let mx = 0, mz = 0, left = Infinity;
+    if (keyed) { mx = (k.right ? 1 : 0) - (k.left ? 1 : 0); mz = (k.up ? 1 : 0) - (k.down ? 1 : 0); }
+    else if (samas.target) {
+        const dx = samas.target.x - samas.x, dd = samas.target.d - samas.d;
+        left = Math.hypot(dx, dd);
+        if (left < 12) samas.target = null;
+        else { mx = dx / left; mz = dd / left; }
+    }
+    const length = Math.hypot(mx, mz);
+    if (length > 0) { mx /= length; mz /= length; if (!keyed) [mx, mz] = steer(mx, mz, samas); samas.dir = { x: mx, z: mz }; }
+    const trot = (keyed && samas.held > 1.2) || (state.guide && state.guide.t > 1.2 && left > 420);
+    const want = length > 0 ? Math.min(trot ? SAMAS_JOIN.trot : SAMAS_JOIN.pace, left * 3 + 20) : 0;
+    samas.speed = want > samas.speed ? Math.min(want, samas.speed + 600 * dt) : Math.max(want, samas.speed - 800 * dt);
+    const from = { x: samas.x, d: samas.d };
+    samas.x += samas.dir.x * samas.speed * dt; samas.d += samas.dir.z * samas.speed * dt;
+    collide(from, samas);
+    // (round him, not through him: he sits in their way as a stone does)
+    const ox = samas.x - state.x, od = (samas.d - state.d) * 2.2, od0 = Math.hypot(ox, od) || 1;
+    if (od0 < 150) { samas.x = state.x + ox / od0 * 150; samas.d = state.d + od / od0 * 150 / 2.2; }
+    samas.vx = dt > 0 ? (samas.x - from.x) / dt : 0;
+    samas.item.drive.x = samas.x; samas.item.drive.d = samas.d;
+    // (coming back by him, the seed calls: here, he can be woken)
+    const here = samasHere();
+    if (here && !samas.here) callButton(true);
+    samas.here = here;
+}
+// Whether a point of the screen (px / k) is on the Samas played
+function onSamas(screen) {
+    const p = toScreen(samas.x, samas.d), s = scaleAt(samas.d) * view.k, x = screen.x * view.k, y = screen.y * view.k;
+    return Math.abs(x - p.x) < 170 * s && y > p.y - 560 * s && y < p.y + 30 * s;
+}
+// The light between his heart and the Samas: going out to them as one passes to them, and back into him as he wakes
+function drawSamasLight(c) {
+    if (samas.phase !== 'out' && samas.phase !== 'home') return;
+    const u = Math.min(1, samas.t / SAMAS_JOIN.light), e = u * u * (3 - 2 * u);
+    const them = toScreen(samas.item?.x ?? samas.x, samas.item?.d ?? samas.d, 280), heart = sowAt.heart;
+    const [a, b] = samas.phase === 'out' ? [heart, { x: them.x / view.k, y: them.y / view.k }] : [{ x: them.x / view.k, y: them.y / view.k }, heart];
+    const lift = Math.min(160, 50 + Math.hypot(b.x - a.x, b.y - a.y) * 0.3), mid = { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - lift };
+    const at = (t) => { const q = 1 - t; return { x: q * q * a.x + 2 * q * t * mid.x + t * t * b.x, y: q * q * a.y + 2 * q * t * mid.y + t * t * b.y }; };
+    const rgb = SAMAS_RGB.join(','), size = scaleAt(state.d) * view.k;
+    const light = (p, r, alpha) => {
+        const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+        g.addColorStop(0, `rgba(255,250,236,${alpha})`); g.addColorStop(0.3, `rgba(${rgb},${alpha * 0.7})`); g.addColorStop(1, `rgba(${rgb},0)`);
+        c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, r, 0, Math.PI * 2); c.fill();
+    };
+    c.save();
+    c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    c.globalCompositeOperation = 'lighter';
+    if (!still) {
+        light(at(e), 110 * size, 0.8 * Math.min(1, u * 6));
+        for (let n = 1; n <= 5; n++) light(at(Math.max(0, e - n * 0.05)), 50 * size, 0.28 / n);
+    }
+    c.restore();
+}
+const SAMAS_RGB = [244, 132, 76];                  // (their chakra's colour, the sacral: chakraColors.js)
+// The compass back to him, as a game's marker for what is off the screen: while one plays the Samas and he is out of
+// sight, his head (eyes shut, meditating) floats on the frosted glass at the edge of the screen on the way to him, a
+// little point on its rim pointing at him; a touch on it walks them to him. In sight, it goes
+const compass = reactive({ on: false, ink: CICLOS.ink, white: CICLOS.white });
+const compassEl = ref(null);
+const COMPASS = { r: 30, edge: 18, top: 96, bottom: 150 };   // (its radius; and how far it keeps from the screen's edges, the header and the seed)
+function placeCompass() {
+    const el = compassEl.value, W = view.w, H = view.h, p = sidOnScreen;
+    const inSight = p.x > 0 && p.x < W && p.y > view.top && p.y < H;
+    const on = playingSamas() && !inSight;
+    if (compass.on !== on) compass.on = on;
+    if (!on || !el) return;
+    if (compass.ink !== INK) compass.ink = INK;
+    if (compass.white !== FILL) compass.white = FILL;
+    // (from the middle of the screen towards him, to where that line meets the box it keeps inside)
+    const m = COMPASS.edge + COMPASS.r, x0 = m, x1 = W - m, y0 = view.top + COMPASS.top, y1 = H - COMPASS.bottom;
+    const cx = W / 2, cy = (y0 + y1) / 2, dx = p.x - cx, dy = p.y - cy;
+    const k = Math.min(dx ? (dx > 0 ? x1 - cx : x0 - cx) / dx : Infinity, dy ? (dy > 0 ? y1 - cy : y0 - cy) / dy : Infinity);
+    const x = cx + dx * k, y = cy + dy * k, angle = Math.atan2(dy, dx);
+    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    el.style.setProperty('--angle', `${angle.toFixed(3)}rad`);
+}
+function compassTap() {
+    if (!playingSamas()) return;
+    walkTo(state.x + (Math.sign(samas.x - state.x) || 1) * 200, state.d);
+    state.mark = { ...samas.target, t: 0 };
+}
+
 // --- His body as he is now: a point of the drawing (u, v) -> the world ---
 function frame() {
     const breath = state.breath;
@@ -862,17 +989,17 @@ function turnTo(aim, most) {
 }
 // What stands in the way (her tree's trunk and roots, the big stones): ellipses on the floor, { x, d, r, rd } (rd its
 // reach in depth, r if it has none). Each is worked in its own space, stretched in depth so it is a circle of radius r
-const blocking = () => world.obstacles(state.x, state.d, 900);
+const blocking = (who = state) => world.obstacles(who.x, who.d, 900);
 const squash = (o) => o.r / (o.rd ?? o.r);
 // Going towards (mx, mz), he bends his way round what is ahead of him, by the side nearer where he is going: round the
 // nearest thing ahead only (what is in his way can be made of many, as the pond's water), and not round what is
 // beyond where he is going (a touch by the water's edge: he walks to it)
-function steer(mx, mz) {
-    const goal = state.target ? Math.hypot(state.target.x - state.x, state.target.d - state.d) : Infinity;
+function steer(mx, mz, who = state) {
+    const goal = who.target ? Math.hypot(who.target.x - who.x, who.target.d - who.d) : Infinity;
     let best = null;
-    for (const o of blocking()) {
-        if (o.low && inside(o, state)) continue;                         // (on the roots: he walks on them)
-        const q = squash(o), rx = state.x - o.x, rz = (state.d - o.d) * q, dist = Math.hypot(rx, rz) || 1, R = o.r + 26;
+    for (const o of blocking(who)) {
+        if (o.low && inside(o, who)) continue;                           // (on the roots: he walks on them)
+        const q = squash(o), rx = who.x - o.x, rz = (who.d - o.d) * q, dist = Math.hypot(rx, rz) || 1, R = o.r + 26;
         if (dist > R + 130 || dist - o.r > goal) continue;
         if (-(mx * rx + mz * q * rz) / dist <= 0) continue;              // (moving away from it)
         if (!best || dist - R < best.gap) best = { q, rx, rz, dist, R, gap: dist - R };
@@ -891,17 +1018,19 @@ function steer(mx, mz) {
 // and never walks into it (with the keys he slides along it). What is low (her tree's roots) can be jumped onto: in the
 // air he goes over its edge, and once on it he walks on it and steps off where he likes; walking, it stops him
 const inside = (o, p) => Math.hypot(p.x - o.x, (p.d - o.d) * squash(o)) < o.r;
-function collide(from = null) {
-    for (const o of blocking()) {
-        if (o.low && (state.air || (from && inside(o, from)))) continue;
-        const q = squash(o), rx = state.x - o.x, rz = (state.d - o.d) * q, dist = Math.hypot(rx, rz) || 1;
-        if (dist < o.r) { state.x = o.x + rx / dist * o.r; state.d = o.d + rz / dist * o.r / q; }
+function collide(from = null, who = state) {
+    for (const o of blocking(who)) {
+        if (o.low && (who.air || (from && inside(o, from)))) continue;
+        const q = squash(o), rx = who.x - o.x, rz = (who.d - o.d) * q, dist = Math.hypot(rx, rz) || 1;
+        if (dist < o.r) { who.x = o.x + rx / dist * o.r; who.d = o.d + rz / dist * o.r / q; }
     }
 }
 
 // --- What he does ---
 const act = (name, dur, extra = {}) => { state.action = { name, t: 0, dur, ...extra }; };
 function walkTo(x, d = state.d) {
+    if (samas.phase === 'out' || samas.phase === 'home') return;    // (the light is on its way between him and them)
+    const who = playingSamas() ? samas : state;
     // (a touch on something that stands in the way: he walks to its edge, on the side the touch was)
     // (the nearest place out of it, looking all round, and of those as near, the one on his side: what is in his way
     // can be made of many, as the pond's water)
@@ -914,7 +1043,7 @@ function walkTo(x, d = state.d) {
                 const a = n / 24 * Math.PI * 2, px = x + Math.cos(a) * far, pd = d + Math.sin(a) * far;
                 if (blocked(px, pd)) continue;
                 first ??= far;
-                const him = Math.hypot(px - state.x, pd - state.d);
+                const him = Math.hypot(px - who.x, pd - who.d);
                 if (!best || him < best.him) best = { px, pd, him };
             }
         }
@@ -926,6 +1055,7 @@ function walkTo(x, d = state.d) {
             x = best.px + ux * t; d = best.pd + ud * t;
         }
     }
+    if (who === samas) { samas.target = { x, d }; return; }
     // (sitting, he gets up first and only then sets off: the place is kept for when he is on his feet)
     if (ui.sitting) sit(false);
     state.target = { x, d }; state.reach = null;
@@ -933,7 +1063,7 @@ function walkTo(x, d = state.d) {
     state.toDoor = !!door && Math.hypot(door.x - x, door.d - d) < 140;
 }
 function wave() { if (!ui.sitting) act('wave', 2.6, { arm: 'near' }); }
-function jump() { if (!ui.sitting && !state.air) { state.jumped = false; act('jump', 1.7); } }
+function jump() { if (playingSamas()) { world.hopSamas(); play('tap'); return; } if (!ui.sitting && !state.air) { state.jumped = false; act('jump', 1.7); } }
 // While he sits the screen stays on (a meditation is not cut by the phone going dark): the screen's wake lock, asked for
 // as he sits and let go as he gets up; the phone drops it when the page is hidden, so it is asked for again on coming
 // back if he is still sitting. Where the browser has none, nothing happens
@@ -957,6 +1087,7 @@ function onVisibility() {
 }
 function sit(on = !ui.sitting, minutes = null) {
     if (on === ui.sitting) return;
+    if (on) samas.tried = false; else leaveSamas();
     keepAwake(on);
     if (on) { satThisVisit = true; clearTimeout(hintTimer); learn('sat'); }
     ui.hint = false;
@@ -1047,14 +1178,14 @@ function placeOf(screen) {
         const d = state.camD + (state.ground - screen.y) / view.floor * DEPTH;
         return { x: toSid(screen, d).x, d };
     }
-    return { x: toSid(screen).x, d: state.d };
+    return { x: toSid(screen).x, d: playingSamas() ? samas.d : state.d };
 }
 // A finger held down guides him: he goes on walking towards it as it moves (and as the world moves under it), and
 // held far from him a while, he trots. Let go, he walks on to where it was. (On a phone this is how he walks: no pad)
 function guideTo(screen) {
-    const p = placeOf(screen);
-    if (Math.hypot(p.x - state.x, p.d - state.d) > 40) walkTo(p.x, p.d);     // (under his feet he just stands)
-    state.mark = { x: state.target?.x ?? p.x, d: state.target?.d ?? p.d, t: state.mark?.t ?? 0 };
+    const p = placeOf(screen), who = playingSamas() ? samas : state;
+    if (Math.hypot(p.x - who.x, p.d - who.d) > 40) walkTo(p.x, p.d);         // (under his feet he just stands)
+    state.mark = { x: who.target?.x ?? p.x, d: who.target?.d ?? p.d, t: state.mark?.t ?? 0 };
 }
 function onMove(e) {
     state.pointer = pointerTo(e); state.pointerAt = performance.now();
@@ -1070,6 +1201,7 @@ function onDown(e) {
     lastInput = e.pointerType === 'touch' ? 'touch' : 'pointer';
     const screen = pointerTo(e);
     state.pointer = screen; state.pointerAt = performance.now();
+    if (samas.phase !== 'off') { samasDown(e, screen); return; }
     // On him: he does not walk (it would be to a point just behind him); he greets us
     const me = toSid(screen), top = frame().root.y - TALL * springs.sy.x;
     if (Math.abs(me.x - state.x) < 120 && me.y > top && me.y < state.ground + 10) {
@@ -1094,11 +1226,32 @@ function onDown(e) {
     state.mark = { ...state.target, t: 0 };
 }
 
+// A touch while one plays the Samas: on him, by him, wakes him (from afar they walk to him); on them, they hop; on a
+// plant, it sings; anywhere else they walk there, and on while the finger is held
+function samasDown(e, screen) {
+    if (!playingSamas()) return;
+    const me = toSid(screen), top = frame().root.y - TALL * springs.sy.x;
+    if (Math.abs(me.x - state.x) < 120 && me.y > top && me.y < state.ground + 10) {
+        if (samasHere()) { wakeFromSamas(); return; }
+        walkTo(state.x + (Math.sign(samas.x - state.x) || 1) * 200, state.d);
+        state.mark = { ...samas.target, t: 0 };
+        return;
+    }
+    if (onSamas(screen)) { world.hopSamas(); play('tap'); return; }
+    const plant = plantAt(screen);
+    if (plant) { world.touchPlant(plant.key); sing(plant); return; }
+    state.guide = { id: e.pointerId, screen, t: 0 };
+    const p = placeOf(screen);
+    walkTo(p.x, p.d);
+    state.mark = { ...samas.target, t: 0 };
+}
+
 // The keys: arrows or WASD walk him over the floor, the space bar sits him in lotus (and stands him up)
 const KEYS = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down' };
 let lastInput = 'pointer', wasAt = null;      // (how he was last moved: touch, pointer or keys, for the analytics)
 function press(key, on) {
     if (on) lastInput = 'keys';
+    if (samas.phase !== 'off') { samas.keys[key] = on && playingSamas(); if (on) samas.target = null; return; }
     state.keys[key] = on;
     if (on) { state.target = null; if (ui.sitting) sit(false); }
 }
@@ -1110,9 +1263,9 @@ function onKey(e) {
     if (e.target?.closest?.('button') && e.key === ' ') e.target.blur();
     const key = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
     if (key) { e.preventDefault(); if (e.type === 'keydown' && !e.repeat) press(key, true); if (e.type === 'keyup') press(key, false); return; }
-    if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); if (e.type === 'keydown' && !e.repeat) sit(); }
+    if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); if (e.type === 'keydown' && !e.repeat) seedPressed(); }
     // (M: the three meditations, as a long press on the seed)
-    if ((e.key === 'm' || e.key === 'M') && e.type === 'keydown' && !e.repeat) { if (ui.choose) ui.choose = false; else openChoose(); }
+    if ((e.key === 'm' || e.key === 'M') && e.type === 'keydown' && !e.repeat && samas.phase === 'off') { if (ui.choose) ui.choose = false; else openChoose(); }
     // (jumping has no button for now: J jumps, on a computer)
     if ((e.key === 'j' || e.key === 'J') && e.type === 'keydown' && !e.repeat) jump();
 }
@@ -1202,15 +1355,26 @@ function update(dt, now) {
     const walking = state.speed > 3 ? 1 : 0;
     // when he stops, his body goes on a little and settles back (the weight he was carrying)
     if (was > 40 && state.speed <= 40 && want === 0) { springs.lean.v += 0.22 * (Math.sign(springs.face.x) || 1) * (1 - frame().front) * (was / PACE); springs.sy.v -= 0.7; }
-    // The camera follows him with a little weight (late as he sets off), a little ahead of where he goes
-    const lead = Math.cos(state.heading) * state.speed * 0.5;
-    state.cam += (state.x + lead - state.cam) * Math.min(1, dt * 2);
+    // (playing the Samas, they walk; he stays where he sits)
+    if (playingSamas()) driveSamas(dt);
+    else if (samas.phase !== 'off') { samas.t += dt; if (samas.phase === 'home' && samas.t >= SAMAS_JOIN.light) { leaveSamas(); sit(false); } }
+    if (samas.phase === 'out' && samas.t >= SAMAS_JOIN.light) {
+        Object.assign(samas, { phase: 'on', x: samas.item.x, d: samas.item.d, t: 0 });
+        world.drive(samas.item); world.hopSamas();
+        play('tap');
+    }
+    // The camera follows him with a little weight (late as he sets off), a little ahead of where he goes (or the Samas,
+    // while one plays them)
+    const focus = playingSamas() ? samas : state;
+    const lead = playingSamas() ? samas.vx * 0.5 : Math.cos(state.heading) * state.speed * 0.5;
+    state.cam += (focus.x + lead - state.cam) * Math.min(1, dt * 2);
     // and into the distance: it keeps him a little below the middle of the floor, wherever he goes
-    state.camD += (state.d - follow() - state.camD) * Math.min(1, dt * 2);
-    // sitting in lotus, the world's time all but stops (softly, as he settles; and comes back as he gets up)
+    state.camD += (focus.d - follow() - state.camD) * Math.min(1, dt * 2);
+    // sitting in lotus, the world's time all but stops (softly, as he settles; and comes back as he gets up); not while
+    // the Samas walk
     const meditating = ui.sitting && springs.drop.x > (STAND - SIT) * 0.8;
-    state.pace += ((meditating ? STILLNESS : 1) - state.pace) * Math.min(1, dt * (meditating ? 0.9 : 1.6));
-    world.update(dt, { x: state.x, d: state.d, sitting: meditating, pace: state.pace });
+    state.pace += ((meditating && !playingSamas() ? STILLNESS : 1) - state.pace) * Math.min(1, dt * (meditating ? 0.9 : 1.6));
+    world.update(dt, playingSamas() ? { x: samas.x, d: samas.d, sitting: false, pace: state.pace, visitor: true } : { x: state.x, d: state.d, sitting: meditating, pace: state.pace });
     // (how far he walked this frame, for the analytics)
     if (wasAt) visit?.moved(Math.hypot(state.x - wasAt.x, state.d - wasAt.d), lastInput);
     wasAt = { x: state.x, d: state.d };
@@ -1279,7 +1443,7 @@ function update(dt, now) {
         }
     }
     // meditating among his plants (away from the places), they sing in turn
-    if (seated && card == null && portal.card == null && !ui.guide) {
+    if (seated && card == null && portal.card == null && !ui.guide && samas.phase === 'off') {
         state.roundT -= dt;
         if (state.roundT <= 0) {
             const seen = new Set(), round = world.plantsNear(state.x, state.d, GARDEN.reach)
@@ -1293,6 +1457,11 @@ function update(dt, now) {
             } else state.roundT = 1;
         }
     } else { state.roundT = GARDEN.first; state.roundI = 0; }
+    // beside a pair of Samas a few seconds (not while a seed is on its way into the ground), one passes to them
+    if (seated && card == null && portal.card == null && !ui.guide && samas.phase === 'off' && !samas.tried && !state.sowing && state.sitT > SAMAS_JOIN.after) {
+        const pair = world.samasNear(state.x, state.d, SAMAS_JOIN.near);
+        if (pair) joinSamas(pair);
+    }
     if (card != null) learn('place');
     // Standing at a place, a ring of light under his feet, in its rulito's colour: here, sitting, something happens;
     // and until he has sat at one once, the button calls while he stands there
@@ -1321,7 +1490,7 @@ function update(dt, now) {
     const zone = world.zoneCard();
     if (zone !== state.zone) { state.zone = zone; setCardChord(chordFor(zone)); visit?.zone(zone); }
     think(dt);
-    nightSecrets(dt, seated);
+    nightSecrets(dt, seated && samas.phase === 'off');
     callNotebook(dt);
     lookAt();
     // the meditation chosen (meditate): it starts as he has settled in lotus, and goes by in real time
@@ -1334,7 +1503,7 @@ function update(dt, now) {
         if (g.t >= g.total) endGuide(true);
     }
     // (sitting a while without one, the three lights are offered once, for a moment)
-    if (meditating && !ui.guide && !peeked && !memory.learned.guided && state.sitT > GUIDE_PEEK) {
+    if (meditating && !ui.guide && !peeked && !memory.learned.guided && state.sitT > GUIDE_PEEK && samas.phase === 'off') {
         peeked = true; ui.choose = true; ui.peek = true;      // (offered, the world is not dimmed)
         peekTimer = setTimeout(() => { if (ui.peek) ui.choose = false; }, 4500);
     }
@@ -1588,7 +1757,7 @@ function draw() {
     const W = view.w / view.k;
 
     // The floor, back to the horizon, and him on it at his depth (smaller and nearer the middle the farther back)
-    world.drawSky(c, { width: W, cam: state.cam, d: state.d }, Math.max(view.top, SKY_CLEAR) / view.k, horizon());   // (the sun's way and the clouds in the sky below the strip under the clock; the sky's colour up to the top)
+    world.drawSky(c, { width: W, cam: state.cam, d: playingSamas() ? samas.d : state.d }, Math.max(view.top, SKY_CLEAR) / view.k, horizon());   // (the sun's way and the clouds in the sky below the strip under the clock; the sky's colour up to the top)
     // the zone's colours: his line and body, the colour under the starry night, and the header's icons cream by night
     INK = world.ink(); FILL = world.white();
     const dark = world.night(), under = world.nightColour();
@@ -1762,6 +1931,7 @@ function draw() {
     const base = c.getTransform().transformPoint({ x: f.root.x, y: state.ground });
     Object.assign(sowAt, { heart: { x: heart.x / view.dpr, y: heart.y / view.dpr }, base: { x: base.x / view.dpr, y: base.y / view.dpr }, size: depth * view.k });
     if (thought.on) placeThought();
+    placeCompass();
 
     // The rulito over his head (its canvas is bigger than the glyph, 32 x 86, by 14 all round, for its glow)
     if (state.rul && rulito.value) {
@@ -1783,7 +1953,8 @@ function draw() {
         c.stroke();
     }
     c.restore();
-    world.draw(c, place, (d) => d <= state.d, { x: state.x, d: state.d });   // and what is in front of him (faint close to him)
+    world.draw(c, place, (d) => d <= state.d, playingSamas() ? { x: samas.x, d: samas.d } : { x: state.x, d: state.d });   // and what is in front of him (faint close to him, or to the Samas)
+    drawSamasLight(c);
     if (state.sowing && state.sowing.t >= SOW.fly && !still) drawSowing(c, state.sowing, toScreen(state.sowing.x, state.sowing.d));
 }
 
@@ -1824,7 +1995,7 @@ function loop(now) {
 }
 
 // (for trying him out from the browser's console)
-if (typeof window !== 'undefined') window.__sid = { story, openStory, readFragment, note, state, springs, hands, ui, world, walkTo, sit, memory, portal, portalWon, closePortal, toScreen, meditate, shoot: () => stars?.shoot(true), freeSky: () => freeSky(92, Math.min(horizon() * view.k, sidCrown.y) - 24), figure: (card) => { state.lookUp = true; state.look = 1; clearTimeout(state.figure); state.figure = setTimeout(() => {}, 1e9); requestAnimationFrame(() => requestAnimationFrame(() => stars?.constellation(constellationFigure(card), { color: RULITO_COLOURS[card] }))); } };
+if (typeof window !== 'undefined') window.__sid = { samas, story, openStory, readFragment, note, state, springs, hands, ui, world, walkTo, sit, memory, portal, portalWon, closePortal, toScreen, meditate, shoot: () => stars?.shoot(true), freeSky: () => freeSky(92, Math.min(horizon() * view.k, sidCrown.y) - 24), figure: (card) => { state.lookUp = true; state.look = 1; clearTimeout(state.figure); state.figure = setTimeout(() => {}, 1e9); requestAnimationFrame(() => requestAnimationFrame(() => stars?.constellation(constellationFigure(card), { color: RULITO_COLOURS[card] }))); } };
 
 onMounted(() => {
     document.body.classList.add('lab-page');
@@ -1897,6 +2068,11 @@ onBeforeUnmount(() => {
         <Transition name="portal">
             <HideSeek v-if="house.open" @close="closeHouse" @played="house.played = true" />
         </Transition>
+        <!-- the way back to him while one plays the Samas (placeCompass) -->
+        <button v-show="compass.on" ref="compassEl" class="compass glass" :aria-label="$i18n.locale === 'en' ? 'Back to Sid' : 'Volver a Sid'" @pointerdown.stop @click="compassTap">
+            <span class="compass-point"></span>
+            <SidHead class="compass-head" :ink="compass.ink" :white="compass.white" closed />
+        </button>
         <!-- the app's own header: back on the left, the sound and the menu on the right -->
         <!-- (in a card opened here, the labyrinth takes the corner of the back arrow: back into the world) -->
         <Header :hasBack="portal.card == null && !story.open && !house.open" :hasWorld="portal.card != null || story.open || house.open" :hasMenu="true" @world="house.open ? closeHouse() : story.open ? closeStory() : closePortal()" />
@@ -1947,7 +2123,7 @@ onBeforeUnmount(() => {
                                 <img :src="pieceUrl(h.show)" alt="" draggable="false" @load="fitHerb">
                                 <span v-if="h.light" class="light" :style="herbLight"></span>
                             </span></span>
-                            <span class="name">{{ story.herb.has(h.id) ? ($i18n.locale === 'en' ? h.en : h.es) : '' }}</span>
+                            <span class="name">{{ story.herb.has(h.id) ? h.latin : '' }}</span>
                         </li>
                     </ul>
                     <p class="story-count" :aria-label="`${story.herb.size} / ${HERBARIUM.length}`">
@@ -2347,6 +2523,53 @@ canvas {
     box-shadow: 0 0 4px 1px #FFFDF4, 0 0 12px 4px var(--glow, #FFF4D6), 0 0 26px 8px rgba(255, 240, 200, 0.35);
     mix-blend-mode: screen;
 }
+/* the compass back to Sid (placeCompass): a round of the app's frosted glass with his head in it, moved along the
+   screen's edges towards him, a little cream point on its rim pointing at him; it breathes softly */
+.compass {
+    position: absolute;
+    left: -30px;
+    top: -30px;
+    width: 60px;
+    height: 60px;
+    padding: 0;
+    margin: 0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(20, 50, 70, 0.26);
+    border: 1px solid rgba(247, 248, 241, 0.35);
+    box-shadow: 0 4px 24px rgba(20, 50, 70, 0.18), 0 0 18px rgba(244, 132, 76, 0.35);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    will-change: transform;
+}
+.compass-head {
+    width: 38px;
+    height: 46px;
+    animation: compass-breathe 4s ease-in-out infinite;
+}
+.compass-point {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0;
+    height: 0;
+    border-top: 7px solid transparent;
+    border-bottom: 7px solid transparent;
+    border-left: 11px solid #F7F8F1;
+    filter: drop-shadow(0 0 3px rgba(20, 50, 70, 0.4));
+    transform: rotate(var(--angle, 0rad)) translate(34px, -50%);
+    transform-origin: 0 0;
+}
+@keyframes compass-breathe {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .compass-head { animation: none; }
+}
+
 /* the notebook's button: as the seed's, smaller (the app's frosted glass, a little darkened, a cream line round it),
    to its right, its middle level with the seed's; the notebook in cream; while something new waits to be seen it
    breathes a soft glow */
@@ -2599,6 +2822,7 @@ canvas {
 .herbarium .name {
     min-height: 1.3em;
     font-family: Caveat, cursive;
+    font-style: italic;            /* (its Latin name, as on a herbarium's label) */
     font-size: 21px;
     line-height: 1.2;
     text-align: center;
