@@ -20,6 +20,7 @@ import { decodeCloud, sampleCloud } from '../composables/stippleCloud.js';
 import arbol from './arbol/arbol.json';
 import suelo from './suelo/suelo.json';
 import anima from './anima/anima.json';
+import { walkPose, bend, DEG } from './sid/rig.js';
 import { SEED_OUTLINE, SEED_SEAM, SEED_GERM } from './seedShape.js';
 import labIcon from '../assets/icon/Lab.svg?raw';
 
@@ -163,28 +164,16 @@ const CRITTERS = {
 };
 // where each stands on the ground in Juan's drawing (px of the pictures: the middle of its feet, and the ground)
 const FEET = { sama: 1845, samita: 2085, cat: 2430, ground: 1468 };
-const STRIDE = 55;
-// The Samas drawn in code (drawSamaCode), instead of Juan's pictures put together (false: as they were). In px of his
-// drawing (the big one; the small one SAMA_SMALL of it), from its feet: its body (an egg, rx across, ry tall, its middle
-// yc over the ground), its fur round its edge (SAMA_FRINGE) and its colours (as the pictures': convert-lab-anima.mjs)
-const SAMAS_IN_CODE = true;
-const SAMA_SMALL = 0.62;
-const SAMA_BODY = { rx: 66, ry: 128, yc: -200 };
-const SAMA_TURN = 1.1;                     // (radians: how far they turn to a side, at most)
-const SAMA_FACE = { big: [249, 213, 194], small: [251, 225, 216], shade: [242, 160, 140] };
-// its fur round its edge (drawSamaCode): where on the edge (0 its top, PI its bottom), how long (px of the drawing), how
-// wide at its root, how much it falls and curls, and its own phase to sway: long over its top, hanging at its sides,
-// short drips under it
-const SAMA_FRINGE = (() => {
-    const r = random(4242), out = [], n = 120;
-    for (let i = 0; i < n; i++) {
-        const at = -Math.PI + (i + r() * 0.6) / n * Math.PI * 2, up = Math.cos(at);      // (1 at its top, -1 under it)
-        if (up < -0.75 && r() < 0.5) continue;                                             // (fewer under it: its legs)
-        const len = (up > 0 ? 70 + 70 * up : 40 + 40 * (1 + up)) * (0.6 + 0.5 * r());
-        out.push({ at, len, w: 10 + 6 * r(), fall: up > 0.5 ? 0.6 + 0.6 * r() : 0.9 + 0.5 * r(), curl: (r() - 0.5) * 0.35, ph: r() * 6.3 });
-    }
-    return out;
-})();
+// The Samas' legs and arms drawn in code, as Sid's (their body, eyes, mark and staff are Juan's own pieces): thick
+// strokes with round ends, as thick as he drew them, with a knee and an elbow, walking with Sid's own poses (WALK in
+// sid/rig.js). In px of Juan's drawing (anima.json), from where it stands (FEET) and the ground: each leg's hip (hidden
+// in the fur) and how long it is to the ground, how thick; the big one's arms: the shoulder, where the hand rests and
+// how thick (the near one holds the staff, `grip`); how long a cycle of two steps is (world px)
+const SAMA_LIMBS = {
+    big: { hips: [-30, 18], hip: -80, leg: 80, legW: 18, cycle: 120,
+        arms: { staff: { from: [-69, -163], to: [-141, -83], w: 20 }, free: { from: [70, -150], to: [158, -74], w: 17 } } },
+    small: { hips: [-16, 7], hip: -60, leg: 60, legW: 15, cycle: 90 },
+};
 // (turns an angle towards another by at most `most`, the short way round)
 const turnAngle = (from, to, most) => { const d = Math.atan2(Math.sin(to - from), Math.cos(to - from)); return from + Math.max(-most, Math.min(most, d)); };
 const SAMAS_LIGHT = [244, 132, 76];         // (the sacral chakra's colour, theirs: chakraColors.js)                          // (world px a step of a Sama)
@@ -855,11 +844,12 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             if (item !== driven && !l.back) { item.x = ex; item.d = ed; }
             // (the small one: where it wants to be, a little behind the big one, and how far it has walked)
             const face = l.face ?? 1, h0 = l.heading ?? -Math.PI / 2;
-            const tx = SAMAS_IN_CODE ? item.x - Math.cos(h0) * 135 : item.x - face * 135, td = SAMAS_IN_CODE ? item.d - Math.sin(h0) * 90 + 25 : item.d + 25;
+            const tx = item.x - Math.cos(h0) * 135, td = item.d - Math.sin(h0) * 90 + 25;
             l.sx ??= tx; l.sd ??= td;
             const nx = l.sx + (tx - l.sx) * Math.min(1, dt * 2.2), nd = l.sd + (td - l.sd) * Math.min(1, dt * 2.2);
             l.sWalk = (l.sWalk ?? 0) + Math.hypot(nx - l.sx, nd - l.sd); l.sMoving = Math.min(1, Math.hypot(nx - l.sx, nd - l.sd) / Math.max(dt, 1e-3) / 40);
             l.sFace = Math.abs(nx - l.sx) > dt * 4 ? Math.sign(nx - l.sx) : l.sFace ?? face;
+            l.sTurn = (l.sTurn ?? l.sFace) + (l.sFace - (l.sTurn ?? l.sFace)) * Math.min(1, dt * 7);
             // (its heading: where it goes; still, as the big one looks)
             const sv = Math.hypot(nx - l.sx, nd - l.sd);
             l.sHeading = turnAngle(l.sHeading ?? h0, sv > dt * 6 ? Math.atan2(nd - l.sd, nx - l.sx) : l.aim ?? h0, dt * 5);
@@ -1069,171 +1059,69 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     // (a = col): a Sama walks stepping its feet in turn (each its half of the feet's picture, lifted), bobbing, its arms
     // swinging and its staff with them, its antennae swaying with its body; standing, it breathes; the small one, the
     // same, a little behind; the kitten breathes, swings its tail and blinks, and hops
-    // The Samas drawn in code (SAMAS_IN_CODE), as Sid is, from Juan's drawing: a body of peach from any side (an egg
-    // that hardly changes as it turns, as his), its fur only round its edge, falling, its closed eyes or its dots and
-    // the mark on its forehead sliding round as it turns, two long antennae, two stubby legs stepping in turn and, the
-    // big one, its staff with its curl held in one hand; the limbs in 3D about its heading on the floor (0 to the
-    // right, -PI/2 to us, as his), turned at most SAMA_TURN. Its line and fur always in the ink of the zone; its body
-    // cream until coloured
-    function drawSamaCode(c, big, { heading, walk, moving, lift, a, ph }) {
-        const t = time, k = (big ? 1 : SAMA_SMALL) * PIECES.samaBody.unit, m = moving * a, ink = css(screen.ink);
-        // (they turn only part of the way, as a figure of a game seen from above: their face always towards us, turned at
-        // most SAMA_TURN to the side they go; walking into the distance or towards us, it looks at us)
-        const psi = Math.cos(heading) * SAMA_TURN, cp = Math.cos(psi), sp = Math.sin(psi);
-        const step = walk / STRIDE * Math.PI;
-        const bob = Math.abs(Math.sin(step)) * 8 * m + lift, breathe = 1 + 0.025 * a * Math.sin(t * 1.7 + ph + (big ? 0 : 1.3));
-        const sway = (0.04 * Math.sin(t * 1.1 + ph + (big ? 0 : 2)) + wind(0) * 0.2) * a + 0.05 * m * Math.sin(step);
-        // (a point of its own (X right as it faces us, Y down, Z to its front, px of Juan's drawing) on the screen)
-        const P = (X, Y, Z) => { const x = (X * cp + Z * sp) * k, z = (-X * sp + Z * cp) * k; return { x, y: Y * k + z * 0.22, z }; };
-        const B = SAMA_BODY, yc = B.yc, face = mixRgb(screen.white, big ? SAMA_FACE.big : SAMA_FACE.small, a);
-        const parts = [];
-        // the legs, from under the body, stepping in turn (forward is its front, Z)
-        for (const side of [-1, 1]) {
-            const ph2 = step + (side < 0 ? 0 : Math.PI), up = Math.max(0, Math.sin(ph2)) * 14 * m;
-            const hip = P(side * 22, yc + B.ry * 0.78, 0), foot = P(side * 24, -up - 6, Math.cos(ph2) * 16 * m);
-            parts.push({ z: foot.z, draw: () => { c.strokeStyle = ink; c.lineWidth = 19 * k; c.lineCap = 'round'; c.beginPath(); c.moveTo(hip.x, hip.y - bob); c.lineTo(foot.x, foot.y); c.stroke(); } });
-        }
-        // the antennae, from the top of its head, swaying
-        for (const [side, dx, dy, len] of [[-1, -0.47, -0.88, 310], [1, 0.6, -0.8, 255]]) {
-            const L = len * (big ? 1 : 0.85), pts = [];
-            for (let i = 0; i <= 6; i++) {
-                const u = i / 6, w = Math.sin(t * 1.3 + ph + side) * 14 * u * u + wind(side * 300) * 50 * u * u - 0.05 * m * Math.sin(step) * 60 * u;
-                const q = P(side * 14 + dx * L * u + side * 22 * Math.sin(Math.PI * u) + w, (yc - B.ry * 0.96) * breathe + dy * L * u, -18 * u);
-                pts.push([q.x, q.y - bob]);
-            }
-            parts.push({ z: P(side * 14 + dx * L, 0, -18).z - 1, draw: () => pen(c, pts, 12 * k, ink) });
-        }
-        // its staff (the big one): leaning a little out, its curl at the top in the plane of its body, held in one hand
-        if (big) {
-            const swing = 0.05 * m * Math.sin(step);
-            const S0 = [-135, 0, 25], S1 = [-205 - swing * 300, -375, 25], C0 = [-248 - swing * 330, -423];
-            const staff = [S0, S1].map(([X, Y, Z]) => P(X, Y, Z));
-            const curl = [];
-            for (let i = 0; i <= 26; i++) {
-                const u = i / 26, beta = Math.atan2(50, 35) - u * Math.PI * 3.1, r = 61 - 47 * u;
-                curl.push(P(C0[0] + r * Math.cos(beta), C0[1] + r * Math.sin(beta), 25));
-            }
-            const hold = 0.35, H = P(-135 + (S1[0] + 135) * hold, -375 * hold, 25), shoulder = P(-62, yc + 25, 30);
-            parts.push({ z: staff[0].z, draw: () => {
-                pen(c, [staff[0], ...staff.slice(1), ...curl].map((q, i) => [q.x, q.y - (i ? bob * 0.6 : 0)]), 15 * k, ink);
-                c.strokeStyle = ink; c.lineWidth = 12 * k; c.lineCap = 'round';
-                c.beginPath(); c.moveTo(shoulder.x, shoulder.y - bob); c.quadraticCurveTo((shoulder.x + H.x) / 2, H.y - bob * 0.8, H.x, H.y - bob * 0.6); c.stroke();
-            } });
-        }
-        // the body: an egg of peach from any side, as his body (it hardly changes as it turns), the shade and the
-        // hatching along its back, its fine line, and its fur only round its edge, falling: long and arching over its
-        // top, hanging at its sides, short drips under it; on it, its eyes and the mark slide round as it turns, as his
-        parts.push({ z: 0, draw: () => {
-            c.save(); c.translate(0, -bob);
-            const rx = B.rx * k, ry = B.ry * k * breathe, cy = yc * k * breathe;
-            const back = Math.sin(psi) >= 0 ? -1 : 1;              // (the side away from where it looks: its shaded back; facing us, the drawing's left)
-            const egg = () => { c.beginPath(); c.ellipse(0, cy, rx, ry, 0, 0, Math.PI * 2); };
-            egg(); c.fillStyle = face; c.fill();
-            c.save(); egg(); c.clip();
-            if (a > 0.01) {
-                const g = c.createLinearGradient(back * rx, 0, back * rx * 0.2, 0);
-                g.addColorStop(0, mixRgb(screen.white, SAMA_FACE.shade, a)); g.addColorStop(1, face);
-                c.globalAlpha *= 0.8; c.fillStyle = g; c.fillRect(-rx, cy - ry, rx * 2, ry * 2); c.globalAlpha /= 0.8;
-            }
-            // (the hatching along its back: short dashes in from its edge)
-            c.strokeStyle = ink; c.lineCap = 'round'; c.lineWidth = 6 * k;
-            for (let i = 0; i < 13; i++) {
-                const v = -0.78 + 1.56 * i / 12, ex = back * rx * Math.sqrt(1 - v * v), ey = cy + v * ry;
-                c.beginPath(); c.moveTo(ex + back * 4 * k, ey); c.lineTo(ex - back * (16 + 5 * (i % 2)) * k, ey); c.stroke();
-            }
-            c.restore();
-            egg(); c.strokeStyle = ink; c.lineWidth = 6 * k; c.stroke();
-            // its fur, round its edge, falling
-            c.fillStyle = ink; c.beginPath();
-            for (const h of SAMA_FRINGE) {
-                const sa = Math.sin(h.at), ca = Math.cos(h.at);
-                const root = { x: rx * 0.93 * sa, y: cy - ry * 0.93 * ca };
-                let nx = sa / rx, ny = -ca / ry; const nl = Math.hypot(nx, ny); nx /= nl; ny /= nl;
-                const len = h.len * k, swayH = (Math.sin(t * 1.4 + h.ph) * 4 + wind(h.at * 200) * 30 + 0.04 * m * Math.sin(step) * 60) * k;
-                const p1 = { x: root.x + nx * len * 0.45, y: root.y + ny * len * 0.45 };
-                const p2 = { x: p1.x + nx * len * 0.3 + h.curl * len + swayH, y: p1.y + ny * len * 0.15 + len * 0.55 * h.fall };
-                const w = h.w * k, pts = [];
-                for (let j = 0; j <= 5; j++) {
-                    const s = j / 5, q = 1 - s;
-                    const x = q * q * root.x + 2 * q * s * p1.x + s * s * p2.x, y = q * q * root.y + 2 * q * s * p1.y + s * s * p2.y;
-                    const dx = 2 * q * (p1.x - root.x) + 2 * s * (p2.x - p1.x), dy = 2 * q * (p1.y - root.y) + 2 * s * (p2.y - p1.y), dl = Math.hypot(dx, dy) || 1;
-                    pts.push({ x, y, ox: -dy / dl * w * (1 - s * 0.92) / 2, oy: dx / dl * w * (1 - s * 0.92) / 2 });
-                }
-                pts.forEach((q, j) => (j ? c.lineTo(q.x + q.ox, q.y + q.oy) : c.moveTo(q.x + q.ox, q.y + q.oy)));
-                for (let j = pts.length - 1; j >= 0; j--) c.lineTo(pts[j].x - pts[j].ox, pts[j].y - pts[j].oy);
-                c.closePath();
-            }
-            c.fill();
-            // its eyes and the mark, on the front of it: they slide round as it turns (gone round its back, they are gone)
-            const at = (lon, v) => { const l = lon + psi; return { x: Math.sin(l) * rx * Math.sqrt(1 - v * v), y: cy + v * ry, seen: Math.cos(l), w: Math.max(0.15, Math.cos(l)) }; };
-            c.strokeStyle = ink; c.fillStyle = ink; c.lineCap = 'round';
-            if (big) {
-                for (const side of [-1, 1]) {
-                    const e = at(side * 0.32, 0.3);
-                    if (e.seen < 0.1) continue;
-                    const hw = 13 * k * e.w;
-                    c.lineWidth = 7 * k; c.globalAlpha *= Math.min(1, e.seen * 4);
-                    c.beginPath(); c.moveTo(e.x - hw, e.y); c.quadraticCurveTo(e.x, e.y + 11 * k, e.x + hw, e.y); c.stroke();
-                    c.globalAlpha /= Math.min(1, e.seen * 4);
-                }
-                const mk = at(-0.02, -0.02);
-                if (mk.seen > 0.1) {
-                    const w = 8 * k * mk.w;
-                    c.lineWidth = 5 * k;
-                    c.beginPath(); c.moveTo(mk.x - w, mk.y); c.lineTo(mk.x + w, mk.y); c.moveTo(mk.x, mk.y - 8 * k); c.lineTo(mk.x, mk.y + 8 * k); c.stroke();
-                    for (const [ox, oy] of [[-12, -11], [-7, -16]]) { c.beginPath(); c.arc(mk.x + ox * k * mk.w, mk.y + oy * k, 3 * k, 0, Math.PI * 2); c.fill(); }
-                }
-            } else {
-                const shut = ((t + ph * 3) % 4.3) < 0.14 && a > 0.5 ? 0.15 : 1;
-                for (const side of [-1, 1]) {
-                    const e = at(side * 0.22, 0.25);
-                    if (e.seen < 0.1) continue;
-                    c.beginPath(); c.ellipse(e.x, e.y, 8 * k * e.w, 9 * k * shut, 0, 0, Math.PI * 2); c.fill();
-                }
-            }
-            c.restore();
-        } });
-        c.save(); c.rotate(sway);
-        parts.sort((p, q) => p.z - q.z).forEach((p) => p.draw());
-        c.restore();
-    }
-
     function drawCritter(c, item, l, a) {
         const u = PIECES.samaBody.unit, t = time, ph = item.phase;
         const at = (name, fx) => { const [bx, by, w, h] = boxOf(name); return [bx - fx * u, by - FEET.ground * u, w, h]; };
         const put = (name, fx) => { const [x, y] = at(name, fx); piece(c, name, x, y, 1, item.P, a, false); };
-        // (the feet: its left or right half, lifted)
-        const foot = (name, fx, half, up) => {
-            const [x, y, w, h] = at(name, fx), mid = x + w / 2;
-            c.save(); c.beginPath(); c.rect(half < 0 ? x - 5 : mid, y - 40, w / 2 + 5, h + 60); c.clip();
-            c.translate(0, -up); piece(c, name, x, y, 1, item.P, a, false); c.restore();
+        // (an arm or a leg: one soft curve through its elbow or knee, never a corner, round at its ends, as his)
+        const limb = (a0, joint, end, width) => {
+            const mid = { x: (a0.x + end.x) / 2, y: (a0.y + end.y) / 2 }, pull = { x: joint.x + (joint.x - mid.x) * 0.35, y: joint.y + (joint.y - mid.y) * 0.35 };
+            c.strokeStyle = css(screen.ink); c.lineWidth = width; c.lineCap = 'round'; c.lineJoin = 'round';
+            c.beginPath(); c.moveTo(a0.x, a0.y); c.quadraticCurveTo(pull.x, pull.y, end.x, end.y); c.stroke();
         };
-        const sama = (big, walk, moving, face, lift) => {
-            const fx = big ? FEET.sama : FEET.samita, step = walk / STRIDE * Math.PI, m = moving * a;
-            const bob = Math.abs(Math.sin(step)) * 8 * m + lift, breathe = 1 + 0.025 * a * Math.sin(t * 1.7 + ph + (big ? 0 : 1.3));
-            const sway = (0.05 * Math.sin(t * 1.1 + ph + (big ? 0 : 2)) + wind(item.x) * 0.25) * a + 0.06 * m * Math.sin(step);
-            c.save(); c.scale(face, 1);
+        // One Sama: its legs walking as his (Sid's poses, the other leg half a cycle on; the hips as low as the lower foot
+        // lets them, so a foot down never slides), seen along the way it goes (across, as far as it goes across; into the
+        // distance or towards us, a little up or down the screen); its body, eyes and mark, Juan's, bobbing, breathing and
+        // swaying from its feet; its arms in code, swinging against its legs, the near one holding the staff, Juan's
+        const sama = (big, walk, moving, face, lift, heading) => {
+            const fx = big ? FEET.sama : FEET.samita, L = big ? SAMA_LIMBS.big : SAMA_LIMBS.small, m = moving * a;
+            const p = ((walk / L.cycle) % 1 + 1) % 1, hx = Math.abs(Math.cos(heading)), hz = Math.sin(heading), Kd = 0.35;
+            const half = L.leg / 2 * u;
+            const legs = [0, 1].map((i) => {
+                const [T, K] = walkPose(p + i * 0.5, m, 1), S = (T - K) * DEG, Tr = T * DEG;
+                const knee = { a: half * Math.sin(Tr), u: -half * Math.cos(Tr) };
+                return { knee, ankle: { a: knee.a + half * Math.sin(S), u: knee.u - half * Math.cos(S) } };
+            });
+            const drop = Math.max(0, L.leg * u + Math.min(legs[0].ankle.u, legs[1].ankle.u));     // (lowered over the bent knee)
+            const breathe = 1 + 0.025 * a * Math.sin(t * 1.7 + ph + (big ? 0 : 1.3));
+            const sway = (0.04 * Math.sin(t * 1.1 + ph + (big ? 0 : 2)) + wind(item.x) * 0.2) * a + 0.03 * m * Math.sin(p * Math.PI * 4);
+            const seen = (h, q) => ({ x: h.x + hx * q.a, y: h.y - q.u - hz * q.a * Kd });
+            c.save(); c.translate(0, -lift); c.scale(face, 1);
+            // the legs, behind the fur they come out of
+            legs.forEach((g, i) => {
+                const hip = { x: L.hips[i] * u, y: L.hip * u + drop };
+                limb(hip, seen(hip, g.knee), seen(hip, g.ankle), L.legW * u);
+            });
+            // the arms swing against the legs (the free one forward as the far leg goes back), a little behind them
+            const swing = -Math.cos(Math.PI * 2 * (p - 0.06)) * m * hx;
+            const A = big && L.arms, grip = A && { x: (A.staff.to[0] + swing * 14) * u, y: A.staff.to[1] * u + drop };
             if (big) {
-                // the staff, held: it goes with the body and swings a little with the step
-                c.save(); c.translate(0, -bob); c.rotate(0.05 * m * Math.sin(step) + 0.02 * a * Math.sin(t * 0.9 + ph)); put('samaStaff', fx); c.restore();
+                // the staff, in the hand that holds it: it goes with the hand and leans a little with the step
+                const [sx, sy] = at('samaStaff', fx);
+                c.save(); c.translate(grip.x, grip.y); c.rotate(0.05 * swing + 0.015 * a * Math.sin(t * 0.9 + ph));
+                c.translate(-A.staff.to[0] * u, -A.staff.to[1] * u); piece(c, 'samaStaff', sx, sy, 1, item.P, a, false); c.restore();
             }
-            foot(big ? 'samaFeet' : 'samitaFeet', fx, -1, Math.max(0, Math.sin(step)) * 14 * m + lift);
-            foot(big ? 'samaFeet' : 'samitaFeet', fx, 1, Math.max(0, -Math.sin(step)) * 14 * m + lift);
-            // the body (and what is on it), bobbing and breathing, swaying from its feet
-            c.save(); c.translate(0, -bob); c.rotate(sway); c.scale(1 / Math.sqrt(breathe), breathe);
+            // the body (and what is on it), lowered with the step, breathing, swaying from its feet
+            c.save(); c.translate(0, drop); c.rotate(sway); c.scale(1 / Math.sqrt(breathe), breathe);
             put(big ? 'samaBody' : 'samitaBody', fx);
             if (big) { put('samaEyes', fx); put('samaMark', fx); } else {
                 // (its eyes open: they blink now and then)
                 const [x, y, w, h] = at('samitaEyes', fx), shut = ((t + ph * 3) % 4.3) < 0.14 && a > 0.5 ? 0.15 : 1;
                 c.save(); c.translate(x + w / 2, y + h / 2); c.scale(1, shut); piece(c, 'samitaEyes', -w / 2, -h / 2, 1, item.P, a, false); c.restore();
             }
-            if (big) {
-                // its arms swing from its shoulders as it walks, and wave a little standing
-                const [x, y, w] = at('samaArms', fx);
-                c.save(); c.translate(x + w / 2, y + 10); c.rotate(0.1 * m * Math.sin(step + Math.PI) + 0.03 * a * Math.sin(t * 1.3 + ph)); c.translate(-(x + w / 2), -(y + 10));
-                put('samaArms', fx); c.restore();
-            }
             c.restore();
+            if (big) {
+                // (the shoulders go with the body; the free hand hangs and swings, a little out at rest)
+                const sh = (q) => ({ x: q[0] * u, y: q[1] * u + drop });
+                const s1 = sh(A.staff.from), len1 = Math.hypot(A.staff.to[0] - A.staff.from[0], A.staff.to[1] - A.staff.from[1]) * u * 0.56;
+                const g1 = bend(s1, grip, len1, len1, { x: -0.6, y: -0.8 });
+                limb(s1, g1.joint, g1.end, A.staff.w * u);
+                const s2 = sh(A.free.from), rest = sh(A.free.to), r = Math.hypot(rest.x - s2.x, rest.y - s2.y);
+                const ang = Math.atan2(rest.y - s2.y, rest.x - s2.x) - 0.45 * swing + 0.05 * a * Math.sin(t * 1.3 + ph);
+                const hand = { x: s2.x + Math.cos(ang) * r * 0.97, y: s2.y + Math.sin(ang) * r * 0.97 }, len2 = r * 0.53;
+                const g2 = bend(s2, hand, len2, len2, { x: 1, y: -0.2 });
+                limb(s2, g2.joint, g2.end, A.free.w * u);
+            }
             c.restore();
         };
         const lift = l.lift ?? 0, hop = Math.sin(Math.PI * (l.hop ?? 0)) * 30 * a;
@@ -1251,11 +1139,9 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             const sdx = (l.sx ?? item.x) - item.x, sdd = (l.sd ?? item.d) - item.d;
             c.save(); c.translate(sdx, -sdd * 0.3);
             const sf = l.sFace ?? 1, sh = Math.sin(Math.PI * (l.hop ?? 0)) * 22 * a;
-            if (SAMAS_IN_CODE) drawSamaCode(c, false, { heading: l.sHeading ?? -Math.PI / 2, walk: l.sWalk ?? 0, moving: l.sMoving ?? 0, lift: sh, a, ph: ph + 1.3 });
-            else sama(false, l.sWalk ?? 0, l.sMoving ?? 0, sf, sh);
+            sama(false, l.sWalk ?? 0, l.sMoving ?? 0, l.sTurn ?? sf, sh, l.sHeading ?? -Math.PI / 2);
             c.restore();
-            if (SAMAS_IN_CODE) drawSamaCode(c, true, { heading: l.heading ?? -Math.PI / 2, walk: l.walk ?? 0, moving: l.moving ?? 0, lift: hop, a, ph });
-            else sama(true, l.walk ?? 0, l.moving ?? 0, l.turn ?? 1, hop);
+            sama(true, l.walk ?? 0, l.moving ?? 0, l.turn ?? 1, hop, l.heading ?? -Math.PI / 2);
             return;
         }
         // the kitten
