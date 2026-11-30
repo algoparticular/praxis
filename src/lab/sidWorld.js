@@ -161,9 +161,18 @@ const MARK = { line: true, size: 110, dx: 0.32, dd: 0.18, pick: 240, high: 150, 
 const CRITTERS = {
     samas: { dx: -0.3, dd: -0.12, roam: [300, 120], speed: 0.3, stop: 650 },
     cat: { dx: 0.12, dd: -0.3, roam: [150, 60], hop: [7, 13], stop: 500 },
+    // Vulpes, the fox, trotting about near where he lives, sniffing, now and then off to another spot (wander: s
+    // between his trots), and Aura, the jellyfish, floating over the grass on a slow loop (speed, as the Samas')
+    fox: { dx: -0.12, dd: 0.3, roam: [260, 120], wander: [4, 9], stop: 550 },
+    aura: { dx: 0.24, dd: 0.36, roam: [230, 140], speed: 0.16, stop: 600 },
 };
+// (what each says to him as he comes near: SPEAKS in thoughts.js, by kind; the name its order goes by)
+const CRITTER_NAME = { samas: 'samaBody', cat: 'catBody', fox: 'foxBody', aura: 'auraBell' };
+const CRITTER_SEED = { samas: 5, cat: 17, fox: 23, aura: 29 };
 // where each stands on the ground in Juan's drawing (px of the pictures: the middle of its feet, and the ground)
-const FEET = { sama: 1845, samita: 2085, cat: 2430, ground: 1468 };
+const FEET = { sama: 1845, samita: 2085, cat: 2430, ground: 1468, aura: 1257, auraGround: 1477, fox: 1380, foxGround: 1490 };
+// (Aura's tentacles: where each hangs from under her bell, px of the drawing, and the fox's tail: where it leaves his body)
+const TAIL = { fox: [1305, 1452] };
 // The Samas' legs and arms drawn in code, as Sid's (their body, eyes, mark and staff are Juan's own pieces): thick
 // strokes with round ends, as thick as he drew them, with a knee and an elbow, walking with Sid's own poses (WALK in
 // sid/rig.js). In px of Juan's drawing (anima.json), from where it stands (FEET) and the ground: each leg's hip (hidden
@@ -715,8 +724,8 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         // the Samas and the kitten, where they live in this stretch (with the kitten its mushrooms, which take their colour
         // with it)
         for (const { kind, x, d } of critterSpots(index * STRETCH, (index + 1) * STRETCH, row * PATCH + PATCH_OFF, (row + 1) * PATCH + PATCH_OFF)) {
-            const rc = random(cellKey(index, row) * 31 + (kind === 'cat' ? 17 : 5));
-            add({ kind: 'being', critter: kind, name: kind === 'cat' ? 'catBody' : 'samaBody', x, d, base: { x, d }, home: '',
+            const rc = random(cellKey(index, row) * 31 + CRITTER_SEED[kind]);
+            add({ kind: 'being', critter: kind, name: CRITTER_NAME[kind], x, d, base: { x, d }, home: '',
                 phase: rc() * 10, reach: 700, role: 'bead', pick: 0.5 });
             if (kind !== 'cat') continue;
             for (const [dx, dd, scale] of [[190, 40, 0.85], [-210, 100, 0.62], [70, 170, 0.48]]) {
@@ -854,6 +863,29 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             const sv = Math.hypot(nx - l.sx, nd - l.sd);
             l.sHeading = turnAngle(l.sHeading ?? h0, sv > dt * 6 ? Math.atan2(nd - l.sd, nx - l.sx) : l.aim ?? h0, dt * 5);
             l.sx = nx; l.sd = nd;
+        } else if (item.critter === 'aura') {
+            // (Aura: a slow loop over the grass, still while he is near; she floats, bobbing, in drawCritter)
+            l.t = (l.t ?? item.phase) + dt * C.speed * (1 - l.still);
+            item.x = b.x + C.roam[0] * Math.sin(l.t); item.d = b.d + C.roam[1] * Math.sin(l.t * 1.3 + 1);
+        } else if (item.critter === 'fox') {
+            // (the fox: now and then a trot to a spot near home, at his own pace; between them he sniffs about)
+            l.next ??= C.wander[0] * (0.3 + 0.1 * item.phase);
+            if (!l.trot && l.still < 0.2) {
+                l.next -= dt;
+                if (l.next <= 0) {
+                    const r = (k) => (Math.sin(time * 12.9898 + item.phase * 78.233 + k) * 43758.5453) % 1;
+                    const to = { x: b.x + C.roam[0] * r(1), d: b.d + C.roam[1] * r(2) };
+                    l.trot = { from: { x: item.x, d: item.d }, to, u: 0, len: Math.max(0.6, Math.hypot(to.x - item.x, to.d - item.d) / 170) };
+                    l.next = C.wander[0] + (C.wander[1] - C.wander[0]) * Math.abs(r(3));
+                }
+            }
+            if (l.trot) {
+                const T = l.trot;
+                T.u = Math.min(1, T.u + dt / T.len);
+                const e = T.u * T.u * (3 - 2 * T.u);
+                item.x = T.from.x + (T.to.x - T.from.x) * e; item.d = T.from.d + (T.to.d - T.from.d) * e;
+                if (T.u >= 1) l.trot = null;
+            }
         } else {
             // (the kitten: a hop to a spot near its mushrooms, an arc 0.55 s long, every few seconds)
             l.next ??= C.hop[0] * (0.3 + 0.1 * item.phase);
@@ -1061,8 +1093,8 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     // same, a little behind; the kitten breathes, swings its tail and blinks, and hops
     function drawCritter(c, item, l, a) {
         const u = PIECES.samaBody.unit, t = time, ph = item.phase;
-        const at = (name, fx) => { const [bx, by, w, h] = boxOf(name); return [bx - fx * u, by - FEET.ground * u, w, h]; };
-        const put = (name, fx) => { const [x, y] = at(name, fx); piece(c, name, x, y, 1, item.P, a, false); };
+        const at = (name, fx, g = FEET.ground) => { const [bx, by, w, h] = boxOf(name); return [bx - fx * u, by - g * u, w, h]; };
+        const put = (name, fx, g) => { const [x, y] = at(name, fx, g); piece(c, name, x, y, 1, item.P, a, false); };
         // (an arm or a leg: one soft curve through its elbow or knee, never a corner, round at its ends, as his)
         const limb = (a0, joint, end, width) => {
             const mid = { x: (a0.x + end.x) / 2, y: (a0.y + end.y) / 2 }, pull = { x: joint.x + (joint.x - mid.x) * 0.35, y: joint.y + (joint.y - mid.y) * 0.35 };
@@ -1144,12 +1176,55 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             sama(true, l.walk ?? 0, l.moving ?? 0, l.turn ?? 1, hop, l.heading ?? -Math.PI / 2);
             return;
         }
+        if (item.critter === 'aura') {
+            // Aura floats over the grass, bobbing, her bell pulsing as a jellyfish swims (squeezing and opening), each of
+            // her six tentacles waving on its own from where it hangs, the wave running down them a little after the
+            // pulse; her eyes, closed, breathe with her; her shadow lies on the grass under her
+            const fx = FEET.aura, g = FEET.auraGround, float = (46 + 14 * Math.sin(t * 0.9 + ph)) * a + hop;
+            const pulse = Math.sin(t * 1.9 + ph), squeeze = 1 + 0.07 * a * pulse;
+            c.save(); c.fillStyle = css(screen.ink); c.globalAlpha *= 0.1 * a; c.beginPath(); c.ellipse(0, 4, 90 * (1 - float / 400), 13, 0, 0, Math.PI * 2); c.fill(); c.restore();
+            c.save(); c.scale(l.turn ?? 1, 1); c.translate(0, -float);
+            for (let i = 1; i <= 6; i++) {
+                const name = `auraT${i}`, [x, y, w] = at(name, fx, g), rx = x + w / 2, ry = y + 6;
+                const wave = (0.09 * Math.sin(t * 2.1 + ph - i * 0.8 - 0.6) + 0.04 * Math.sin(t * 3.3 + i * 1.7)) * a - 0.06 * a * pulse * (i < 4 ? -1 : 1);
+                c.save(); c.translate(rx, ry - (squeeze - 1) * 40); c.rotate(wave); c.scale(1 + 0.04 * a * pulse * (i % 2 ? 1 : -1), 1 - 0.05 * a * pulse); c.translate(-rx, -ry);
+                put(name, fx, g); c.restore();
+            }
+            const [bx, by, bw, bh] = at('auraBell', fx, g), cx = bx + bw / 2, cy = by + bh;
+            c.save(); c.translate(cx, cy); c.scale(1 / squeeze, squeeze); c.translate(-cx, -cy);
+            put('auraBell', fx, g);
+            const [ex, ey, ew, eh] = at('auraEyes', fx, g);
+            c.save(); c.translate(ex + ew / 2, ey + eh / 2); c.scale(1, 1 + 0.08 * a * pulse); piece(c, 'auraEyes', -ew / 2, -eh / 2, 1, item.P, a, false); c.restore();
+            c.restore();
+            c.restore();
+            return;
+        }
+        if (item.critter === 'fox') {
+            // Vulpes: his tail wags from where it leaves his body (faster as he trots, a slow sweep standing), he bobs
+            // as he trots, sniffs about (his head dipping to the grass now and then) and blinks
+            const fx = FEET.fox, g = FEET.foxGround, trot = l.trot ? 1 : 0, m = (l.moving ?? 0) * a;
+            const bob = Math.abs(Math.sin(t * 9 + ph)) * 9 * m, breathe = 1 + 0.02 * a * Math.sin(t * 1.4 + ph);
+            const sniff = trot ? 0 : Math.max(0, Math.sin(t * 0.7 + ph * 2)) ** 6;
+            c.save(); c.scale(l.turn ?? 1, 1); c.translate(0, -lift - hop - bob);
+            const rx = (TAIL.fox[0] - fx) * u, ry = (TAIL.fox[1] - g) * u;
+            c.save(); c.translate(rx, ry); c.rotate((0.2 + 0.15 * m) * a * Math.sin(t * (2 + 5 * m) + ph) + 0.06 * a * Math.sin(t * 5.3 + ph)); c.translate(-rx, -ry);
+            put('foxTail', fx, g); c.restore();
+            const [bx, by, bw, bh] = at('foxBody', fx, g), px = bx + bw * 0.4, py = by + bh;
+            c.save(); c.translate(px, py); c.rotate(0.16 * a * sniff + 0.02 * a * Math.sin(t * 0.8 + ph)); c.scale(1 / Math.sqrt(breathe), breathe); c.translate(-px, -py);
+            put('foxBody', fx, g);
+            const [ex, ey, ew, eh] = at('foxEyes', fx, g), shut = ((t + ph * 2.3) % 4.7) < 0.15 && a > 0.5 ? 0.15 : 1;
+            c.save(); c.translate(ex + ew / 2, ey + eh / 2); c.scale(1, shut); piece(c, 'foxEyes', -ew / 2, -eh / 2, 1, item.P, a, false); c.restore();
+            c.restore();
+            c.restore();
+            return;
+        }
         // the kitten
         const face = l.turn ?? 1, fx = FEET.cat, breathe = 1 + 0.02 * a * Math.sin(t * 1.5 + ph);
         c.save(); c.scale(face, 1); c.translate(0, -lift - hop);
-        // its tail swings from where it leaves the body
+        // its tail swings from where it leaves the body, slowly, and now and then flicks
         const [tx, ty, tw, th] = at('catTail', fx), rx = tx + tw * 0.92, ry = ty + th;
-        c.save(); c.translate(rx, ry); c.rotate(0.12 * a * Math.sin(t * 1.3 + ph) + 0.05 * a * Math.sin(t * 3.1 + ph)); c.translate(-rx, -ry);
+        const flick = Math.max(0, Math.sin(t * 0.9 + ph * 1.7)) ** 8;
+        c.save(); c.translate(rx, ry); c.rotate(0.22 * a * Math.sin(t * 1.3 + ph) + 0.06 * a * Math.sin(t * 3.1 + ph) + 0.25 * a * flick * Math.sin(t * 14)); c.translate(-rx, -ry);
         put('catTail', fx); c.restore();
         c.save(); c.scale(1 / Math.sqrt(breathe), breathe); c.rotate(0.03 * a * Math.sin(t * 0.7 + ph));
         put('catBody', fx);
@@ -1870,6 +1945,18 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     }
     function hopSamas(item = driven) { if (item) lifeOf(item).hop = 1; }
 
+    // The one of Juan's characters nearest (x, depth) within `range` that speaks (the Samas, the kitten, the fox, Aura):
+    // the item itself (its `critter` says which, and `key` which one), or null
+    function speakerNear(x, d, range) {
+        let best = null, bestD = range;
+        for (const item of patches(x - range - 600, x + range + 600, d - range - 300, d + range + 300)) {
+            if (!item.critter || item === driven) continue;
+            const dist = Math.hypot(item.x - x, (item.d - d) * 1.6);
+            if (dist < bestD) { bestD = dist; best = item; }
+        }
+        return best && Object.assign(best, { key: `${best.critter}:${Math.round(best.base.x)},${Math.round(best.base.d)}` });
+    }
+
     // The door of a house near (x, depth), within `range` of where one stands to go in: { x, d, up } or null
     function doorNear(x, d, range = 600) {
         let best = null;
@@ -1958,5 +2045,5 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     }
     // (seedLight: the light of a card's seeds, for the page to fly one from the button to where it is planted)
     const seedLight = (card) => { if (card === STAR_SEED) return STAR_LIGHT; const z = ZONES.find((q) => q.card === card); return z ? colourOf([{ z, w: 1 }], 'bead', 0.5).light : [255, 244, 214]; };
-    return { update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, samasNear, drive, hopSamas, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, setClock: (v) => { clock = ((v % 1) + 1) % 1; } };
+    return { update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, samasNear, speakerNear, drive, hopSamas, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, setClock: (v) => { clock = ((v % 1) + 1) % 1; } };
 }

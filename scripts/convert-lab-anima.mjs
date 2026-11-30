@@ -16,14 +16,15 @@
 // same uploads, wait in originales/aura and originales/vulpes to be animated).
 // Usage: git checkout 5888fc7 -- originales/anima && git checkout 6afde88 -- 'originales/anima/anima 2' &&
 // git checkout 83ad898 -- 'originales/anima 3' && node scripts/convert-lab-anima.mjs
-import { mkdir, writeFile } from 'node:fs/promises';
+// Only some pieces, merged into the anima.json already there: node scripts/convert-lab-anima.mjs auraBell foxTail ...
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const source = path.join(root, 'originales', 'anima');
-const sourceOf = (from) => (from === 'anima 3' ? path.join(root, 'originales', 'anima 3') : path.join(source, from ?? ''));
+const sourceOf = (from) => (['anima 3', 'aura', 'vulpes'].includes(from) ? path.join(root, 'originales', from) : path.join(source, from ?? ''));
 const target = path.join(root, 'src', 'lab', 'anima');
 const SCALE = 0.75;           // the drawing at 2880 x 1620: a pixel of it is 0.86 px of the world, sharp up to 1.5 times
 const UNIT = 708 / (1100 * SCALE);   // world px a pixel of the pictures (Sid: 1100 px in the drawing, 708 in his world)
@@ -42,6 +43,10 @@ const LINE = '#1B1B1B';       // the line of the coloured version (the herbarium
 const SAMA = { fill: '#F9D5C2', shade: { colour: '#F2A08C', width: 0.3 } };
 const SAMITA = { fill: '#FBE1D8', shade: { colour: '#F2A08C', width: 0.3 } };
 const CAT = { fill: '#F5E7AE' };
+// Aura (the jellyfish) and Vulpes (the fox), in originales/aura and originales/vulpes (30/11/2026): pale versions of their
+// chakras' colours (throat, heart), as the Samas' peach and the kitten's yellow are of theirs, to be checked with Juan
+const AURA = { fill: '#B8E7EB', shade: { colour: '#7FD3DB', width: 0.3 } };
+const FOX = { fill: '#CBEBD2', shade: { colour: '#93D2A3', width: 0.3 } };
 const PIECES = {
     // the big Sama: its furry body with its antennae, its closed eyes, the mark on its forehead, its feet, its arms and its staff
     samaBody: { layers: [15], ...SAMA },
@@ -58,6 +63,19 @@ const PIECES = {
     catBody: { layers: [24], ...CAT },
     catTail: { layers: [25], ...CAT },
     catEyes: { layers: [26], ...CAT },
+    // Aura: her bell, her closed eyes and her six tentacles, each its own piece so each can wave on its own
+    auraBell: { from: 'aura', layers: [3], ...AURA },
+    auraEyes: { from: 'aura', layers: [4], ...AURA },
+    auraT1: { from: 'aura', layers: [5], smallest: Infinity },
+    auraT2: { from: 'aura', layers: [6], smallest: Infinity },
+    auraT3: { from: 'aura', layers: [7], smallest: Infinity },
+    auraT4: { from: 'aura', layers: [8], smallest: Infinity },
+    auraT5: { from: 'aura', layers: [9], smallest: Infinity },
+    auraT6: { from: 'aura', layers: [10], smallest: Infinity },
+    // Vulpes: his body and head, his eyes, his curled tail
+    foxBody: { from: 'vulpes', layers: [1], ...FOX },
+    foxEyes: { from: 'vulpes', layers: [2], ...FOX },
+    foxTail: { from: 'vulpes', layers: [3], ...FOX },
     // the stones (a cairn of three on two big ones, with grass): the world paints them in its zone's stones
     anStones: { layers: [10], fill: '#D9D4C7', own: false },
     // the plants, for the herbarium (sidWorld.js SEED_PLANTS: Celebración's mushrooms, Metta's fan, Paciencia's frond)
@@ -171,9 +189,14 @@ function inside(ink, [x0, y0, x1, y1], { smallest = SMALLEST, gap: GAP = 4, lids
 }
 
 await mkdir(target, { recursive: true });
-const art = { size: [W, H], scale: SCALE, unit: UNIT, pieces: {} };
+// (pieces named on the command line are the only ones made, merged into the anima.json already there: so a new set does
+// not need the old originals back. With none named, all of them, from scratch)
+const ONLY = process.argv.slice(2);
+let art = { size: [W, H], scale: SCALE, unit: UNIT, pieces: {} };
+if (ONLY.length) { try { art = JSON.parse(await readFile(path.join(target, 'anima.json'), 'utf8')); } catch { /* (none yet) */ } }
 const cache = new Map();
 for (const [name, spec] of Object.entries(PIECES)) {
+    if (ONLY.length && !ONLY.includes(name)) continue;
     const inks = [];
     for (const n of spec.layers) { const key = `${spec.from ?? ''}/${n}`; if (!cache.has(key)) cache.set(key, await layer(n, spec.from)); inks.push([n, cache.get(key)]); }
     // the piece's box: round all its layers, with a little room
