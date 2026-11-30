@@ -154,7 +154,7 @@ const MARK = { line: true, size: 110, dx: 0.32, dd: 0.18, pick: 240, high: 150, 
 // Juan's characters, out in the world (src/lab/anima, scripts/convert-lab-anima.mjs), one of each in every cell of the
 // grid, away from its place and from its mark (dx across from the place, to the other side than the mark, dd back):
 // the two Samas walking together, slowly, in a figure of eight round where they live (roam: how far across and back;
-// speed: of the figure, a turn every 2π / speed s), the small one close behind the big one; and the kitten on its own,
+// speed: of the figure, a turn every 2π / speed s), the small one close behind the big one (at its side when it stops); and the kitten on its own,
 // sitting by a few of the reddish mushrooms, now and then hopping to another spot near them (hop: s between hops).
 // In ink and still until he comes, then in their colours and alive (as the places' characters): they stop and turn to
 // him, hop once, and the Samas say something (the page writes it over them, SAMAS in thoughts.js)
@@ -862,7 +862,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     }
     // How Juan's characters move (CRITTERS): the Samas walk their figure of eight, slowing to a stop and turning to him
     // when he comes near (still: 0 walking .. 1 stopped), and the small one follows the big one on a spring, a little
-    // behind it; the kitten sits, and now and then hops to another spot near its mushrooms (not while he is near)
+    // behind it while it walks and at its side once it stops; the kitten sits, and now and then hops to another spot near its mushrooms (not while he is near)
     function roam(item, dt, sid) {
         const l = lifeOf(item), C = CRITTERS[item.critter], b = item.base;
         const dist = Math.hypot(item.x - sid.x, (item.d - sid.d) * 1.6), near = dist < C.stop && item !== driven;
@@ -880,9 +880,14 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 else { l.back.x += gx / gl * stepBy; l.back.d += gd / gl * stepBy; item.x = l.back.x; item.d = l.back.d; }
             }
             if (item !== driven && !l.back) { item.x = ex; item.d = ed; }
-            // (the small one: where it wants to be, a little behind the big one, and how far it has walked)
+            // (the small one: where it wants to be, a little behind the big one while it walks and at its side once it
+            // stops, not hidden behind it: on the side it already is, so it never crosses behind; and how far it has walked)
             const face = l.face ?? 1, h0 = l.heading ?? -Math.PI / 2;
-            const tx = item.x - Math.cos(h0) * 135, td = item.d - Math.sin(h0) * 90 + 25;
+            l.halt = (l.halt ?? 0) + ((l.moving ?? 0) < 0.3 ? 1 : -1) * dt * 1.2; l.halt = Math.max(0, Math.min(1, l.halt));
+            if (l.halt < 0.05 || !l.side) l.side = Math.sign((l.sx ?? item.x) - item.x) || (sid.x >= item.x ? -1 : 1);
+            const k = l.halt * l.halt * (3 - 2 * l.halt);
+            const tx = item.x + (-Math.cos(h0) * 135) * (1 - k) + l.side * 175 * k;
+            const td = item.d + (-Math.sin(h0) * 90 + 25) * (1 - k) + 15 * k;
             l.sx ??= tx; l.sd ??= td;
             const nx = l.sx + (tx - l.sx) * Math.min(1, dt * 2.2), nd = l.sd + (td - l.sd) * Math.min(1, dt * 2.2);
             l.sWalk = (l.sWalk ?? 0) + Math.hypot(nx - l.sx, nd - l.sd); l.sMoving = Math.min(1, Math.hypot(nx - l.sx, nd - l.sd) / Math.max(dt, 1e-3) / 40);
