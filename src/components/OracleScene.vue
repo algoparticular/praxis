@@ -7,7 +7,7 @@
     // stippled flame is particles that tremble and flicker in a warm glow drawn in code, and the grains rising from the
     // bowl are particles too, some where the drawing has them and more that keep rising and fading. Two things answer a
     // touch: the candle is blown out (its flame leans away and goes, a wisp of smoke rises from the wick) and lights again
-    // by itself after RELIGHT; the incense in the bowl lets out a puff of golden smoke. The sky is not part
+    // by itself after RELIGHT, or at once when it is touched again; the incense in the bowl lets out a puff of golden smoke. The sky is not part
     // of it: the block has its own live stars (useStarField.js). From oracleScene.json and public/assets/oracle (made by
     // scripts/convert-oracle.mjs). Without WebGL it is the flat drawing (still.webp); with reduced motion it is still.
     import { onBeforeUnmount, onMounted, ref } from 'vue';
@@ -115,8 +115,17 @@
     const wisp = smoke({ count: 80, from: [WICK[0], WICK[1] - 6], rise: 400, life: 3.4, spread: 30, sway: 36, size: 9,
         color: (k) => [0.86 - 0.1 * k, 0.87 - 0.1 * k, 0.8 - 0.06 * k] });
 
-    const blowCandle = () => {
-        if (!stage || candle.out !== null) return;
+    // Lights again: by itself after RELIGHT, or at once when it is touched while out
+    const lightCandle = () => {
+        candle.out = null;
+        candle.lit = clock();
+        dust?.boost(0, 1.2);
+        play('tap');
+    };
+    // A touch blows it out, and a touch while it is out lights it again
+    const touchCandle = () => {
+        if (!stage) return;
+        if (candle.out !== null) { lightCandle(); return; }
         candle.out = clock();
         candle.lit = null;
         play('blow');
@@ -144,10 +153,7 @@
                 lean = -28 * Math.sin(Math.min(1, s / 0.45) * Math.PI * 0.6);
                 size = -0.55 * k;
             } else {
-                candle.out = null;
-                candle.lit = now;
-                dust?.boost(0, 1.2);
-                play('tap');
+                lightCandle();
             }
         }
         if (candle.lit !== null) {
@@ -295,8 +301,8 @@
                 // 0: the flame, stippled: it trembles and flickers
                 { colors: [GOLD, 0xfff6c0], parallax: 0, drift: 1.2, jitter: 0.8, twinkle: 0.6, reach: 0, bloom: true, order: after(L.candle),
                     points: () => FLAME.dots.map(([x, y, r]) => [sx(x), sy(y), Math.max(1.2, 2 * r * F.k * 1.6), GOLD]) },
-                // 1: the grains over the bowl, where the drawing has them
-                { colors: [GOLD], parallax: 0, drift: 2.5, jitter: 0.3, twinkle: 0.5, reach: 40, push: 10, order: after(L.bowl),
+                // 1: the grains over the bowl, where the drawing has them (the pointer does not push them: they kept their shape)
+                { colors: [GOLD], parallax: 0, drift: 2.5, jitter: 0.3, twinkle: 0.5, reach: 0, order: after(L.bowl),
                     points: () => art.sand.map(([x, y, r]) => [sx(x), sy(y), Math.max(1.2, 2 * r * F.k * 1.3), GOLD]) },
                 // 2: and the ones that keep rising
                 { colors: [GOLD], dynamic: grainGroup, parallax: 0, drift: 0, twinkle: 0.3, reach: 0, order: after(L.bowl) + 0.1 },
@@ -326,7 +332,7 @@
         <img v-if="flat" class="still" :src="assetUrl('/assets/oracle/still.webp')" alt="" loading="lazy" draggable="false">
         <canvas v-else ref="canvas"></canvas>
         <template v-if="!flat && !reduced && hit.candle">
-            <button class="touch" :style="hit.candle" :aria-label="$t('landing.candle')" @click="blowCandle"></button>
+            <button class="touch" :style="hit.candle" :aria-label="$t('landing.candle')" @click="touchCandle"></button>
             <button class="touch" :style="hit.bowl" :aria-label="$t('landing.incense')" @click="burnIncense"></button>
         </template>
     </div>

@@ -203,9 +203,11 @@
         
             <div class="gfx">
                 <OracleScene />
-                <!-- on a phone the top corners are here, over Sid and his rug, under the ways in -->
+                <!-- on a phone the four corners are here, framing Sid and his rug, under the ways in -->
                 <div class="corner topLeft overSid"></div>
                 <div class="corner topRight overSid"></div>
+                <div class="corner bottomLeft overSid"></div>
+                <div class="corner bottomRight overSid"></div>
             </div>
         </kinesis-container>
 
@@ -483,7 +485,8 @@
         --dusk: 36vh;
         box-sizing: border-box;
         padding-top: var(--top);
-        padding-bottom: var(--dusk);
+        /* on a phone the bottom corners hang under the drawing (.overSid), over the navy, before the dusk */
+        padding-bottom: calc(var(--dusk) + 30vw + 16px);
         background-color: #143246;
         /* The bottom of the block is the violet of the hero, eased up into the navy */
         background-image: linear-gradient(0deg,
@@ -601,10 +604,10 @@
         transform: scaleX(-1);
     }
 
-    /* On a phone the frame's top corners are over Sid instead, at the screen's sides (.gfx starts at 10vw), just
-       above his rug's frame; on a computer the frame's own stay */
-    #oracle > .corner.topLeft,
-    #oracle > .corner.topRight {
+    /* On a phone the frame's corners are round Sid instead, at the screen's sides (.gfx starts at 10vw): the top two just
+       above the drawing, the bottom two just under it, so Sid and his rug sit in the middle of them; on a computer the
+       frame's own stay */
+    #oracle > .corner {
         display: none;
     }
 
@@ -614,11 +617,19 @@
         bottom: calc(100% + 8px);
     }
 
-    .corner.topLeft.overSid {
+    .corner.bottomLeft.overSid,
+    .corner.bottomRight.overSid {
+        top: calc(100% + 8px);
+        bottom: auto;
+    }
+
+    .corner.topLeft.overSid,
+    .corner.bottomLeft.overSid {
         left: -8vw;
     }
 
-    .corner.topRight.overSid {
+    .corner.topRight.overSid,
+    .corner.bottomRight.overSid {
         left: auto;
         right: -8vw;
     }
@@ -649,6 +660,7 @@
             justify-content: center;
             gap: 100px;
             --dusk: 46vh;
+            padding-bottom: var(--dusk);
             min-height: calc(100vh + var(--dusk));
         }
 
@@ -666,8 +678,7 @@
             height: 15vw;
         }
 
-        #oracle > .corner.topLeft,
-        #oracle > .corner.topRight {
+        #oracle > .corner {
             display: block;
         }
 
