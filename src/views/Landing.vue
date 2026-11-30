@@ -135,7 +135,8 @@
                 ['.corner.bottomRight', 1, 1, ['start 92%', 'start 62%']],
                 ['.corner.bottomLeft', -1, 1, ['start 80%', 'start 52%']],
             ].forEach(([selector, dx, dy, offset]) => {
-                const corner = document.querySelector(selector);
+                //On a phone the top two sit over Sid (inside .gfx) and the frame's own are hidden: each animates on its own
+                document.querySelectorAll(selector).forEach((corner) => {
                 corner.style.opacity = 0;
                 stopCorners.push(scroll(({ y }) => {
                     const eased = 1 - (1 - Math.min(1, Math.max(0, y.progress))) ** 3;
@@ -143,6 +144,7 @@
                     corner.style.scale = 0.75 + 0.25 * eased;
                     corner.style.translate = `${dx * 40 * (1 - eased)}px ${dy * 40 * (1 - eased)}px`;
                 }, { target: corner, offset }));
+                });
             });
         }
 
@@ -201,6 +203,9 @@
         
             <div class="gfx">
                 <OracleScene />
+                <!-- on a phone the top corners are here, over Sid and his rug, under the ways in -->
+                <div class="corner topLeft overSid"></div>
+                <div class="corner topRight overSid"></div>
             </div>
         </kinesis-container>
 
@@ -472,8 +477,8 @@
     }
 
     #oracle {
-        /* It opens the page: room for the header over it */
-        --top: 96px;
+        /* It opens the page: room for the header over it, and some air */
+        --top: 136px;
         /* Height of the zone at its bottom where the navy rises into the violet of the hero, under the content, which is all on the dark */
         --dusk: 36vh;
         box-sizing: border-box;
@@ -498,9 +503,12 @@
         align-items: center;
         justify-content: center;
         flex-direction: column;
-        gap: 80px;
+        /* On a phone the top corners hang over Sid in this gap (see .overSid), with air above them */
+        gap: calc(30vw + 56px);
         width: 100vw;
         min-height: calc(115vh + var(--dusk));
+        /* Every section is 100vh tall (above): this one grows with what it holds, so a short phone never squeezes it */
+        height: auto;
     }
 
     /* The sky fades out at the bottom, as the navy turns violet */
@@ -522,11 +530,18 @@
         flex-direction: column;
         justify-content: center;
         align-items: center;
-        gap: 24px;        
+        gap: 32px;
     }
 
+    /* Centred with auto margins, not justify-content: when the block is taller than a short phone, centring pushed the
+       title up under the header; auto margins never go below zero */
     #oracle .copy {
         width: 90vw;
+        margin-top: auto;
+    }
+
+    #oracle .gfx {
+        margin-bottom: auto;
     }
 
     .copy .heading {
@@ -546,7 +561,7 @@
     }
 
     .copy .modes {
-        margin-top: 16px;
+        margin-top: 24px;
     }
 
     .copy p {
@@ -586,6 +601,28 @@
         transform: scaleX(-1);
     }
 
+    /* On a phone the frame's top corners are over Sid instead, at the screen's sides (.gfx starts at 10vw), just
+       above his rug's frame; on a computer the frame's own stay */
+    #oracle > .corner.topLeft,
+    #oracle > .corner.topRight {
+        display: none;
+    }
+
+    .corner.overSid {
+        pointer-events: none;
+        top: auto;
+        bottom: calc(100% + 8px);
+    }
+
+    .corner.topLeft.overSid {
+        left: -8vw;
+    }
+
+    .corner.topRight.overSid {
+        left: auto;
+        right: -8vw;
+    }
+
     .corner.bottomRight {
         top: auto;
         left: auto;
@@ -596,7 +633,10 @@
 
     /* The frame of the illustration (OracleScene: Sid on his rug, alive); its canvas reaches past it for the glows */
     .gfx {
-        height: 32vh;
+        /* Never so short on a small phone that Sid shrinks between the corners */
+        height: max(32vh, 66vw);
+        /* A short screen squeezed it to a sliver: the block grows instead */
+        flex-shrink: 0;
         width: 80vw;
         position: relative;
     }
@@ -614,11 +654,25 @@
 
         #oracle .copy {
             width: auto;
+            margin-top: 0;
+        }
+
+        #oracle .gfx {
+            margin-bottom: 0;
         }
 
         .corner {
             width: 15vw;
             height: 15vw;
+        }
+
+        #oracle > .corner.topLeft,
+        #oracle > .corner.topRight {
+            display: block;
+        }
+
+        .corner.overSid {
+            display: none;
         }
 
         .gfx {
