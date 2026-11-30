@@ -838,10 +838,10 @@ const state = {
 // light goes out of his heart into them (`light` s) and one plays them: the big one walks where one says (the keys, a
 // touch, a finger held down, as he walks), the small one close behind, while he stays meditating where he sat and the
 // world goes on round them (its time is not stilled; it colours and wakes round them as round him). They only walk:
-// they gather no seeds, spores or marks, nothing grows for them and no card opens; they cannot go further from him than
-// `tether` (across, back). Back by him (`wake`) the seed calls; a touch on him, the seed or the space bar sends the light
+// they gather no seeds, spores or marks, nothing grows for them and no card opens; they can go anywhere, however far from
+// him (the compass shows the way back, placeCompass). Back by him (`wake`) the seed calls; a touch on him, the seed or the space bar sends the light
 // back into his heart and he wakes. A touch on them (or J) makes them hop. Once a sitting
-const SAMAS_JOIN = { near: 650, after: 3, light: 1.2, pace: 240, trot: 400, wake: 420, tether: [2600, 1400] };
+const SAMAS_JOIN = { near: 650, after: 3, light: 1.2, pace: 240, trot: 400, wake: 420 };
 const samas = { phase: 'off', item: null, x: 0, d: 0, speed: 0, vx: 0, dir: { x: 1, z: 0 }, target: null, held: 0, t: 0, tried: false, here: false,
     keys: { left: false, right: false, up: false, down: false } };
 const playingSamas = () => samas.phase === 'on';
@@ -895,10 +895,6 @@ function driveSamas(dt) {
     // (round him, not through him: he sits in their way as a stone does)
     const ox = samas.x - state.x, od = (samas.d - state.d) * 2.2, od0 = Math.hypot(ox, od) || 1;
     if (od0 < 150) { samas.x = state.x + ox / od0 * 150; samas.d = state.d + od / od0 * 150 / 2.2; }
-    // (never too far from him: they stop there)
-    const [tx, td] = SAMAS_JOIN.tether;
-    samas.x = Math.max(state.x - tx, Math.min(state.x + tx, samas.x));
-    samas.d = Math.max(state.d - td, Math.min(state.d + td, samas.d));
     samas.vx = dt > 0 ? (samas.x - from.x) / dt : 0;
     samas.item.drive.x = samas.x; samas.item.drive.d = samas.d;
     // (coming back by him, the seed calls: here, he can be woken)
