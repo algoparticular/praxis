@@ -480,13 +480,13 @@
 
     #oracle {
         /* It opens the page: room for the header over it, and some air */
-        --top: 136px;
+        --top: 120px;
         /* Height of the zone at its bottom where the navy rises into the violet of the hero, under the content, which is all on the dark */
         --dusk: 36vh;
         box-sizing: border-box;
         padding-top: var(--top);
         /* on a phone the bottom corners hang under the drawing (.overSid), over the navy, before the dusk */
-        padding-bottom: calc(var(--dusk) + 30vw + 16px);
+        padding-bottom: calc(var(--dusk) + 24vw);
         background-color: #143246;
         /* The bottom of the block is the violet of the hero, eased up into the navy */
         background-image: linear-gradient(0deg,
@@ -507,7 +507,7 @@
         justify-content: center;
         flex-direction: column;
         /* On a phone the top corners hang over Sid in this gap (see .overSid), with air above them */
-        gap: calc(30vw + 56px);
+        gap: calc(16vw + 40px);
         width: 100vw;
         min-height: calc(115vh + var(--dusk));
         /* Every section is 100vh tall (above): this one grows with what it holds, so a short phone never squeezes it */
@@ -533,7 +533,7 @@
         flex-direction: column;
         justify-content: center;
         align-items: center;
-        gap: 32px;
+        gap: 20px;
     }
 
     /* Centred with auto margins, not justify-content: when the block is taller than a short phone, centring pushed the
@@ -541,6 +541,12 @@
     #oracle .copy {
         width: 90vw;
         margin-top: auto;
+        /* On a phone the invitation and the ways in fill the first screen on their own, centred in it, and Sid comes
+           whole with the scroll (he used to be cut at the screen's edge, at a different height on every phone); only
+           the top of his frame's corners shows at the bottom, as a hint */
+        box-sizing: border-box;
+        min-height: calc(100svh - var(--top) - 16vw);
+        padding-bottom: 4vh;
     }
 
     #oracle .gfx {
@@ -564,17 +570,19 @@
     }
 
     .copy .modes {
-        margin-top: 24px;
+        margin-top: 20px;
     }
 
+    /* Under the title, quieter than it: a little smaller and not quite cream, so the title and the ways in lead */
     .copy p {
         font-family: 'Nunito', helvetica, sans-serif;
-        color: #F7F8F1;
-        font-size: 19px;
-        line-height: 150%;
+        color: rgba(247, 248, 241, 0.8);
+        font-size: 17px;
+        line-height: 155%;
         text-align: center;
-        max-width: 310px;
-        margin-bottom: 0;
+        max-width: 300px;
+        margin: 0;
+        text-wrap: pretty;
     }
 
     .corner {        
@@ -611,15 +619,19 @@
         display: none;
     }
 
+    /* A little smaller than the frame's, and close round him: the top of the drawing is empty sky, so the top two come
+       down into it */
     .corner.overSid {
         pointer-events: none;
         top: auto;
-        bottom: calc(100% + 8px);
+        bottom: calc(100% - 6vw);
+        width: 24vw;
+        height: 24vw;
     }
 
     .corner.bottomLeft.overSid,
     .corner.bottomRight.overSid {
-        top: calc(100% + 8px);
+        top: calc(100% - 8vw);
         bottom: auto;
     }
 
@@ -667,6 +679,18 @@
         #oracle .copy {
             width: auto;
             margin-top: 0;
+            min-height: 0;
+            padding-bottom: 0;
+        }
+
+        /* Beside Sid the copy was small for him: a title and words that hold their side */
+        .copy .heading h3 {
+            font-size: 42px;
+        }
+
+        .copy p {
+            font-size: 19px;
+            max-width: 380px;
         }
 
         #oracle .gfx {
