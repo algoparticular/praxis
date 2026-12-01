@@ -268,7 +268,8 @@
         stage.render(t);
     };
 
-    // The entrances begin once the drawing is in view, and the particles with them
+    // The entrances begin once the drawing is in view, and the particles with them (on a phone only his head peeks
+    // at the bottom of the first screen: a little in view is enough, so he rises into it)
     const begin = () => {
         if (started || !stage) return;
         started = true;
@@ -314,7 +315,7 @@
         });
         if (reduced) { stage.start(); dust?.reveal(); }
         parallax = createParallax(root.value, frame);
-        seen = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { begin(); seen?.disconnect(); } }, { threshold: 0.3 });
+        seen = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { begin(); seen?.disconnect(); } }, { threshold: 0.12 });
         seen.observe(root.value);
     });
 

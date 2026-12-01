@@ -541,11 +541,13 @@
     #oracle .copy {
         width: 90vw;
         margin-top: auto;
-        /* On a phone the invitation and the ways in fill the first screen on their own, centred in it, and Sid comes
-           whole with the scroll (he used to be cut at the screen's edge, at a different height on every phone); only
-           the top of his frame's corners shows at the bottom, as a hint */
+        /* On a phone the invitation and the ways in fill the first screen, centred in what is left of it, and Sid's
+           head peeks at its bottom edge, the same on every phone (it used to be cut anywhere, at the rug or the neck):
+           his head is at the top of .gfx, so the copy ends a gap (16vw + 40px) and a head (--peek) above the screen's
+           bottom. A phone too short for the copy just shows less of him. */
+        --peek: 30vw;
         box-sizing: border-box;
-        min-height: calc(100svh - var(--top) - 16vw);
+        min-height: calc(100svh - var(--top) - 16vw - 40px - var(--peek));
         padding-bottom: 4vh;
     }
 
@@ -571,6 +573,26 @@
 
     .copy .modes {
         margin-top: 20px;
+    }
+
+    /* A short phone (an SE): the copy a little tighter, so Sid's head still peeks under the ways in */
+    @media screen and (max-width: 768px) and (max-height: 620px) {
+        #oracle {
+            --top: 96px;
+        }
+
+        .copy {
+            gap: 14px;
+        }
+
+        .copy .modes {
+            margin-top: 8px;
+        }
+
+        .copy .modes :deep(.mode) {
+            --size: 72px;
+            gap: 10px;
+        }
     }
 
     /* Under the title, quieter than it: a little smaller and not quite cream, so the title and the ways in lead */
