@@ -325,7 +325,7 @@
         mask: url('../assets/icon/Lab.svg') center / contain no-repeat;
     }
 
-    /* Two rings, one after the other, then a rest: the particle's call (LandingIntro) */
+    /* Two rings, one after the other, then a rest: the particle's call (LandingIntro), every 7 s */
     #uno .world .ring {
         position: absolute;
         left: 50%;
@@ -338,7 +338,7 @@
         opacity: 0;
         transform: scale(0.3);
         pointer-events: none;
-        animation: world-call 5s ease-out 1.2s infinite;
+        animation: world-call 7s ease-out 1.2s infinite;
     }
 
     #uno .world .ring.two {
@@ -347,8 +347,8 @@
 
     @keyframes world-call {
         0% { opacity: 0; transform: scale(0.3); }
-        8% { opacity: 0.85; }
-        40%, 100% { opacity: 0; transform: scale(1.5); }
+        6% { opacity: 0.85; }
+        29%, 100% { opacity: 0; transform: scale(1.5); }
     }
 
     #uno .world:hover,
