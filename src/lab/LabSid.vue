@@ -292,7 +292,7 @@ function showTab(tab) {
 // What the places think, as the things of Everything do (thoughts.js): coming near one of the seven places, one of
 // its card's own sentences is written by hand in the sky over it, softly, with no card under it, and goes as he walks
 // away (or sits, or something else is written); the next time, the next sentence (memory.thoughts)
-const THOUGHT_NEAR = 700, THOUGHT_KEEP = 1500, THOUGHT_SHOW = 9000, SAMAS_NEAR = 600, SAMAS_FAR = 1000, SAID_KEEP = 60000;
+const THOUGHT_NEAR = 700, THOUGHT_KEEP = 1500, THOUGHT_SHOW = 9000, SAMAS_NEAR = 600, SAMAS_FAR = 1000, SAID_KEEP = 30000;
 const said = new Map();
 const thought = reactive({ es: '', en: '', on: false });
 const thoughtEl = ref(null);
