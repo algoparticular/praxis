@@ -18,8 +18,8 @@
     const hovered = ref(null);
     const hoverColor = ref('');
     const whole = ref(false);              // held long enough: the constellation is complete
-    const icons = { deck: ref(null), nine: ref(null) };
-    const urls = { deck: '/oracle', nine: '/oracleTheNine' };
+    const icons = { deck: ref(null), nine: ref(null), world: ref(null) };
+    const urls = { deck: '/oracle', nine: '/oracleTheNine', world: '/sid' };
 
     const TAP = 300;                        // ms: shorter than this a press is a tap
     let press = null;                       // { mode, at, timer } while a finger is down
@@ -93,7 +93,7 @@
 </script>
 
 <template>
-    <!-- The two ways into the oracle: the full deck, or The Nine -->
+    <!-- The ways in: the oracle's full deck, The Nine, and Sid's world -->
     <div class="modes">
         <!-- The full deck: a spiral -->
         <button class="mode"
@@ -135,6 +135,28 @@
             </span>
             <span class="name">{{ $t("praxis.theNine") }}</span>
         </button>
+
+        <!-- Sid's world: its labyrinth (the icon of the footer and the menu, Lab.svg, drawn as a line) -->
+        <button class="mode"
+            :class="{ active: hovered === 'world', whole: hovered === 'world' && whole }"
+            :style="{ '--accent': hoverColor }"
+            @click="onClick('world')"
+            @pointerdown="onDown($event, 'world')"
+            @pointerup="endPress($event, false)"
+            @pointercancel="endPress($event, true)"
+            @contextmenu.prevent
+            @pointerenter="$event.pointerType === 'mouse' && hover('world')"
+            @pointerleave="$event.pointerType === 'mouse' && leave()"
+            @focus="keyboardFocus($event, 'world')" @blur="leave">
+            <span class="frame">
+                <svg :ref="(el) => { icons.world.value = el; }" viewBox="0 0 100 100" aria-hidden="true">
+                    <path d="M30.8 77.5 C16.2 76.2 5 65 5 51.9 C5 27.5 25.2 7.5 50 7.5 C74.8 7.5 95 27.5 95 51.9 C95 78.8 75 89.8 56.5 90 C49.5 90 43.5 84.2 43.5 77.5 L43.5 64.8"/>
+                    <path d="M56.5 77.4 C67.5 77.2 82.5 71.2 82.5 51.9 C82.5 34.2 68 20 50 20 C32 20 17.5 34.2 17.5 51.9 C17.5 59 23.2 64.8 30.5 64.8 L56.5 64.8 C63.8 64.8 69.5 59 69.5 51.9 C69.5 41.2 60.8 32.8 50 32.8 C39.2 32.8 30.5 41.2 30.5 51.9"/>
+                    <path d="M43.5 64.8 L43.5 51.9 C43.5 48.2 46.5 45.5 50 45.5 C53.5 45.5 56.5 48.2 56.5 51.9"/>
+                </svg>
+            </span>
+            <span class="name">{{ $t("landing.worldDoor") }}</span>
+        </button>
     </div>
 </template>
 
@@ -142,20 +164,21 @@
     .modes {
         display: flex;
         justify-content: center;
-        gap: 12px;
+        align-items: flex-start;
+        gap: 4px;
     }
 
     /* Resets the global button look: these are icon + label, not buttons.
        --size is the box both icons live in; each is scaled inside it so they weigh the same. */
     .mode {
-        --size: 92px;
+        --size: min(76px, 19vw);
         --accent: rgba(252, 252, 252, 0.42);
         display: flex;
         flex-direction: column;
         align-items: center;
         gap: 14px;
-        /* Two side by side fit a 320 px phone without cutting "Las Partículas" */
-        width: min(164px, 44vw);
+        /* Three side by side fit a 320 px phone: a long name goes on two lines */
+        width: min(150px, 31vw);
         height: auto;
         padding: 0;
         border-radius: 0;
@@ -233,9 +256,10 @@
 
     .mode .name {
         font-family: 'Caveat', 'Nunito', helvetica, sans-serif;
-        font-size: min(24px, 7vw);
-        line-height: 1.1;
-        white-space: nowrap;
+        font-size: min(24px, 6.4vw);
+        line-height: 1.05;
+        text-wrap: balance;
+        text-align: center;
         letter-spacing: 0.02em;
         color: #F7F8F1;
         transition: color 250ms ease-out;
@@ -248,12 +272,13 @@
     /* DESKTOP */
     @media screen and (min-width: 769px) {
         .mode {
-            --size: 116px;
+            --size: 96px;
             width: 184px;
         }
 
         .mode .name {
             font-size: 28px;
+            white-space: nowrap;
         }
     }
 
