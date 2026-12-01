@@ -14,8 +14,9 @@
     import { play } from '../composables/useSound.js';
 
     // The landing is one night: the first time, a particle of light opens into it (LandingIntro); then the sky with its
-    // stars, Sid on his rug in the middle of it, and under him the three ways in (the oracle's full deck, The Nine and
-    // Sid's world), each drawn in the sky as a constellation when looked at. Under the night, the dawn of the quote.
+    // stars, Sid on his rug in the middle of it, and under him the two ways into the oracle (the full deck and The Nine),
+    // each drawn in the sky as a constellation when looked at. Under the night, the dawn of the quote, and under it,
+    // hidden, the way into Sid's world.
 
     const router = useRouter();
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -40,7 +41,7 @@
 
     const stops = [];
 
-    // The night shows itself: the title rises, then the three ways in one after the other, each with a star's sound,
+    // The night shows itself: the title rises, then the ways in one after the other, each with a star's sound,
     // and the frame's corners come in clockwise
     let revealed = false;
     const reveal = () => {
@@ -80,8 +81,8 @@
                 landing.style.setProperty('--dawn', Math.min(1, Math.max(0, y.progress)).toFixed(3));
             }, { target: document.querySelector('#uno h2'), offset: ['start 95%', 'start 30%'] }));
 
-            //The quote comes up line by line, and the labyrinth into Sid's world after it
-            const quote = [...document.querySelectorAll('#uno h2 .line'), document.querySelector('#uno .world')];
+            //The quote comes up line by line (the labyrinth under it is left alone: hidden, it only breathes)
+            const quote = [...document.querySelectorAll('#uno h2 .line')];
             quote.forEach((el) => { el.style.opacity = 0; });
             stops.push(inView('#uno h2', () => {
                 quote.forEach((el, i) => {
@@ -281,19 +282,27 @@
         }
     }
 
-    /* The labyrinth into Sid's world, centred under the quote: the icon of the footer and the menu, in cream, glowing
-       when touched or hovered. The icon is a mask on ::before and the glow a filter on the link: a mask clips its own shadow */
+    /* The labyrinth into Sid's world, hidden under the quote: the icon of the footer and the menu, small and faint in
+       the dawn, breathing slowly as if it were not quite there; touched or hovered it lights up. The icon is a mask on
+       ::before and the glow a filter on the link: a mask clips its own shadow */
     #uno .world {
         position: relative;
         display: block;
         flex: 0 0 auto;
-        width: 56px;
-        min-width: 56px;
-        height: 56px;
-        margin-top: 48px;
-        filter: drop-shadow(0 0 6px rgba(247, 248, 241, 0.35));
-        transition: filter 250ms ease-out, transform 250ms ease-out;
+        width: 40px;
+        min-width: 40px;
+        height: 40px;
+        margin-top: 72px;
+        opacity: 0.32;
+        filter: drop-shadow(0 0 4px rgba(247, 248, 241, 0.25));
+        animation: hidden-breath 5s ease-in-out infinite;
+        transition: filter 250ms ease-out, transform 250ms ease-out, opacity 250ms ease-out;
         -webkit-tap-highlight-color: transparent;
+    }
+
+    @keyframes hidden-breath {
+        0%, 100% { opacity: 0.22; }
+        50% { opacity: 0.42; }
     }
 
     #uno .world::before {
@@ -306,9 +315,18 @@
     }
 
     #uno .world:hover,
-    #uno .world:focus-visible {
+    #uno .world:focus-visible,
+    #uno .world:active {
+        animation: none;
+        opacity: 1;
         filter: drop-shadow(0 0 10px rgba(247, 248, 241, 0.95));
-        transform: scale(1.08);
+        transform: scale(1.12);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        #uno .world {
+            animation: none;
+        }
     }
 
     #uno h2 .line {
@@ -335,10 +353,10 @@
         }
 
         #uno .world {
-            width: 64px;
-            min-width: 64px;
-            height: 64px;
-            margin-top: 72px;
+            width: 44px;
+            min-width: 44px;
+            height: 44px;
+            margin-top: 96px;
         }
     }
 </style>
