@@ -154,7 +154,8 @@
         flex-direction: column;
         align-items: center;
         gap: 14px;
-        width: 164px;
+        /* Two side by side fit a 320 px phone without cutting "Las Partículas" */
+        width: min(164px, 44vw);
         height: auto;
         padding: 0;
         border-radius: 0;
@@ -232,7 +233,7 @@
 
     .mode .name {
         font-family: 'Caveat', 'Nunito', helvetica, sans-serif;
-        font-size: 24px;
+        font-size: min(24px, 7vw);
         line-height: 1.1;
         white-space: nowrap;
         letter-spacing: 0.02em;
@@ -247,8 +248,12 @@
     /* DESKTOP */
     @media screen and (min-width: 769px) {
         .mode {
-            --size: 108px;
-            width: 168px;
+            --size: 116px;
+            width: 184px;
+        }
+
+        .mode .name {
+            font-size: 28px;
         }
     }
 

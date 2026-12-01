@@ -135,7 +135,8 @@
                 ['.corner.bottomRight', 1, 1, ['start 92%', 'start 62%']],
                 ['.corner.bottomLeft', -1, 1, ['start 80%', 'start 52%']],
             ].forEach(([selector, dx, dy, offset]) => {
-                const corner = document.querySelector(selector);
+                //On a phone the top two sit over Sid (inside .gfx) and the frame's own are hidden: each animates on its own
+                document.querySelectorAll(selector).forEach((corner) => {
                 corner.style.opacity = 0;
                 stopCorners.push(scroll(({ y }) => {
                     const eased = 1 - (1 - Math.min(1, Math.max(0, y.progress))) ** 3;
@@ -143,6 +144,7 @@
                     corner.style.scale = 0.75 + 0.25 * eased;
                     corner.style.translate = `${dx * 40 * (1 - eased)}px ${dy * 40 * (1 - eased)}px`;
                 }, { target: corner, offset }));
+                });
             });
         }
 
@@ -201,6 +203,11 @@
         
             <div class="gfx">
                 <OracleScene />
+                <!-- on a phone the four corners are here, framing Sid and his rug, under the ways in -->
+                <div class="corner topLeft overSid"></div>
+                <div class="corner topRight overSid"></div>
+                <div class="corner bottomLeft overSid"></div>
+                <div class="corner bottomRight overSid"></div>
             </div>
         </kinesis-container>
 
@@ -472,13 +479,14 @@
     }
 
     #oracle {
-        /* It opens the page: room for the header over it */
-        --top: 96px;
+        /* It opens the page: room for the header over it, and some air */
+        --top: 120px;
         /* Height of the zone at its bottom where the navy rises into the violet of the hero, under the content, which is all on the dark */
         --dusk: 36vh;
         box-sizing: border-box;
         padding-top: var(--top);
-        padding-bottom: var(--dusk);
+        /* on a phone the bottom corners hang under the drawing (.overSid), over the navy, before the dusk */
+        padding-bottom: calc(var(--dusk) + 24vw);
         background-color: #143246;
         /* The bottom of the block is the violet of the hero, eased up into the navy */
         background-image: linear-gradient(0deg,
@@ -498,9 +506,12 @@
         align-items: center;
         justify-content: center;
         flex-direction: column;
-        gap: 80px;
+        /* On a phone the top corners hang over Sid in this gap (see .overSid), with air above them */
+        gap: calc(16vw + 40px);
         width: 100vw;
         min-height: calc(115vh + var(--dusk));
+        /* Every section is 100vh tall (above): this one grows with what it holds, so a short phone never squeezes it */
+        height: auto;
     }
 
     /* The sky fades out at the bottom, as the navy turns violet */
@@ -522,11 +533,26 @@
         flex-direction: column;
         justify-content: center;
         align-items: center;
-        gap: 24px;        
+        gap: 20px;
     }
 
+    /* Centred with auto margins, not justify-content: when the block is taller than a short phone, centring pushed the
+       title up under the header; auto margins never go below zero */
     #oracle .copy {
         width: 90vw;
+        margin-top: auto;
+        /* On a phone the invitation and the ways in fill the first screen, centred in what is left of it, and Sid's
+           head peeks at its bottom edge, the same on every phone (it used to be cut anywhere, at the rug or the neck):
+           his head is at the top of .gfx, so the copy ends a gap (16vw + 40px) and a head (--peek) above the screen's
+           bottom. A phone too short for the copy just shows less of him. */
+        --peek: 30vw;
+        box-sizing: border-box;
+        min-height: calc(100svh - var(--top) - 16vw - 40px - var(--peek));
+        padding-bottom: 4vh;
+    }
+
+    #oracle .gfx {
+        margin-bottom: auto;
     }
 
     .copy .heading {
@@ -545,18 +571,41 @@
         text-align: center;
     }
 
+    /* The ways in apart from the words, so they read as the choice and not as more text */
     .copy .modes {
-        margin-top: 16px;
+        margin-top: 24px;
     }
 
+    /* A short phone (an SE): the copy a little tighter, so Sid's head still peeks under the ways in */
+    @media screen and (max-width: 768px) and (max-height: 620px) {
+        #oracle {
+            --top: 96px;
+        }
+
+        .copy {
+            gap: 14px;
+        }
+
+        .copy .modes {
+            margin-top: 10px;
+        }
+
+        .copy .modes :deep(.mode) {
+            --size: 72px;
+            gap: 10px;
+        }
+    }
+
+    /* Under the title, quieter than it: a little smaller and not quite cream, so the title and the ways in lead */
     .copy p {
         font-family: 'Nunito', helvetica, sans-serif;
-        color: #F7F8F1;
-        font-size: 19px;
-        line-height: 150%;
+        color: rgba(247, 248, 241, 0.8);
+        font-size: 17px;
+        line-height: 155%;
         text-align: center;
-        max-width: 310px;
-        margin-bottom: 0;
+        max-width: 300px;
+        margin: 0;
+        text-wrap: pretty;
     }
 
     .corner {        
@@ -586,6 +635,40 @@
         transform: scaleX(-1);
     }
 
+    /* On a phone the frame's corners are round Sid instead, at the screen's sides (.gfx starts at 10vw): the top two just
+       above the drawing, the bottom two just under it, so Sid and his rug sit in the middle of them; on a computer the
+       frame's own stay */
+    #oracle > .corner {
+        display: none;
+    }
+
+    /* A little smaller than the frame's, and close round him: the top of the drawing is empty sky, so the top two come
+       down into it */
+    .corner.overSid {
+        pointer-events: none;
+        top: auto;
+        bottom: calc(100% - 6vw);
+        width: 24vw;
+        height: 24vw;
+    }
+
+    .corner.bottomLeft.overSid,
+    .corner.bottomRight.overSid {
+        top: calc(100% - 8vw);
+        bottom: auto;
+    }
+
+    .corner.topLeft.overSid,
+    .corner.bottomLeft.overSid {
+        left: -8vw;
+    }
+
+    .corner.topRight.overSid,
+    .corner.bottomRight.overSid {
+        left: auto;
+        right: -8vw;
+    }
+
     .corner.bottomRight {
         top: auto;
         left: auto;
@@ -596,7 +679,10 @@
 
     /* The frame of the illustration (OracleScene: Sid on his rug, alive); its canvas reaches past it for the glows */
     .gfx {
-        height: 32vh;
+        /* Never so short on a small phone that Sid shrinks between the corners */
+        height: max(32vh, 66vw);
+        /* A short screen squeezed it to a sliver: the block grows instead */
+        flex-shrink: 0;
         width: 80vw;
         position: relative;
     }
@@ -609,16 +695,42 @@
             justify-content: center;
             gap: 100px;
             --dusk: 46vh;
+            padding-bottom: var(--dusk);
             min-height: calc(100vh + var(--dusk));
         }
 
         #oracle .copy {
             width: auto;
+            margin-top: 0;
+            min-height: 0;
+            padding-bottom: 0;
+        }
+
+        /* Beside Sid the copy was small for him: a title and words that hold their side */
+        .copy .heading h3 {
+            font-size: 42px;
+        }
+
+        .copy p {
+            font-size: 19px;
+            max-width: 380px;
+        }
+
+        #oracle .gfx {
+            margin-bottom: 0;
         }
 
         .corner {
             width: 15vw;
             height: 15vw;
+        }
+
+        #oracle > .corner {
+            display: block;
+        }
+
+        .corner.overSid {
+            display: none;
         }
 
         .gfx {
