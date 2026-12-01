@@ -299,27 +299,27 @@
         }
     }
 
-    /* The labyrinth into Sid's world, hidden under the quote: the icon of the footer and the menu, small and faint in
-       the dawn, breathing slowly as if it were not quite there; touched or hovered it lights up. The icon is a mask on
+    /* The labyrinth into Sid's world, under the quote: the icon of the footer and the menu, quiet in the dawn, breathing
+       slowly between half seen and almost whole, its glow with it; touched or hovered it lights up. The icon is a mask on
        ::before and the glow a filter on the link: a mask clips its own shadow */
     #uno .world {
         position: relative;
         display: block;
         flex: 0 0 auto;
-        width: 40px;
-        min-width: 40px;
-        height: 40px;
-        margin-top: 72px;
-        opacity: 0.32;
-        filter: drop-shadow(0 0 4px rgba(247, 248, 241, 0.25));
+        width: 48px;
+        min-width: 48px;
+        height: 48px;
+        margin-top: 56px;
+        opacity: 0.7;
+        filter: drop-shadow(0 0 6px rgba(247, 248, 241, 0.4));
         animation: hidden-breath 5s ease-in-out infinite;
         transition: filter 250ms ease-out, transform 250ms ease-out, opacity 250ms ease-out;
         -webkit-tap-highlight-color: transparent;
     }
 
     @keyframes hidden-breath {
-        0%, 100% { opacity: 0.22; }
-        50% { opacity: 0.42; }
+        0%, 100% { opacity: 0.6; filter: drop-shadow(0 0 4px rgba(247, 248, 241, 0.3)); }
+        50% { opacity: 0.95; filter: drop-shadow(0 0 10px rgba(247, 248, 241, 0.7)); }
     }
 
     #uno .world::before {
@@ -370,10 +370,10 @@
         }
 
         #uno .world {
-            width: 44px;
-            min-width: 44px;
-            height: 44px;
-            margin-top: 96px;
+            width: 56px;
+            min-width: 56px;
+            height: 56px;
+            margin-top: 72px;
         }
     }
 </style>
