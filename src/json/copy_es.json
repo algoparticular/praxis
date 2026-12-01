@@ -15,6 +15,8 @@
             "cardsCount": "{n} cartas"
         },
         "landing": {
+            "origin": "Todo partió de una partícula.",
+            "begin": "Entrar",
             "intro": "¿Y tú qué tienes de particular?",
             "oracleTitle": "Deja que tu intuición te guíe",
             "oracleDescrip": "Así como un mapa o una brújula nos orientan en un lugar nuevo, al navegar el Universo con consciencia necesitamos herramientas que guíen nuestra intuición.",

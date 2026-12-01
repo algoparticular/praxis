@@ -30,7 +30,7 @@ const CPUS = availableParallelism();
 
 // What each page must have drawn once it is up
 const pages = [
-    { path: '/', name: 'landing', expect: '#hero', draws: true },
+    { path: '/', name: 'landing', expect: '#oracle', draws: true },
     { path: '/deck', name: 'deck', expect: '.deckPage', draws: true },
     { path: '/oracle', name: 'oracle', expect: '.content' },
     { path: '/oracleTheNine', name: 'oracle the nine', expect: '.content' },
