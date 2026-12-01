@@ -1,5 +1,5 @@
 // The field of cells of the Vipassana card, drawn inside its WebGL stage (useLayerStage, through underlay()).
-// It began as a copy of the landing hero's field (useCellField.js), which stays as it is: the scene is the inside of a
+// It began as a copy of the old landing hero's field (useCellField.js, gone with the hero in December 2026): the scene is the inside of a
 // body seen by a tiny character, a watery medium where cells drift on slow currents and the cursor drags the liquid.
 // Cells reuse the hero illustrations as sprites. Here it uses the stage's renderer and clock (no canvas or loop of its
 // own) and never asks for the tilt itself (useTilt.js asks once for the whole app).
