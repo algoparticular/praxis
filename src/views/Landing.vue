@@ -571,8 +571,9 @@
         text-align: center;
     }
 
+    /* The ways in apart from the words, so they read as the choice and not as more text */
     .copy .modes {
-        margin-top: 20px;
+        margin-top: 24px;
     }
 
     /* A short phone (an SE): the copy a little tighter, so Sid's head still peeks under the ways in */
@@ -586,7 +587,7 @@
         }
 
         .copy .modes {
-            margin-top: 8px;
+            margin-top: 10px;
         }
 
         .copy .modes :deep(.mode) {
