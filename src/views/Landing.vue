@@ -138,7 +138,7 @@
             <section id="uno">
                 <h2><span class="line" v-for="(line, i) in $t('landing.uno').split('\n')" :key="i">{{ line }}</span></h2>
                 <!-- the labyrinth of the footer and the menu: the way into Sid's world -->
-                <a class="world" href="/sid" :aria-label="$t('nav.lab')" :title="$t('nav.lab')" @click.prevent="handleNavigate('/sid')"></a>
+                <a class="world glass" href="/sid" :aria-label="$t('nav.lab')" :title="$t('nav.lab')" @click.prevent="handleNavigate('/sid')"></a>
             </section>
         </div>
 
@@ -299,49 +299,61 @@
         }
     }
 
-    /* The labyrinth into Sid's world, under the quote: the icon of the footer and the menu, quiet in the dawn, breathing
-       slowly between half seen and almost whole, its glow with it; touched or hovered it lights up. The icon is a mask on
-       ::before and the glow a filter on the link: a mask clips its own shadow */
+    /* The labyrinth into Sid's world, under the quote: the icon of the footer and the menu, whole in cream, on a round
+       button of the app's frosted glass (.glass, as the seed's in the world), so it reads as something to touch; now
+       and then a ring of light goes out of it, as the world's buttons call. Touched or hovered it lights up. The icon
+       is a mask on ::before (a mask clips its own shadow, so the glow is on the button) */
     #uno .world {
         position: relative;
         display: block;
         flex: 0 0 auto;
-        width: 48px;
-        min-width: 48px;
-        height: 48px;
-        margin-top: 56px;
-        opacity: 0.7;
-        filter: drop-shadow(0 0 6px rgba(247, 248, 241, 0.4));
-        animation: hidden-breath 5s ease-in-out infinite;
-        transition: filter 250ms ease-out, transform 250ms ease-out, opacity 250ms ease-out;
+        box-sizing: border-box;
+        width: 64px;
+        min-width: 64px;
+        height: 64px;
+        margin-top: 48px;
+        border-radius: 50%;
+        filter: drop-shadow(0 0 6px rgba(247, 248, 241, 0.35));
+        transition: filter 250ms ease-out, transform 250ms ease-out, background-color 250ms ease-out;
         -webkit-tap-highlight-color: transparent;
-    }
-
-    @keyframes hidden-breath {
-        0%, 100% { opacity: 0.6; filter: drop-shadow(0 0 4px rgba(247, 248, 241, 0.3)); }
-        50% { opacity: 0.95; filter: drop-shadow(0 0 10px rgba(247, 248, 241, 0.7)); }
     }
 
     #uno .world::before {
         content: '';
         position: absolute;
-        inset: 0;
+        inset: 12px;
         background-color: #F7F8F1;
         -webkit-mask: url('../assets/icon/Lab.svg') center / contain no-repeat;
         mask: url('../assets/icon/Lab.svg') center / contain no-repeat;
     }
 
+    #uno .world::after {
+        content: '';
+        position: absolute;
+        inset: -1px;
+        border-radius: 50%;
+        border: 1.5px solid rgba(247, 248, 241, 0.8);
+        opacity: 0;
+        pointer-events: none;
+        animation: world-call 4.5s ease-out 1.5s infinite;
+    }
+
+    @keyframes world-call {
+        0% { opacity: 0; transform: scale(1); }
+        8% { opacity: 0.9; }
+        40%, 100% { opacity: 0; transform: scale(1.7); }
+    }
+
     #uno .world:hover,
     #uno .world:focus-visible,
     #uno .world:active {
-        animation: none;
-        opacity: 1;
-        filter: drop-shadow(0 0 10px rgba(247, 248, 241, 0.95));
-        transform: scale(1.12);
+        background-color: rgba(243, 243, 243, 0.3);
+        filter: drop-shadow(0 0 12px rgba(247, 248, 241, 0.9));
+        transform: scale(1.08);
     }
 
     @media (prefers-reduced-motion: reduce) {
-        #uno .world {
+        #uno .world::after {
             animation: none;
         }
     }
@@ -370,10 +382,14 @@
         }
 
         #uno .world {
-            width: 56px;
-            min-width: 56px;
-            height: 56px;
-            margin-top: 72px;
+            width: 72px;
+            min-width: 72px;
+            height: 72px;
+            margin-top: 64px;
+        }
+
+        #uno .world::before {
+            inset: 16px;
         }
     }
 </style>
