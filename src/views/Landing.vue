@@ -138,7 +138,7 @@
             <section id="uno">
                 <h2><span class="line" v-for="(line, i) in $t('landing.uno').split('\n')" :key="i">{{ line }}</span></h2>
                 <!-- the labyrinth of the footer and the menu: the way into Sid's world -->
-                <a class="world glass" href="/sid" :aria-label="$t('nav.lab')" :title="$t('nav.lab')" @click.prevent="handleNavigate('/sid')"></a>
+                <a class="world" href="/sid" :aria-label="$t('nav.lab')" :title="$t('nav.lab')" @click.prevent="handleNavigate('/sid')"><span class="ring"></span><span class="ring two"></span></a>
             </section>
         </div>
 
@@ -299,62 +299,68 @@
         }
     }
 
-    /* The labyrinth into Sid's world, under the quote: the icon of the footer and the menu, whole in cream, on a round
-       button of the app's frosted glass (.glass, as the seed's in the world), so it reads as something to touch; now
-       and then a ring of light goes out of it, as the world's buttons call. Touched or hovered it lights up. The icon
-       is a mask on ::before (a mask clips its own shadow, so the glow is on the button) */
+    /* The labyrinth into Sid's world, under the quote: the icon of the footer and the menu, whole in cream. Now and
+       then rings of light go out of it, as out of the particle that opens the landing, so it reads as something to
+       touch; touched or hovered it lights up. The icon is a mask on ::before (a mask clips its own shadow, so the glow
+       is on the link) */
     #uno .world {
         position: relative;
         display: block;
         flex: 0 0 auto;
-        box-sizing: border-box;
-        width: 64px;
-        min-width: 64px;
-        height: 64px;
-        margin-top: 48px;
-        border-radius: 50%;
-        filter: drop-shadow(0 0 6px rgba(247, 248, 241, 0.35));
-        transition: filter 250ms ease-out, transform 250ms ease-out, background-color 250ms ease-out;
+        width: 48px;
+        min-width: 48px;
+        height: 48px;
+        margin-top: 56px;
+        filter: drop-shadow(0 0 6px rgba(247, 248, 241, 0.45));
+        transition: filter 250ms ease-out, transform 250ms ease-out;
         -webkit-tap-highlight-color: transparent;
     }
 
     #uno .world::before {
         content: '';
         position: absolute;
-        inset: 12px;
+        inset: 0;
         background-color: #F7F8F1;
         -webkit-mask: url('../assets/icon/Lab.svg') center / contain no-repeat;
         mask: url('../assets/icon/Lab.svg') center / contain no-repeat;
     }
 
-    #uno .world::after {
-        content: '';
+    /* Two rings, one after the other, then a rest: the particle's call (LandingIntro) */
+    #uno .world .ring {
         position: absolute;
-        inset: -1px;
+        left: 50%;
+        top: 50%;
+        width: 96px;
+        height: 96px;
+        margin: -48px 0 0 -48px;
         border-radius: 50%;
-        border: 1.5px solid rgba(247, 248, 241, 0.8);
+        border: 1.5px solid rgba(255, 246, 192, 0.85);
         opacity: 0;
+        transform: scale(0.3);
         pointer-events: none;
-        animation: world-call 4.5s ease-out 1.5s infinite;
+        animation: world-call 5s ease-out 1.2s infinite;
+    }
+
+    #uno .world .ring.two {
+        animation-delay: 1.7s;
     }
 
     @keyframes world-call {
-        0% { opacity: 0; transform: scale(1); }
-        8% { opacity: 0.9; }
-        40%, 100% { opacity: 0; transform: scale(1.7); }
+        0% { opacity: 0; transform: scale(0.3); }
+        8% { opacity: 0.85; }
+        40%, 100% { opacity: 0; transform: scale(1.5); }
     }
 
     #uno .world:hover,
     #uno .world:focus-visible,
     #uno .world:active {
-        background-color: rgba(243, 243, 243, 0.3);
-        filter: drop-shadow(0 0 12px rgba(247, 248, 241, 0.9));
+        filter: drop-shadow(0 0 12px rgba(247, 248, 241, 0.95));
         transform: scale(1.08);
     }
 
     @media (prefers-reduced-motion: reduce) {
-        #uno .world::after {
-            animation: none;
+        #uno .world .ring {
+            display: none;
         }
     }
 
@@ -382,14 +388,10 @@
         }
 
         #uno .world {
-            width: 72px;
-            min-width: 72px;
-            height: 72px;
-            margin-top: 64px;
-        }
-
-        #uno .world::before {
-            inset: 16px;
+            width: 56px;
+            min-width: 56px;
+            height: 56px;
+            margin-top: 72px;
         }
     }
 </style>
