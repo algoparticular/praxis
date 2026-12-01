@@ -25,8 +25,9 @@
         router.push({ path: url });
     };
 
-    // The way in, the first time (or with ?intro)
+    // The way in, the first time (or with ?intro); Sid's entrance waits for the sky to be born
     const intro = ref(wantsIntro());
+    const sidWaits = ref(intro.value);
 
     //Night sky of the oracle block: twinkling stars and the odd shooting star
     const starCanvas = ref(null);
@@ -60,8 +61,18 @@
         });
     };
 
+    // The big bang: the sky's stars are thrown out of the particle (where it is on the screen); Sid comes in as they
+    // settle, then the title and the ways in
+    const bang = ({ x, y }) => {
+        const box = document.getElementById('oracle').getBoundingClientRect();
+        starField?.bang(x - box.left, y - box.top);
+        setTimeout(() => { sidWaits.value = false; }, 700);
+        setTimeout(reveal, 1300);
+    };
+
     const endIntro = () => {
         intro.value = false;
+        sidWaits.value = false;
         reveal();
     };
 
@@ -71,7 +82,7 @@
     });
 
 	onMounted (() => {
-        starField = createStarField(starCanvas.value, document.getElementById('oracle'), { onShoot: () => play('star') });
+        starField = createStarField(starCanvas.value, document.getElementById('oracle'), { onShoot: () => play('star'), held: intro.value });
         if (!intro.value) reveal();
 
         if (!reducedMotion) {
@@ -99,7 +110,7 @@
 
 <template>
 	<div class="landing">
-        <LandingIntro v-if="intro" @done="endIntro" />
+        <LandingIntro v-if="intro" @bang="bang" @done="endIntro" />
 
         <Header :hasMenu="true">
             <template v-slot:logo>
@@ -112,7 +123,7 @@
             <h1>{{ $t("landing.oracleTitle") }}</h1>
 
             <div class="gfx">
-                <OracleScene :wait="intro" />
+                <OracleScene :wait="sidWaits" />
                 <!-- the frame's four corners, round Sid and his rug -->
                 <div class="corner topLeft"></div>
                 <div class="corner topRight"></div>
@@ -166,6 +177,12 @@
         pointer-events: none;
         opacity: 0;
         transition: opacity 1.2s ease-out;
+    }
+
+    /* Until the night is shown, its words and its ways in wait (they come in with reveal) */
+    #oracle:not(.shown) h1,
+    #oracle:not(.shown) :deep(.modes) {
+        opacity: 0;
     }
 
     h1 {

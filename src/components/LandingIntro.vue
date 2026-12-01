@@ -2,11 +2,14 @@
     // The way in to the landing, the first time: the dark, one particle of light breathing and a few words written by
     // hand ("Todo partió de una partícula."). A touch on it opens it: it swells into light (with sound, the chord
     // climbing an octave, as a seed sprouting in Sid's world) and the night it held is left: the stars, Sid and the
-    // three ways in. Seen once, later visits go straight to the night (`?intro` shows it again).
+    // ways in. The stars are not here: `bang` tells the landing where the particle is, and its sky throws every star out
+    // of it (useStarField's `bang`) while this dark clears. Seen once, later visits go straight to the night (`?intro`
+    // shows it again).
     import { onMounted, onBeforeUnmount, ref } from 'vue';
     import { play, soundOn, toggleSound, vibrate } from '../composables/useSound.js';
 
-    const emit = defineEmits(['done']);
+    const emit = defineEmits(['bang', 'done']);
+    const dot = ref(null);
 
     const KEY = 'landingIntro';
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -24,7 +27,11 @@
         // The touch is the gesture the browser needs: the sound comes on with it (it can be turned off in the header)
         const ring = () => play('sprout');
         soundOn.value ? ring() : toggleSound().then((on) => on && ring());
-        doneTimer = setTimeout(() => { phase.value = 'gone'; emit('done'); }, reduced ? 200 : 1500);
+        // The particle gathers itself for a moment, then bursts: the sky is born out of it
+        const box = dot.value?.getBoundingClientRect();
+        const at = box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : { x: innerWidth / 2, y: innerHeight / 2 };
+        setTimeout(() => emit('bang', at), reduced ? 0 : 160);
+        doneTimer = setTimeout(() => { phase.value = 'gone'; emit('done'); }, reduced ? 200 : 1600);
     };
 
     const onKey = (event) => {
@@ -57,12 +64,11 @@
         <button class="particle" :aria-label="$t('landing.begin')" @click.stop="open">
             <span class="ring"></span>
             <span class="ring two"></span>
-            <span class="dot"></span>
+            <span class="dot" ref="dot"></span>
         </button>
         <p class="words">
             <span v-for="(word, i) in $t('landing.origin').split(' ')" :key="i" :style="{ '--i': i }">{{ word }}&nbsp;</span>
         </p>
-        <div class="flash"></div>
     </div>
 </template>
 
@@ -81,14 +87,13 @@
         -webkit-tap-highlight-color: transparent;
         user-select: none;
         -webkit-user-select: none;
-        transition: opacity 900ms ease-out 600ms, background-color 900ms ease-out;
+        transition: background-color 700ms ease-out 120ms;
     }
 
-    /* Opening: the dark lifts into the night it held */
+    /* Opening: the dark clears at once, so the sky being born behind it is seen (its stars come out of the particle) */
     .intro.open {
-        opacity: 0;
         pointer-events: none;
-        background-color: #143246;
+        background-color: rgba(13, 35, 51, 0);
     }
 
     .particle,
@@ -163,30 +168,21 @@
         70%, 100% { opacity: 0; transform: scale(1.6); }
     }
 
-    /* Opening: the particle swells into light that fills the screen and fades */
+    /* Opening: the particle gathers itself, small and bright, then bursts and is gone (the sky's flash takes over) */
     .open .dot {
-        animation: swell 1.1s cubic-bezier(0.5, 0, 0.2, 1) forwards;
+        animation: burst 700ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
     }
 
-    @keyframes swell {
-        to { transform: scale(60); opacity: 0; }
+    @keyframes burst {
+        0% { transform: scale(1); }
+        22% { transform: scale(0.45); filter: brightness(1.6); }
+        40% { transform: scale(3.2); opacity: 1; }
+        100% { transform: scale(0.4); opacity: 0; }
     }
 
-    .flash {
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        background: radial-gradient(circle at 50% calc(50% + 4vh), rgba(255, 251, 224, 0.55), rgba(230, 233, 115, 0.12) 40%, transparent 70%);
+    .open .ring {
+        animation: none;
         opacity: 0;
-    }
-
-    .open .flash {
-        animation: flash 1.2s ease-out forwards;
-    }
-
-    @keyframes flash {
-        25% { opacity: 1; }
-        100% { opacity: 0; }
     }
 
     /* The words come out of the dark one after the other, as if written */
@@ -221,11 +217,23 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .dot, .words span, .call .ring, .open .dot, .open .flash {
+        .dot, .words span, .call .ring, .open .dot {
             animation: none;
             opacity: 1;
         }
-        .ring, .flash { display: none; }
-        .intro { transition: opacity 200ms; }
+        .ring { display: none; }
+        .open .dot { opacity: 0; }
+    }
+</style>
+
+<!-- While it is on, the header waits too: it comes in with the night -->
+<style>
+    body header {
+        transition: opacity 900ms ease-out;
+    }
+
+    body.landing-intro header {
+        opacity: 0;
+        pointer-events: none;
     }
 </style>
