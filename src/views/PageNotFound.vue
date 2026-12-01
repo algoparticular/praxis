@@ -1,5 +1,5 @@
 <script setup>
-    // The page that is not there: "Sólo un espacio vacío". A night sky like the landing's, born out of the particle at
+    // The page that is not there: "Te perdiste en el universo". A night sky like the landing's, born out of the particle at
     // the bottom (useStarField's `bang`), whose stars then gather into a 404 as a constellation. A touch on the sky lets
     // the 404 go (its stars go home) and a while later they gather again, in another colour; the particle, breathing and calling with
     // rings as on the landing's way in, takes you home.
