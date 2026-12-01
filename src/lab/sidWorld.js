@@ -291,16 +291,27 @@ export const CICLOS = {
 // (A zone can be always night, `dark`; none is now: Celebración, a night clearing in its card, has its day too, in the
 // card's own light colours.) Between two zones everything blends over BLEND.
 // (The colours were read off each card.)
+// What he colours follows 60:30:10 in each zone: one colour leads (the plants, most of what is coloured), a second
+// goes with it (the stones, and a little of it among the plants) and a third is the accent, a tenth (the beads: the
+// sprouts, the stipple, the butterflies and the seeds, so what is to be found is in it; they are too small to make a
+// tenth alone, so a few plants are in it too). The lists in `roles` are weights: each index as often as it should come.
+// None of the three is the colour of its sky, its ground or its streaks (what was coloured in them vanished), and what
+// shows of a plant is mostly its line, the colour's dark: none whose dark is the zone's ink. Its sun stands apart from its
+// sky and its ground. Measured on the screen with the whole ground coloured (December 2026), what is coloured came to
+// some 60:25:10 in every zone but Upekkha, whose own yellow mushrooms make its accent a quarter; the sky and the ground
+// are some 85% of the screen and stay as the cards have them.
 const ZONES = [
-    { card: 'ciclos', id: 15, ...CICLOS, roles: { plants: [1, 4, 1, 0], beads: [2, 5, 3, 0], stones: [4, 3, 5, 0] }, own: [{ names: ['fan0', 'fan1', 'fan2', 'fan3'], weight: 3, sway: 0.35 }], grass: true },
+    // (its dry hills' tan leads, its fans' peach on the stones, the teal of its night the accent)
+    { card: 'ciclos', id: 15, ...CICLOS, roles: { plants: [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 0, 0, 0], beads: [0], stones: [5] }, own: [{ names: ['fan0', 'fan1', 'fan2', 'fan3'], weight: 3, sway: 0.35 }], grass: true },
     {
         // (a night card: by day the sky is its great yellow light and the ground the turquoise of its other light; by
         // night both are dark, as in the card: its navy sky over its blue hill)
-        // (its plants in its yellow, pink and light blue, in their light colours: its ground is dark by night and
-        // turquoise by day, where its turquoise would not show)
-        roles: { plants: [2, 0, 3, 2], beads: [0, 2, 5], stones: [5, 3, 2] }, lines: 'light',
+        // (by day its ground is a lighter blue of its hill, not the turquoise of its light, which was its sun's colour)
+        // (its glowing turquoise leads, in their light colours over its dark ground; the pink of its nest on the
+        // stones; the yellow of its great light the accent)
+        roles: { plants: [1, 1, 1, 1, 1, 1, 1, 0, 0, 2], beads: [2], stones: [0] }, lines: 'light',
         card: 'metta', id: 8, ink: '#18243C', white: '#FCFCFC', sky: '#FCE49C', night: '#303C6C', sun: '#00B4CC',
-        groundDay: '#47BCCB', groundNight: '#305490', detailDay: '#A6E6EC', detailNight: '#1E3A70',
+        groundDay: '#3C84C0', groundNight: '#305490', detailDay: '#A6E6EC', detailNight: '#1E3A70',
         colours: [
             { light: '#F09CB4', ink: '#B05A78' }, { light: '#00B4CC', ink: '#007C8C' }, { light: '#FCE49C', ink: '#A88A3A' },
             { light: '#3C84C0', ink: '#245490' }, { light: '#305490', ink: '#18243C' }, { light: '#FCFCFC', ink: '#8C9CB4' },
@@ -308,8 +319,11 @@ const ZONES = [
         own: [{ names: ['bloom0', 'bloom1', 'bloom2', 'bloom3', 'bloom4'], weight: 5, sway: 0.4 }],
     },
     {
-        roles: { plants: [1, 4, 5, 0], beads: [3, 2, 4], stones: [4, 5, 0] },
-        card: 'upekkha', id: 9, ink: '#60549C', white: '#FCFCFC', sky: '#B4E4D8', night: '#2490A8', sun: '#FC9C78',
+        // (its sun the yellow of its glowing mushrooms: the card has none, and its orange was its ground's)
+        // (the teal of its future leads (its lavender's dark is its ink), its lavender crystals on the stones, its
+        // yellow lights the accent)
+        roles: { plants: [1, 1, 1, 4], beads: [3], stones: [4] },
+        card: 'upekkha', id: 9, ink: '#60549C', white: '#FCFCFC', sky: '#B4E4D8', night: '#2490A8', sun: '#F6E27A',
         groundDay: '#FC9C78', groundNight: '#60A8C0', detailDay: '#FFC9AE', detailNight: '#60549C',
         colours: [
             { light: '#78CCD8', ink: '#3E8C98' }, { light: '#2490A8', ink: '#14607A' }, { light: '#FC9C78', ink: '#B85E40' },
@@ -320,10 +334,11 @@ const ZONES = [
     },
     {
         // (its sky the card's teal, with its white sun; its ground a deeper teal with the coral of its mycelium in its
-        // streaks; its things in the coral, cream, blue and yellow of the mycelium, its teal and the pink of its boat)
-        roles: { plants: [4, 0, 5], beads: [2, 3, 0], stones: [1, 5, 4] },
+        // streaks; the coral of its mycelium leads, the cream of its caps on the stones, the yellow of its pine cone
+        // the accent)
+        roles: { plants: [0, 0, 0, 0, 0, 0, 0, 1, 1, 3], beads: [3], stones: [1] },
         card: 'paciencia', id: 27, ink: '#14505A', white: '#FCEFDC', sky: '#9CDAD8', night: '#1C6470', sun: '#F3F4F5',
-        groundDay: '#7ECBC6', groundNight: '#2C7C84', detailDay: '#F2A0A6', detailNight: '#14505A',
+        groundDay: '#55B0AE', groundNight: '#2C7C84', detailDay: '#F2A0A6', detailNight: '#14505A',
         colours: [
             { light: '#F37A82', ink: '#B4464E' }, { light: '#F8DFAE', ink: '#B0904E' }, { light: '#2CB4E4', ink: '#1A78A0' },
             { light: '#F4E85C', ink: '#A89A1E' }, { light: '#2A8A92', ink: '#14505A' }, { light: '#F0C3C2', ink: '#B07A7A' },
@@ -332,10 +347,11 @@ const ZONES = [
     },
     {
         // (its sky the card's turquoise, its ground the teal of its island with the dark of its grass in its streaks;
-        // its things in the coral of its roof, its peach, its teal, the purple of its house, its sand and the aqua)
-        roles: { plants: [2, 5, 0], beads: [0, 1, 3], stones: [4, 3, 1] },
+        // its sand leads (its teals were lost on its teal ground), its pale aqua plant on the stones, the coral of its
+        // roof and its sun the accent; by night its sea a little lighter than its sky, so the two stand apart)
+        roles: { plants: [4, 4, 4, 4, 0], beads: [0], stones: [5, 4, 4] },
         card: 'gratitud', id: 24, ink: '#102A34', white: '#FBF4E4', sky: '#73CBCF', night: '#16506A', sun: '#F5797A',
-        groundDay: '#2AA8A6', groundNight: '#0E5E66', detailDay: '#0C666E', detailNight: '#2AA8A6',
+        groundDay: '#2AA8A6', groundNight: '#1C8486', detailDay: '#0C666E', detailNight: '#2AA8A6',
         colours: [
             { light: '#F5797A', ink: '#B44446' }, { light: '#FBC390', ink: '#B07C46' }, { light: '#029EA2', ink: '#0C666E' },
             { light: '#9C72C8', ink: '#5E3C8A' }, { light: '#C19D75', ink: '#7E6040' }, { light: '#9EE0DA', ink: '#4E9C96' },
@@ -344,8 +360,9 @@ const ZONES = [
     },
     {
         // (its pink sky with its little yellow sun over its blue plain; its things in its pink, its magenta hills, its
-        // blues, its yellow and the mint of its seed)
-        roles: { plants: [5, 1, 2], beads: [4, 0, 5], stones: [2, 3, 0] },
+        // blues, its yellow and the mint of its seed: its navy leads, as its plants are, its magenta hills on the stones,
+        // its sun's yellow the accent)
+        roles: { plants: [3, 3, 3, 3, 3, 3, 3, 1, 1, 4], beads: [4], stones: [1] },
         card: 'transformacion', id: 32, ink: '#4B446D', white: '#FFE8F2', sky: '#F4A3AF', night: '#4C436F', sun: '#F5D35A',
         groundDay: '#69B8E2', groundNight: '#2E5C9C', detailDay: '#B8E2F6', detailNight: '#4B446D',
         colours: [
@@ -358,8 +375,10 @@ const ZONES = [
         // (its plants dark, its lavender and its blue, as the card draws them over its light blue ground)
         // (a night card: by day its sky is the pale mint of its stones and its ground the light blue of its clearing,
         // with the cream of its beings in its streaks; by night its navy sky over the same light blue, as in the card)
-        roles: { plants: [5, 4, 5], beads: [2, 1, 0], stones: [5, 3, 0] },
-        card: 'celebracion', id: 14, ink: '#48486C', white: '#D8F0FC', sky: '#C1DBD8', night: '#2460A8', sun: '#FCE484',
+        // (its sun, which the card has not, the pink of its flame: its lamps' yellow hardly showed on its pale sky; the
+        // pink of its trees leads (its lavender's dark is its ink), its lavender on the stones, its lamps' yellow the accent)
+        roles: { plants: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 5, 2, 2, 2], beads: [2], stones: [5] },
+        card: 'celebracion', id: 14, ink: '#48486C', white: '#D8F0FC', sky: '#C1DBD8', night: '#2460A8', sun: '#E478A8',
         groundDay: '#69B8E2', groundNight: '#6CB4E4', detailDay: '#D8F0FC', detailNight: '#D8F0FC',
         colours: [
             { light: '#F09CA8', ink: '#B05A68' }, { light: '#E478A8', ink: '#A0406C' }, { light: '#FCE484', ink: '#A8901E' },
