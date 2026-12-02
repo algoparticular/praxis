@@ -101,12 +101,19 @@ const router = createRouter({
 // the app stays where it was, or, if it was the first page, opens the landing (Sid's world shows WorldOffline instead)
 let offlineMiss = false;
 
-// Every page starts at the top
+// Every page starts at the top: App.vue scrolls up as the new page comes in (toTop), not here, or the page being left
+// would jump to its top before fading out (the landing's labyrinth, at the bottom, showed the night again on its way
+// to Sid's world)
 router.beforeEach((to, from) => {
-    window.scrollTo(0, 0);
     // Opened from the Home Screen, a phone that closed the app in the background starts it again at its start_url (the
     // landing): whoever was in Sid's world a little while ago goes back into it (worldResume.js)
     if (!offlineMiss && from === START_LOCATION && to.path === '/' && !to.hash && backToWorld()) return '/sid';
+});
+
+// The same page with other words (/card/3 to /card/5) is not faded out and in again, so it is scrolled up here
+router.afterEach((to, from) => {
+    const page = (route) => route.matched[0]?.components?.default;
+    if (from !== START_LOCATION && page(to) === page(from) && !to.hash) window.scrollTo(0, 0);
 });
 
 router.onError(() => {

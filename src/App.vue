@@ -11,6 +11,10 @@
 	const router = useRouter();	
 	const route = useRoute();
 
+	// Every page starts at the top, scrolled up as it comes in, once the one left has faded out (router/index.js);
+	// an address with a hash (/#oraculo) is scrolled by the router's scrollBehavior instead
+	const toTop = () => { if (!route.hash) window.scrollTo(0, 0); };
+
 	// Each card sounds in its own chord; everywhere else the app keeps its base one
 	watch(() => route.name === 'card' ? chordFor(route.params.id) : null, setCardChord, { immediate: true });
 	// and the card that is silence quiets the music while it is on screen
@@ -49,7 +53,7 @@
 
 <template>
 	<router-view v-slot="{ Component }">
-		<transition name="fade" mode="out-in">
+		<transition name="fade" mode="out-in" @before-enter="toTop">
 			<component :is="Component" :key="$router.path" />
 		</transition>
 	</router-view>	
