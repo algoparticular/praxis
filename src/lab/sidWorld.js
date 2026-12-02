@@ -104,6 +104,13 @@ const BACK = { fire_foxLeft: 30 };
 const SPORES = new Set(['shrooms', 'shroom', 'grove', 'mushrooms', 'caps', 'bloom0', 'bloom1', 'bloom2', 'bloom3', 'bloom4',
     'pondFern', 'pondTuft0', 'pondTuft1', 'pondTuft2', 'pondSprout', 'pondShrooms']);
 const BLOCKS = new Set(['pebbleGrass', 'pebbleFlat', 'cairn', 'grove', 'stack', 'trRocks', 'trCairn', 'anStones']);
+// The stones with a stack of little stones on top (hers, Juan's and Transformación's) catch the eye: seen often and close
+// together they repeat. At most one in a stretch, and only in one stretch of three across and one of two into the
+// distance (STACK_EVERY), so two are always some 1500 apart; anywhere else a plain stone of hers stands in its place
+// (picked by its number, not by the stretch's dice, so the rest of the stretch is as it always was)
+const STACKS = new Set(['cairn', 'anStones', 'trCairn']);
+const STACK_EVERY = [3, 2];
+const PLAIN = ['pebble', 'pebbles', 'pebbleGrass', 'pebbleFlat'];
 const TALL = new Set(['fern', 'fernSmall', 'cairn', 'grove', 'grPalm', 'anTree', 'anPalm']);
 const CURLS = ['pacCurl0', 'pacCurl1', 'pacCurl2', 'pacCurl3', 'pacCurl4', 'pacCurl5', 'pacCurl6'];
 // Seeds: now and then one lies on the ground (SEED_CHANCE of the stretches), of the card of the zone where it lies; he
@@ -668,13 +675,18 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         for (let n = 0, m = 34; n < m; n++) { const p = at(); if (clear(p)) tick(p.x, p.d); }
         // her pieces and the zone's own, spread: ferns (the big ones with their sprout), pebbles, now and then a stack of
         // them, and what its card has (between two zones, each piece is of one or the other, more of the nearer)
+        let stackRoom = mod(index, STACK_EVERY[0]) === 0 && mod(row, STACK_EVERY[1]) === 0;
         for (let n = 0, m = Math.round((4 + r() * 3) * 0.8); n < m; n++) {
             const p = at();
             if (!clear(p)) continue;
             const z = zonesAt(p.x, p.d), home = pickZone(z, r()), list = [...SCATTER, ...home.own];
             let w = r() * list.reduce((t, k) => t + k.weight, 0), kind = list[0];
             for (const k of list) { w -= k.weight; if (w <= 0) { kind = k; break; } }
-            const name = kind.names ? pick(kind.names) : kind.name;
+            let name = kind.names ? pick(kind.names) : kind.name;
+            if (STACKS.has(name)) {
+                if (stackRoom) stackRoom = false;
+                else name = PLAIN[n % PLAIN.length];
+            }
             // (no stone in his way round her tree: he can always walk behind its trunk)
             if (BLOCKS.has(name) && near.some(({ P, x, d }) => P.kind === 'tree' && Math.abs(p.x - x) < 700 && p.d > d)) continue;
             add({ kind: 'piece', name, x: p.x, d: p.d, scale: 0.6 + r() * 0.3, flip: r() < 0.5 ? -1 : 1, sway: kind.sway ?? 0,
