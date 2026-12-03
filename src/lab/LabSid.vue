@@ -117,8 +117,8 @@ function readFragment(i) {
             teaching.on = false;
             // (as light, whatever the colour its words were written in: the world's dark ink by day did not read as
             // something flying anywhere)
-            if (r && root) intoNotebook({ x: r.left - root.left, y: r.top - root.top, w: r.width, h: r.height }, '#FFF4D6', 46);
-            else releaseNotebook();
+            if (r && root) intoNotebook({ x: r.left - root.left, y: r.top - root.top, w: r.width, h: r.height }, '#FFF4D6', 46, () => firstOpen('bitacora'));
+            else { releaseNotebook(); firstOpen('bitacora'); }
         }, STORY_SHOW * 1.4);
     }, 600);
 }
@@ -188,12 +188,13 @@ function notebookMiddle() {
     return { x: b.x + (r ? r.width / 2 : 42) + 18 + 26, y: b.y };
 }
 // `from`: a box on the screen (the motes start spread over it) or a point; `light`: their colour ([r, g, b] or CSS)
-function intoNotebook(from, light, count) {
+function intoNotebook(from, light, count, then = null) {
     // (several colours, as CSS: each mote takes one of them, as the notes of a chord)
     const many = Array.isArray(light) && typeof light[0] === 'string';
     const root = labEl.value, to = notebookMiddle(), colour = many ? light[0] : Array.isArray(light) ? `rgb(${light.map(Math.round).join(',')})` : light;
     const arrive = () => {
         releaseNotebook(); play('pick');
+        then?.();
         note.got = false;
         requestAnimationFrame(() => { note.got = true; setTimeout(() => { note.got = false; }, 2300); });
     };
@@ -278,6 +279,14 @@ function playChord(id) {
     chordTimers.forEach(clearTimeout);
     chordTimers = chordInfo(chordFor(id)).notes.map((n, i) => setTimeout(() => play('garden', { midi: n.midi, level: 0.9 }), i * 260));
 }
+// "5 de 18 fragmentos": how many have been found of how many there are, in words (in place of a row of dots, which read as the
+// dots of a slideshow)
+const NOUNS = { fragment: ['fragmento', 'fragmentos', 'fragment', 'fragments'], plant: ['planta', 'plantas', 'plant', 'plants'],
+    being: ['ser', 'seres', 'being', 'beings'], world: ['mundo', 'mundos', 'world', 'worlds'] };
+const count = (n, of, lang, what) => {
+    const w = NOUNS[what], en = lang === 'en';
+    return en ? `${n} of ${of} ${of === 1 ? w[2] : w[3]}` : `${n} de ${of} ${of === 1 ? w[0] : w[1]}`;
+};
 const cardName = (id, lang) => getCard(id)?.[`name_${lang === 'en' ? 'en' : 'es'}`] ?? '';
 const scoreChords = computed(() => story.chords.map((id) => {
     const info = chordInfo(chordFor(id));
@@ -297,7 +306,7 @@ function meet(item) {
     if (!story.shown) holdNotebook();
     refreshStory();
     const at = toScreen(item.x, item.d, 140);
-    setTimeout(() => { if (!gone) intoNotebook(at, b.colour, 16); }, 900);
+    setTimeout(() => { if (!gone) intoNotebook(at, b.colour, 16, () => firstOpen('score')); }, 900);
 }
 // The chord of every zone he walks in is kept in the score: the first time in a zone, motes in its notes' colours fly
 // from him into the notebook (only once the notebook is there: the zone he starts in is kept quietly)
@@ -311,11 +320,24 @@ function heardChord(zone) {
     setTimeout(() => { if (!gone) intoNotebook(at, chordColors(chordFor(zone)), 18); }, 600);
 }
 
-function openStory() {
+// The first time something goes into each page of the notebook (the first fragment, the first kind of plant, the first
+// being met), once it has flown in the notebook opens by itself on that page, showing it, so it is seen what the
+// notebook keeps and where (memory.learned.opened_<page>); it waits for a card, the house or the words on the card
+function firstOpen(tab) {
+    if (memory.learned[`opened_${tab}`]) return;
+    setTimeout(function open() {
+        if (gone || !story.shown) return;
+        if (portal.card != null || house.open || overture.on || teaching.on || ui.choose) { setTimeout(open, 1200); return; }
+        learn(`opened_${tab}`);
+        if (story.open) { story.dir = ''; showTab(tab); return; }
+        openStory(tab);
+    }, 700);
+}
+function openStory(tab = null) {
     if (!story.shown) return;
     story.dir = '';
     const news = storyNews();
-    showTab(news.bitacora ? 'bitacora' : news.herb ? 'herbarium' : news.score ? 'score' : story.found ? story.tab : 'herbarium');
+    showTab(typeof tab === 'string' ? tab : news.bitacora ? 'bitacora' : news.herb ? 'herbarium' : news.score ? 'score' : story.found ? story.tab : 'herbarium');
     story.open = true; story.herbSing.clear(); story.beingSing.clear(); story.chordSing.clear(); ui.choose = false; note.hint = false;
     if (!memory.learned.notebook) learn('notebook');
     document.body.classList.add('lab-story');
@@ -1534,7 +1556,7 @@ function update(dt, now) {
                 // (a kind never planted before: a spark of its colour flies into the notebook, where it is kept)
                 const first = !story.shown, at = toScreen(w.x, w.d, 60), light = w.light;
                 if (first) holdNotebook();
-                setTimeout(() => { if (!gone) intoNotebook(at, light, 14); }, 900);
+                setTimeout(() => { if (!gone) intoNotebook(at, light, 14, () => firstOpen('herbarium')); }, 900);
             }
             ui.seeds = memory.seeds.length;
             learn('planted');
@@ -2214,12 +2236,11 @@ onBeforeUnmount(() => {
                                 :style="{ animationDelay: `${400 + (story.order.get(i) ?? 0) * 1300}ms` }" :aria-hidden="!story.have.has(i)">{{ $i18n.locale === 'en' ? FRAGMENTS[i].en : FRAGMENTS[i].es }}</span>{{ ' ' }}
                         </template>
                     </p>
-                    <!-- how many have been found: one dot each, as the world's dots -->
-                    <p class="story-count" :aria-label="`${story.found} / ${FRAGMENTS.length}`">
-                        <span v-for="(f, i) in FRAGMENTS" :key="i" :class="{ on: i < story.found }"></span>
-                    </p>
+                    <!-- how many have been found, and how many there are -->
+                    <p class="story-total">{{ count(story.found, FRAGMENTS.length, $i18n.locale, 'fragment') }}</p>
                 </div>
                 <div v-else-if="story.tab === 'score'" class="story-card score" :class="story.dir">
+                    <p class="score-say">{{ $i18n.locale === 'en' ? 'Each being of this world is a note. Each world, a chord.' : 'Cada ser de este mundo es una nota. Cada mundo, un acorde.' }}</p>
                     <!-- the seven notes rising as a scale, each a being -->
                     <ul class="scale">
                         <li v-for="(b, i) in BEINGS" :key="b.id" :class="{ known: story.known.has(b.id), fresh: story.scoreNew.has(`b:${b.id}`), on: story.being === b.id }"
@@ -2250,9 +2271,7 @@ onBeforeUnmount(() => {
                             <p class="chord-say">{{ $i18n.locale === 'en' ? `${c.info.sayEn} ${c.info.leadEn(c.leadKnown)}` : `${c.info.sayEs} ${c.info.leadEs(c.leadKnown)}` }}</p>
                         </li>
                     </ul>
-                    <p class="story-count" :aria-label="`${story.known.size} / ${BEINGS.length}`">
-                        <span v-for="b in BEINGS" :key="b.id" :class="{ on: story.known.has(b.id) }" :style="{ '--c': b.colour }"></span>
-                    </p>
+                    <p class="story-total">{{ count(story.known.size, BEINGS.length, $i18n.locale, 'being') }} · {{ count(story.chords.length, 7, $i18n.locale, 'world') }}</p>
                 </div>
                 <div v-else class="story-card" :class="story.dir">
                     <ul class="herbarium">
@@ -2265,9 +2284,7 @@ onBeforeUnmount(() => {
                             <span class="name">{{ story.herb.has(h.id) ? h.latin : '' }}</span>
                         </li>
                     </ul>
-                    <p class="story-count" :aria-label="`${story.herb.size} / ${HERBARIUM.length}`">
-                        <span v-for="h in HERBARIUM" :key="h.id" :class="{ on: story.herb.has(h.id) }"></span>
-                    </p>
+                    <p class="story-total">{{ count(story.herb.size, HERBARIUM.length, $i18n.locale, 'plant') }}</p>
                 </div>
             </div>
         </Transition>
@@ -3092,6 +3109,23 @@ canvas {
 @keyframes chord-note { 0%, 100% { transform: none; } 30% { transform: translateY(-5px) scale(1.25); text-shadow: 0 0 16px var(--c); } }
 .score .chord-say { font-size: 20px; line-height: 1.3; opacity: 0.9; }
 .score .story-count span.on { background: var(--c); box-shadow: 0 0 6px var(--c); }
+.story-total {
+    margin: 16px 0 2px;
+    text-align: center;
+    font-family: Caveat, cursive;
+    font-size: 22px;
+    color: rgba(247, 248, 241, 0.85);
+    text-shadow: 0 0 10px rgba(255, 240, 200, 0.35);
+}
+.score-say {
+    margin: 0 0 6px;
+    text-align: center;
+    font-family: Caveat, cursive;
+    font-size: 22px;
+    line-height: 1.25;
+    color: #F7F8F1;
+    text-shadow: 0 0 12px rgba(255, 240, 200, 0.4);
+}
 .story-count {
     display: flex;
     justify-content: center;
