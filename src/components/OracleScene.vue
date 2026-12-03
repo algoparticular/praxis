@@ -10,7 +10,7 @@
     // by itself after RELIGHT, or at once when it is touched again; the incense in the bowl lets out a puff of golden smoke. The sky is not part
     // of it: the block has its own live stars (useStarField.js). From oracleScene.json and public/assets/oracle (made by
     // scripts/convert-oracle.mjs). Without WebGL it is the flat drawing (still.webp); with reduced motion it is still.
-    import { onBeforeUnmount, onMounted, ref } from 'vue';
+    import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
     import art from '../composables/oracleScene.json';
     import { assetUrl } from '../assetUrl.js';
     import { play } from '../composables/useSound.js';
@@ -24,6 +24,9 @@
             return false;
         }
     };
+
+    // `wait`: the landing's way in (LandingIntro) is still over it, so his entrance waits for it to go
+    const props = defineProps({ wait: { type: Boolean, default: false } });
 
     const root = ref(null);
     const canvas = ref(null);
@@ -270,6 +273,9 @@
 
     // The entrances begin once the drawing is in view, and the particles with them (on a phone only his head peeks
     // at the bottom of the first screen: a little in view is enough, so he rises into it)
+    let inView = false;
+    watch(() => props.wait, (waiting) => { if (!waiting && inView) { begin(); seen?.disconnect(); } });
+
     const begin = () => {
         if (started || !stage) return;
         started = true;
@@ -315,7 +321,11 @@
         });
         if (reduced) { stage.start(); dust?.reveal(); }
         parallax = createParallax(root.value, frame);
-        seen = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { begin(); seen?.disconnect(); } }, { threshold: 0.12 });
+        seen = new IntersectionObserver(([entry]) => {
+            if (!entry.isIntersecting) return;
+            inView = true;
+            if (!props.wait) { begin(); seen?.disconnect(); }
+        }, { threshold: 0.12 });
         seen.observe(root.value);
     });
 

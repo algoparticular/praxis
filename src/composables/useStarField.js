@@ -8,6 +8,9 @@
 // Constellations (`figure`): the sky's own stars travel to the points of a shape, one after the other along its line,
 // and threads of dots join them; let go, they go back to their places. The landing's oracle block draws the icon of a
 // way into the oracle with them.
+// The big bang (`bang(x, y)`): with `held`, the sky starts empty; then every star is thrown out of one point (the
+// landing's particle) to its place, fast at first and slowing as it settles, with a streak behind it, out of a flash
+// that spreads and fades, with a dust of sparks flying past them off the screen.
 
 const YELLOW = '#E6E973';  // the yellow of the original stars
 const CREAM = '#F7F8F1';
@@ -69,8 +72,15 @@ const sparklePath = (ctx, x, y, radius, rotation, wobble) => {
     ctx.closePath();
 };
 
+// The big bang: how long the stars take to reach their places (s), how far their departures spread (s), how long the
+// flash and the dust last (s) and how many sparks of dust
+const BANG = { travel: 2.2, spread: 0.18, flash: 1.3, dust: 1.8, sparks: 160 };
+// Fast at first, slowing all the way as it settles
+const outward = (t) => 1 - Math.pow(1 - t, 4);
+
 // `pace` (optional, 0..1): how fast its time goes now (the puppet lab slows its sky almost to a stop while Sid meditates)
-export function createStarField(canvas, container, { shootingEvery = [3, 7], shooting: withShooting = true, onShoot, pace = () => 1 } = {}) {
+// `held`: the sky waits empty, with no shooting stars, until `bang()`
+export function createStarField(canvas, container, { shootingEvery = [3, 7], shooting: withShooting = true, onShoot, pace = () => 1, held = false } = {}) {
     const ctx = canvas.getContext('2d');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -85,6 +95,10 @@ export function createStarField(canvas, container, { shootingEvery = [3, 7], sho
     // The constellation being drawn: { strokes: [{ stars: [index...], closed }], color, alpha, goal }
     let figure = null;
     const leaving = [];            // figures letting go: their threads fade while the stars go home
+    // The big bang: null before and after it; { x, y, t } while the stars fly out of (x, y), t seconds since
+    let waiting = held;
+    let bangAt = null;
+    let sparks = [];
 
     const makeStars = () => {
         const count = Math.min(300, Math.round((width * height) / 4200));
@@ -105,6 +119,7 @@ export function createStarField(canvas, container, { shootingEvery = [3, 7], sho
                 rate: rand(0.25, 1.1),              // steps per second
                 phase: rand(0, STEPS.length),
                 k: 0, goal: 0, wait: 0, tx: 0, ty: 0,   // in a constellation: how far along to its point (0..1)
+                late: rand(0, BANG.spread),         // in the big bang: when it leaves the particle
             };
         });
         figure = null;
@@ -171,8 +186,79 @@ export function createStarField(canvas, container, { shootingEvery = [3, 7], sho
         ctx.globalAlpha = 1;
     };
 
+    // Where a star is during the big bang (0..1 of its way out) and how far along it is
+    const bangPos = (star, t) => {
+        const u = Math.min(1, Math.max(0, (t - star.late) / BANG.travel));
+        const e = outward(u);
+        return [bangAt.x + (star.x - bangAt.x) * e, bangAt.y + (star.y - bangAt.y) * e, u];
+    };
+
+    const drawBang = (time) => {
+        const t = bangAt.t;
+        // The flash: a light that spreads out of the point and fades
+        const f = Math.min(1, t / BANG.flash);
+        if (f < 1) {
+            const r = Math.max(width, height) * (0.08 + 0.9 * outward(f));
+            const glow = ctx.createRadialGradient(bangAt.x, bangAt.y, 0, bangAt.x, bangAt.y, r);
+            const a = (1 - f) * (1 - f);
+            glow.addColorStop(0, `rgba(255,251,224,${(0.95 * a).toFixed(3)})`);
+            glow.addColorStop(0.25, `rgba(247,248,241,${(0.45 * a).toFixed(3)})`);
+            glow.addColorStop(0.6, `rgba(230,233,115,${(0.12 * a).toFixed(3)})`);
+            glow.addColorStop(1, 'rgba(230,233,115,0)');
+            ctx.fillStyle = glow;
+            ctx.fillRect(0, 0, width, height);
+        }
+        // The dust: sparks thrown past the stars and off the screen, each with its streak, fading
+        const d = t / BANG.dust;
+        if (d < 1) {
+            ctx.lineCap = 'round';
+            for (const spark of sparks) {
+                const u = Math.min(1, t / spark.life);
+                if (u >= 1) continue;
+                const reach = spark.far * outward(u), back = spark.far * outward(Math.max(0, u - 0.05));
+                const x = bangAt.x + spark.cos * reach, y = bangAt.y + spark.sin * reach;
+                const bx = bangAt.x + spark.cos * back, by = bangAt.y + spark.sin * back;
+                ctx.globalAlpha = (1 - u) * (1 - u);
+                ctx.strokeStyle = spark.color;
+                ctx.lineWidth = spark.size;
+                ctx.beginPath();
+                ctx.moveTo(bx, by);
+                ctx.lineTo(x, y);
+                ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+        }
+        // The stars, on their way out: bigger and cream while they fly, with a streak behind each
+        ctx.lineCap = 'round';
+        for (const star of stars) {
+            const [x, y, u] = bangPos(star, t);
+            if (t < star.late) continue;
+            const fly = 1 - u;
+            const [px, py] = bangPos(star, t - 0.06);
+            if (fly > 0.02 && Math.hypot(x - px, y - py) > 1) {
+                ctx.globalAlpha = Math.min(1, fly * 1.6);
+                ctx.strokeStyle = fly > 0.5 ? CREAM : star.color;
+                ctx.lineWidth = Math.max(1, star.radius * 0.9);
+                ctx.beginPath();
+                ctx.moveTo(px, py);
+                ctx.lineTo(x, y);
+                ctx.stroke();
+            }
+            ctx.globalAlpha = Math.min(1, 0.3 + u * 2);
+            const step = STEPS[Math.floor(time * star.rate + star.phase) % STEPS.length];
+            const radius = star.radius * (u < 1 ? 1 + fly * 0.8 : step);
+            ctx.fillStyle = fly > 0.35 ? CREAM : star.color;
+            if (star.sparkle) sparklePath(ctx, x, y, radius, star.rotation, star.wobble);
+            else { ctx.beginPath(); ctx.ellipse(x, y, radius, radius * star.squash, star.tilt, 0, Math.PI * 2); }
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+    };
+
     const draw = (time) => {
         ctx.clearRect(0, 0, width, height);
+        if (waiting) return;
+        if (bangAt) { drawBang(time); return; }
 
         leaving.forEach(drawFigure);
         if (figure) drawFigure(figure);
@@ -238,6 +324,10 @@ export function createStarField(canvas, container, { shootingEvery = [3, 7], sho
         const dt = Math.min(real, 0.05) * p;
         last = time;
         sky += real * p;
+        if (bangAt) {
+            bangAt.t += real;
+            if (bangAt.t > BANG.travel + BANG.spread) bangAt = null;
+        }
 
         for (let i = shooting.length - 1; i >= 0; i--) {
             const meteor = shooting[i];
@@ -264,7 +354,7 @@ export function createStarField(canvas, container, { shootingEvery = [3, 7], sho
             if (leaving[i].alpha <= 0) leaving.splice(i, 1);
         }
 
-        if (withShooting && sky >= nextShot) {
+        if (withShooting && !waiting && !bangAt && sky >= nextShot) {
             shoot();
             nextShot = sky + rand(shootingEvery[0], shootingEvery[1]);
         }
@@ -344,8 +434,29 @@ export function createStarField(canvas, container, { shootingEvery = [3, 7], sho
         }
     };
 
+    // Every star thrown out of (x, y), in px of the container, to its place
+    const bang = (x, y) => {
+        waiting = false;
+        if (reducedMotion) { draw(0); return; }
+        bangAt = { x, y, t: 0 };
+        const far = Math.hypot(width, height);
+        sparks = Array.from({ length: BANG.sparks }, () => {
+            const angle = rand(0, Math.PI * 2);
+            return {
+                cos: Math.cos(angle), sin: Math.sin(angle),
+                far: far * rand(0.35, 1.1),
+                life: BANG.dust * rand(0.45, 1),
+                size: rand(0.8, 2.4),
+                color: Math.random() < 0.6 ? CREAM : YELLOW,
+            };
+        });
+        nextShot = sky + rand(3.5, 6);
+        start();
+    };
+
     return {
         shoot,
+        bang,
         constellation,
         destroy() {
             stop();
