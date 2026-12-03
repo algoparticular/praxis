@@ -9,17 +9,20 @@ import Header from '../components/Header.vue';
 import rig from './sid/sid.json';
 import { PIVOT, TALL, LEG, ARM, STAND, HIP, FRONT_HIP, SHOULDER, REST_HAND, spread, EYES, FRONT_EYES, FRONT_SHOULDER, FRONT_HAND, mix,
     standsOn, lowest, gaitLegs, cycleLength, spring, step, local, map, bend, turnPace, wrap, codeBody } from './sid/rig.js';
-import { CICLOS, createWorld, STAR_SEED, STAR_LIGHT, FERN_LIGHT, pieceUrl, plantsOf } from './sidWorld.js';
+import { CICLOS, createWorld, STAR_SEED, STAR_LIGHT, FERN_LIGHT, pieceUrl, lineUrl, plantsOf } from './sidWorld.js';
 import { createStarField, CONSTELLATION_TIME } from '../composables/useStarField.js';
 import { WORLD_RESUME } from '../composables/worldResume.js';
 import { THOUGHTS, SPEAKS } from './thoughts.js';
 import { FRAGMENTS, PARAGRAPHS } from './story.js';
 import { HERBARIUM, kindOf } from './herbarium.js';
 import { CONSTELLATIONS } from './constellations.js';
+import { BEINGS, beingOfCritter, chordInfo } from './score.js';
+import Overture from './Overture.vue';
 import Rulito from '../components/Rulito.vue';
 import SidHead from './house/SidHead.vue';
 import { play, setCardChord, setHush, vibrate } from '../composables/useSound.js';
 import { chordFor } from '../data/cardChords.js';
+import { chordColors } from '../data/chordColors.js';
 import { gardenNote } from '../audio/synth.js';
 import { getCard } from '../data/cards.js';
 import { loadMemory, saveMemory } from './worldMemory.js';
@@ -43,7 +46,7 @@ const ui = reactive({ bones: false, sitting: false, touch: false, hint: false, s
 const HINT_AFTER = 7000, HINT_FIRST = 4000, HINT_SHOW = 4400, HINT_AT_PLACE = 5;
 let satThisVisit = false, hintTimer = 0, callTimer = 0, firstSeedCalled = false;
 function callButton(force = false) {
-    if ((ui.sitting && !force) || portal.card != null) return;
+    if ((ui.sitting && !force) || portal.card != null || overture.on) return;
     ui.hint = false;
     clearTimeout(callTimer);
     // (off and on again on the next frame, so the animation starts over)
@@ -81,7 +84,7 @@ function tell(what, after = 0) {
     setTimeout(function say() {
         if (gone) return;
         // (never over a card's affirmation or a card opened: it waits for them to go)
-        if (teaching.on || portal.card != null) { setTimeout(say, 1500); return; }
+        if (teaching.on || portal.card != null || overture.on) { setTimeout(say, 1500); return; }
         if (thought.on) { thought.on = false; thinkKey = null; thoughtQuiet = performance.now() + 2500; setTimeout(say, 1500); return; }
         learn(`words_${what}`);
         Object.assign(teaching, { ...STORY[what], on: true, story: true });
@@ -121,25 +124,42 @@ function readFragment(i) {
 
 // Sid's notebook, written in the sky (its icon, a notebook, on a small round button to the right of the seed's, shows once there is something in it and
 // glows while there is something new to see; it opens on the page that has it; a touch anywhere round it (its left corner too, with no icon) or Escape closes it;
-// the header's icons go cream over it, `body.lab-story`). Two pages:
+// the header's icons go cream over it, `body.lab-story`). Three pages:
 // - Bitácora: the fragments of the story found, in order, in paragraphs by theme (PARAGRAPHS in story.js), those still hidden as faint stars the
 //   length of their words; those found since it was last seen (memory.storySeen) are painted in, one after another, in
 //   the order they were found (each mark gives one still hidden, at random);
 // - Herbario: every plant a seed can grow into (herbarium.js) as a dark silhouette, and in its colours with its name
 //   once one of its kind has been planted (those planted since it was last seen, memory.herbSeen, come in out of a
 //   warm light)
-const story = reactive({ dir: '', hold: false, open: false, tab: 'bitacora', herbSing: new Map(), found: 0, fresh: false, shown: false, have: new Set(), order: new Map(), herb: new Set(), herbNew: new Map() });
+// - Partitura: what sounds behind the world (score.js). The seven notes rising as a scale, each a being in its chakra's
+//   colour, those not met yet as faint stars (Sporá once something is planted, the Samas, Kätus, Vulpes and Aura the
+//   first time each speaks to him, `memory.met`; Particular, Sid himself, from the start; Huit, the bird, still to be
+//   drawn); a touch on one sings its note and tells its chakra and its motto. Under them the chord of every zone he has
+//   walked in (`memory.chords`): its notes, its kind and what it gives, and who leads it; a touch plays it. What came in
+//   since it was last seen (`memory.scoreSeen`) comes in out of a warm light
+const story = reactive({ dir: '', hold: false, open: false, tab: 'bitacora', herbSing: new Map(), found: 0, fresh: false, shown: false, have: new Set(), order: new Map(), herb: new Set(), herbNew: new Map(),
+    known: new Set(), chords: [], scoreNew: new Map(), being: 'particular', beingSing: new Map(), chordSing: new Map() });
+const TABS = ['bitacora', 'herbarium', 'score'];
+// the beings known (Particular is Sid: always), and what the score holds, as keys
+function knownBeings() {
+    const known = new Set(['particular']);
+    if (memory.planted.length) known.add('spora');
+    for (const b of BEINGS) if (b.critter && memory.met.includes(b.critter)) known.add(b.id);
+    return known;
+}
+const scoreKeys = () => [...[...knownBeings()].map((b) => `b:${b}`), ...memory.chords.map((c) => `c:${c}`)];
 const herbPlanted = () => new Set(memory.planted.map((g) => kindOf(g.name)).filter(Boolean));
 function storyNews() {
     const bitacora = memory.fragments.some((i) => !memory.storySeen.includes(i));
     const herb = [...herbPlanted()].some((h) => !memory.herbSeen.includes(h));
-    return { bitacora, herb };
+    const score = scoreKeys().some((k) => !memory.scoreSeen.includes(k));
+    return { bitacora, herb, score };
 }
 function refreshStory() {
     story.found = memory.fragments.length;
-    story.shown = story.found > 0 || herbPlanted().size > 0;
+    story.shown = story.found > 0 || herbPlanted().size > 0 || memory.met.length > 0;
     const news = storyNews();
-    story.fresh = news.bitacora || news.herb;
+    story.fresh = news.bitacora || news.herb || news.score;
 }
 // What goes into the notebook is seen going in (its only lesson, with no words): a fragment read comes undone into
 // motes of light, a plant of a new kind sends a spark of its colour, and they fly into the notebook's button, which takes
@@ -168,7 +188,9 @@ function notebookMiddle() {
 }
 // `from`: a box on the screen (the motes start spread over it) or a point; `light`: their colour ([r, g, b] or CSS)
 function intoNotebook(from, light, count) {
-    const root = labEl.value, to = notebookMiddle(), colour = Array.isArray(light) ? `rgb(${light.map(Math.round).join(',')})` : light;
+    // (several colours, as CSS: each mote takes one of them, as the notes of a chord)
+    const many = Array.isArray(light) && typeof light[0] === 'string';
+    const root = labEl.value, to = notebookMiddle(), colour = many ? light[0] : Array.isArray(light) ? `rgb(${light.map(Math.round).join(',')})` : light;
     const arrive = () => {
         releaseNotebook(); play('pick');
         note.got = false;
@@ -182,7 +204,7 @@ function intoNotebook(from, light, count) {
         const dot = document.createElement('span'), size = 3.5 + Math.random() * 4.5, spark = Math.random() < 0.3;
         dot.className = 'mote into';
         Object.assign(dot.style, { width: `${size}px`, height: `${size}px`, left: '0px', top: '0px' });
-        dot.style.setProperty('--glow', colour);
+        dot.style.setProperty('--glow', many ? light[n % light.length] : colour);
         root.appendChild(dot);
         // (each on its own curve, up and over, a little apart in time, so they stream in as a thread of light)
         const lift = 40 + Math.random() * 90, side = (Math.random() - 0.5) * 120;
@@ -204,7 +226,7 @@ function intoNotebook(from, light, count) {
 let noteCallT = 0, noteCallTimer = 0;
 function callNotebook(dt) {
     const waiting = story.shown && !story.hold && story.fresh && !story.open && !memory.learned.notebook
-        && portal.card == null && !ui.guide && !teaching.on;
+        && portal.card == null && !ui.guide && !teaching.on && !overture.on;
     noteCallT = waiting ? noteCallT + dt : 0;
     if (noteCallT < NOTE_CALL) return;
     noteCallT = 0;
@@ -238,15 +260,62 @@ function singHerb(h) {
     play('garden', { midi, level: 1 });
 }
 
+// The score's beings and chords (score.js): a touch on a being met sings its note and shows what it is (one not met
+// only trembles, silent); a touch on a chord plays its notes one after another, from the one that leads
+function singBeing(b) {
+    story.beingSing.set(b.id, (story.beingSing.get(b.id) ?? 0) + 1);
+    if (!story.known.has(b.id)) return;
+    story.being = b.id;
+    play('garden', { midi: b.midi, level: 1 });
+}
+let chordTimers = [];
+function playChord(id) {
+    story.chordSing.set(id, (story.chordSing.get(id) ?? 0) + 1);
+    chordTimers.forEach(clearTimeout);
+    chordTimers = chordInfo(chordFor(id)).notes.map((n, i) => setTimeout(() => play('garden', { midi: n.midi, level: 0.9 }), i * 260));
+}
+const cardName = (id, lang) => getCard(id)?.[`name_${lang === 'en' ? 'en' : 'es'}`] ?? '';
+const scoreChords = computed(() => story.chords.map((id) => {
+    const info = chordInfo(chordFor(id));
+    return { id, info, leadKnown: story.known.has(info.notes[0].being.id) };
+}));
+
+// Juan's characters, each a note (score.js): as one speaks to him it sings its note, and the first time one of a kind
+// does, it is met: a spark of its colour flies from it into the notebook (which appears with it, the first time), whose
+// score now has it
+function meet(item) {
+    const b = beingOfCritter(item.critter);
+    if (!b) return;
+    play('garden', { midi: b.midi, level: 0.7 });
+    if (memory.met.includes(item.critter)) return;
+    memory.met.push(item.critter); saveMemory(memory);
+    visit?.beingMet(b.id, memory.met.length);
+    if (!story.shown) holdNotebook();
+    refreshStory();
+    const at = toScreen(item.x, item.d, 140);
+    setTimeout(() => { if (!gone) intoNotebook(at, b.colour, 16); }, 900);
+}
+// The chord of every zone he walks in is kept in the score: the first time in a zone, motes in its notes' colours fly
+// from him into the notebook (only once the notebook is there: the zone he starts in is kept quietly)
+function heardChord(zone) {
+    if (zone == null || memory.chords.includes(zone)) return;
+    memory.chords.push(zone); saveMemory(memory);
+    const shown = story.shown;
+    refreshStory();
+    if (!shown || overture.on) return;
+    const at = toScreen(state.x, state.d, 150);
+    setTimeout(() => { if (!gone) intoNotebook(at, chordColors(chordFor(zone)), 18); }, 600);
+}
+
 function openStory() {
     if (!story.shown) return;
     story.dir = '';
     const news = storyNews();
-    showTab(news.bitacora ? 'bitacora' : news.herb ? 'herbarium' : story.found ? story.tab : 'herbarium');
-    story.open = true; story.herbSing.clear(); ui.choose = false; note.hint = false;
+    showTab(news.bitacora ? 'bitacora' : news.herb ? 'herbarium' : news.score ? 'score' : story.found ? story.tab : 'herbarium');
+    story.open = true; story.herbSing.clear(); story.beingSing.clear(); story.chordSing.clear(); ui.choose = false; note.hint = false;
     if (!memory.learned.notebook) learn('notebook');
     document.body.classList.add('lab-story');
-    visit?.notebook(story.tab, news.bitacora || news.herb, memory.fragments.length, herbPlanted().size);
+    visit?.notebook(story.tab, news.bitacora || news.herb || news.score, memory.fragments.length, herbPlanted().size);
     play('tap');
 }
 function closeStory() {
@@ -254,7 +323,7 @@ function closeStory() {
     if (swiped) { swiped = false; return; }
     story.open = false; document.body.classList.remove('lab-story');
 }
-// A finger swiped across turns its page, as a book's: to the left, the next (Herbario); to the right, back (Bitácora);
+// A finger swiped across turns its page, as a book's: to the left, the next (Bitácora, Herbario, Partitura); to the right, back;
 // the page comes in from the side it was turned to (`story.dir`)
 const SWIPE = 50;
 let swipeAt = null, swiped = false;
@@ -266,7 +335,7 @@ function swipeEnd(e) {
     if (Math.abs(dx) < SWIPE || Math.abs(dx) < Math.abs(dy) * 1.5) return;
     swiped = true;
     setTimeout(() => { swiped = false; }, 400);       // (if no click follows, the next touch still closes it)
-    const tab = dx < 0 ? 'herbarium' : 'bitacora';
+    const tab = TABS[Math.max(0, Math.min(TABS.length - 1, TABS.indexOf(story.tab) + (dx < 0 ? 1 : -1)))];
     if (tab === story.tab) return;
     story.dir = dx < 0 ? 'from-right' : 'from-left';
     showTab(tab);
@@ -280,6 +349,15 @@ function showTab(tab) {
         story.have = new Set(memory.fragments);
         story.order = new Map(memory.fragments.filter((i) => !seen.has(i)).map((i, n) => [i, n]));
         if (story.order.size) { memory.storySeen = [...memory.fragments]; saveMemory(memory); }
+    } else if (tab === 'score') {
+        const seen = new Set(memory.scoreSeen), keys = scoreKeys();
+        story.known = knownBeings();
+        story.chords = [...memory.chords];
+        story.scoreNew = new Map(keys.filter((k) => !seen.has(k)).map((k, n) => [k, n]));
+        // (the being shown: the last one met, if new, else the one shown before)
+        const fresh = BEINGS.filter((b) => story.scoreNew.has(`b:${b.id}`) && b.id !== 'particular').pop();
+        if (fresh) story.being = fresh.id;
+        if (story.scoreNew.size) { memory.scoreSeen = keys; saveMemory(memory); }
     } else {
         const seen = new Set(memory.herbSeen), planted = herbPlanted();
         story.herb = planted;
@@ -320,6 +398,7 @@ function think(dt) {
         const line = before && thinkAt - before.at < SAID_KEEP ? before.line : says[Math.floor(Math.random() * says.length)];
         said.set(samas.key, { line, at: before?.line === line ? before.at : thinkAt });
         Object.assign(thought, line, { on: true });
+        meet(samas);
         return;
     }
     if (/^(samas|cat|fox|aura):/.test(thinkKey ?? '')) { thinkKey = null; thought.on = false; }
@@ -732,6 +811,17 @@ const picture = (src) => (typeof Image !== 'undefined' ? Object.assign(new Image
 // there with its burst (burstAt, world.plant). What he planted grows a step each time he comes back to it (onGrow)
 const memory = loadMemory();
 memory.visits += 1;
+// The overture (Overture.vue): once ever, before the world (it says the words that opened the first visit, so those are
+// not written again); `/sid?obertura` shows it again, to try it
+const overture = reactive({ on: !memory.learned.overture || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('obertura')) });
+if (overture.on && typeof document !== 'undefined') document.body.classList.add('lab-story');
+function overtureDone({ skipped, sound, seconds }) {
+    overture.on = false;
+    document.body.classList.remove('lab-story');
+    learn('overture'); learn('words_intro');
+    visit?.overture(skipped, sound, seconds);
+    scheduleHint();
+}
 saveMemory(memory);
 refreshStory();
 ui.seeds = memory.seeds.length;
@@ -1263,6 +1353,7 @@ function press(key, on) {
     if (on) { state.target = null; if (ui.sitting) sit(false); }
 }
 function onKey(e) {
+    if (overture.on) return;                    // (the overture has its own: Escape skips it)
     // (in a card's scene the keys are not his; Escape goes back to the world)
     if (portal.card != null) { if (e.key === 'Escape' && e.type === 'keydown') closePortal(); return; }
     if (house.open || zoom.on) return;          // (in the house the keys are its own)
@@ -1495,7 +1586,7 @@ function update(dt, now) {
     }
     // the music moves to the chord of the card of the zone he is in (src/data/cardChords.js), as on a card's page
     const zone = world.zoneCard();
-    if (zone !== state.zone) { state.zone = zone; setCardChord(chordFor(zone)); visit?.zone(zone); }
+    if (zone !== state.zone) { state.zone = zone; setCardChord(chordFor(zone)); visit?.zone(zone); heardChord(zone); }
     think(dt);
     nightSecrets(dt, seated && samas.phase === 'off');
     callNotebook(dt);
@@ -2002,7 +2093,7 @@ function loop(now) {
 }
 
 // (for trying him out from the browser's console)
-if (typeof window !== 'undefined') window.__sid = { samas, story, openStory, readFragment, note, state, springs, hands, ui, world, walkTo, sit, memory, portal, portalWon, closePortal, toScreen, meditate, shoot: () => stars?.shoot(true), freeSky: () => freeSky(92, Math.min(horizon() * view.k, sidCrown.y) - 24), figure: (card) => { state.lookUp = true; state.look = 1; clearTimeout(state.figure); state.figure = setTimeout(() => {}, 1e9); requestAnimationFrame(() => requestAnimationFrame(() => stars?.constellation(constellationFigure(card), { color: RULITO_COLOURS[card] }))); } };
+if (typeof window !== 'undefined') window.__sid = { samas, story, overture, openStory, readFragment, note, state, springs, hands, ui, world, walkTo, sit, memory, portal, portalWon, closePortal, toScreen, meditate, shoot: () => stars?.shoot(true), freeSky: () => freeSky(92, Math.min(horizon() * view.k, sidCrown.y) - 24), figure: (card) => { state.lookUp = true; state.look = 1; clearTimeout(state.figure); state.figure = setTimeout(() => {}, 1e9); requestAnimationFrame(() => requestAnimationFrame(() => stars?.constellation(constellationFigure(card), { color: RULITO_COLOURS[card] }))); } };
 
 onMounted(() => {
     document.body.classList.add('lab-page');
@@ -2019,8 +2110,7 @@ onMounted(() => {
     // (a shooting star that passes near sounds, as in the app's other night skies; only when the night is out)
     stars = createStarField(starCanvas.value, starBox.value, { pace: () => state.pace, onShoot: () => { if (world.night() > 0.5 && !ui.guide) play('star'); starFell(); } });
     raf = requestAnimationFrame(loop);
-    scheduleHint();
-    tell('intro', 1400);
+    if (!overture.on) { scheduleHint(); tell('intro', 1400); }
     if (new URLSearchParams(window.location.search).has('casa')) enterHouse(true);
     // where they came from: the page before this one in the app (the landing's labyrinth), or nothing (a link)
     const back = window.history.state?.back;
@@ -2097,6 +2187,8 @@ onBeforeUnmount(() => {
                 </button>
             </div>
         </Transition>
+        <!-- the overture of the first visit: where one has arrived, told as the world sounds -->
+        <Overture v-if="overture.on" :chord="() => chordFor(world.zoneCard())" @done="overtureDone" />
         <!-- Sid's notebook (openStory): a small round button to the right of the seed's, once there is something in it -->
         <Transition name="teaching">
             <button v-if="story.shown && !story.hold && portal.card == null" ref="storyIconEl" class="story-icon glass" :class="{ fresh: story.fresh, got: note.got, hint: note.hint }"
@@ -2108,7 +2200,8 @@ onBeforeUnmount(() => {
                 <!-- its two pages, as two words written in the sky: the one open glows -->
                 <div class="story-tabs" role="tablist" @click.stop>
                     <button role="tab" :aria-selected="story.tab === 'bitacora'" :class="{ on: story.tab === 'bitacora' }" @click="story.dir = 'from-left'; showTab('bitacora')">{{ $i18n.locale === 'en' ? 'Logbook' : 'Bitácora' }}</button>
-                    <button role="tab" :aria-selected="story.tab === 'herbarium'" :class="{ on: story.tab === 'herbarium' }" @click="story.dir = 'from-right'; showTab('herbarium')">{{ $i18n.locale === 'en' ? 'Herbarium' : 'Herbario' }}</button>
+                    <button role="tab" :aria-selected="story.tab === 'herbarium'" :class="{ on: story.tab === 'herbarium' }" @click="story.dir = story.tab === 'score' ? 'from-left' : 'from-right'; showTab('herbarium')">{{ $i18n.locale === 'en' ? 'Herbarium' : 'Herbario' }}</button>
+                    <button role="tab" :aria-selected="story.tab === 'score'" :class="{ on: story.tab === 'score' }" @click="story.dir = 'from-right'; showTab('score')">{{ $i18n.locale === 'en' ? 'Score' : 'Partitura' }}</button>
                 </div>
                 <div v-if="story.tab === 'bitacora'" class="story-card" :class="story.dir">
                     <p v-for="(para, n) in PARAGRAPHS" :key="n" class="story-text">
@@ -2120,6 +2213,41 @@ onBeforeUnmount(() => {
                     <!-- how many have been found: one dot each, as the world's dots -->
                     <p class="story-count" :aria-label="`${story.found} / ${FRAGMENTS.length}`">
                         <span v-for="(f, i) in FRAGMENTS" :key="i" :class="{ on: i < story.found }"></span>
+                    </p>
+                </div>
+                <div v-else-if="story.tab === 'score'" class="story-card score" :class="story.dir">
+                    <!-- the seven notes rising as a scale, each a being -->
+                    <ul class="scale">
+                        <li v-for="(b, i) in BEINGS" :key="b.id" :class="{ known: story.known.has(b.id), fresh: story.scoreNew.has(`b:${b.id}`), on: story.being === b.id }"
+                            :style="{ '--c': b.colour, '--i': i, ...(b.piece ? { '--line': `url(${lineUrl(b.piece)})` } : {}), animationDelay: `${300 + (story.scoreNew.get(`b:${b.id}`) ?? 0) * 350}ms` }"
+                            :aria-label="story.known.has(b.id) ? `${b[$i18n.locale === 'en' ? 'en' : 'es'].note}, ${b.name}` : '?'" @click.stop="singBeing(b)">
+                            <span class="figure" :key="story.beingSing.get(b.id) ?? 0" :class="{ sing: story.beingSing.has(b.id) }">
+                                <span v-if="b.piece" class="line"></span>
+                                <SidHead v-else-if="b.sid" class="head" :ink="b.colour" white="transparent" />
+                            </span>
+                            <span class="dot"></span>
+                            <span class="note">{{ b[$i18n.locale === 'en' ? 'en' : 'es'].note }}</span>
+                        </li>
+                    </ul>
+                    <!-- the one touched: who it is, its chakra and its motto -->
+                    <template v-for="b in BEINGS" :key="b.id">
+                        <div v-if="story.being === b.id && story.known.has(b.id)" class="being" :style="{ '--c': b.colour }">
+                            <p class="who">{{ b[$i18n.locale === 'en' ? 'en' : 'es'].note }} · {{ b.name }} · {{ b[$i18n.locale === 'en' ? 'en' : 'es'].chakra }}</p>
+                            <p class="motto">{{ b[$i18n.locale === 'en' ? 'en' : 'es'].motto }}</p>
+                        </div>
+                    </template>
+                    <!-- the chord of every zone he has walked in -->
+                    <ul class="chords">
+                        <li v-for="c in scoreChords" :key="c.id" :class="{ fresh: story.scoreNew.has(`c:${c.id}`) }" :style="{ animationDelay: `${300 + (story.scoreNew.get(`c:${c.id}`) ?? 0) * 350}ms` }" @click.stop="playChord(c.id)">
+                            <p class="chord-name"><span class="card-name">{{ cardName(c.id, $i18n.locale) }}</span> · {{ $i18n.locale === 'en' ? c.info.en : c.info.es }}</p>
+                            <p class="chord-notes" :key="story.chordSing.get(c.id) ?? 0" :class="{ sing: story.chordSing.has(c.id) }">
+                                <span v-for="(n, k) in c.info.notes" :key="k" :style="{ '--c': n.being.colour, '--k': k }">{{ $i18n.locale === 'en' ? n.en : n.es }}</span>
+                            </p>
+                            <p class="chord-say">{{ $i18n.locale === 'en' ? `${c.info.sayEn} ${c.info.leadEn(c.leadKnown)}` : `${c.info.sayEs} ${c.info.leadEs(c.leadKnown)}` }}</p>
+                        </li>
+                    </ul>
+                    <p class="story-count" :aria-label="`${story.known.size} / ${BEINGS.length}`">
+                        <span v-for="b in BEINGS" :key="b.id" :class="{ on: story.known.has(b.id) }" :style="{ '--c': b.colour }"></span>
                     </p>
                 </div>
                 <div v-else class="story-card" :class="story.dir">
@@ -2691,7 +2819,7 @@ canvas {
 /* the two pages' names, written in the sky: the one open in cream with a glow, as the app's icons, the other faint */
 .story-tabs {
     display: flex;
-    gap: 26px;
+    gap: clamp(10px, 3.4vw, 26px);
     margin: 0 0 14px;
 }
 .story-tabs button {
@@ -2704,7 +2832,7 @@ canvas {
     box-shadow: none;
     font-family: Caveat, cursive;
     font-weight: 500;
-    font-size: 34px;
+    font-size: clamp(24px, 6.8vw, 34px);
     line-height: 1.1;
     color: rgba(247, 248, 241, 0.45);
     cursor: pointer;
@@ -2851,6 +2979,111 @@ canvas {
     100% { filter: drop-shadow(0 0 10px rgba(255, 240, 200, 0.35)); }
 }
 @keyframes herb-name { 0%, 40% { opacity: 0; } 100% { opacity: 1; } }
+/* the score: the seven notes rising as a scale, each a being in its colour; not met yet, a faint star */
+.score .scale {
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    align-items: end;
+}
+.score .scale li {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding-bottom: calc(var(--i) * 7px);       /* (rising, as a scale) */
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.score .figure {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    width: 100%;
+    height: 58px;
+    transform-origin: 50% 100%;
+}
+.score .line {
+    display: block;
+    width: min(44px, 90%);
+    height: 56px;
+    background: var(--c);
+    -webkit-mask: var(--line) center bottom / contain no-repeat;
+    mask: var(--line) center bottom / contain no-repeat;
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c) 55%, transparent));
+}
+.score .head { width: min(40px, 90%); height: 40px; }
+.score li:not(.known) .figure { opacity: 0; }
+.score .dot {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #FFF8E6 0 25%, var(--c) 62%);
+    box-shadow: 0 0 10px 3px color-mix(in srgb, var(--c) 60%, transparent);
+}
+.score li:not(.known) .dot { background: rgba(255, 244, 214, 0.5); box-shadow: none; transform: scale(0.45); animation: frag-breathe 3.6s ease-in-out infinite alternate; }
+.score li.on .dot { box-shadow: 0 0 14px 6px color-mix(in srgb, var(--c) 85%, transparent), 0 0 30px 10px color-mix(in srgb, var(--c) 30%, transparent); }
+.score .note {
+    font-family: Caveat, cursive;
+    font-size: 21px;
+    line-height: 1;
+    color: #F7F8F1;
+    text-shadow: 0 0 10px color-mix(in srgb, var(--c) 70%, transparent);
+}
+.score li:not(.known) .note { opacity: 0.35; text-shadow: none; }
+.score .figure.sing { animation: herb-tremble 0.5s ease-out; }
+.score li.known .figure.sing { animation: herb-wiggle 1.1s ease-out; }
+.score li.fresh .figure, .score li.fresh .dot { animation: score-appear 1.8s ease-out both; animation-delay: inherit; }
+@keyframes score-appear {
+    0% { opacity: 0; filter: drop-shadow(0 0 0 rgba(255, 210, 130, 0)); }
+    35% { opacity: 1; filter: drop-shadow(0 0 16px rgba(255, 210, 130, 1)); }
+    100% { opacity: 1; filter: none; }
+}
+.score .being {
+    margin: 16px 0 6px;
+    text-align: center;
+    font-family: Caveat, cursive;
+    color: #F7F8F1;
+}
+.score .being .who { margin: 0; font-size: 26px; line-height: 1.2; text-shadow: 0 0 12px color-mix(in srgb, var(--c) 75%, transparent); }
+.score .being .motto { margin: 2px 0 0; font-size: 22px; line-height: 1.3; font-style: italic; text-shadow: 0 0 12px rgba(255, 240, 200, 0.4); }
+.score .chords {
+    list-style: none;
+    margin: 18px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.score .chords li {
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: rgba(247, 248, 241, 0.06);
+    box-shadow: inset 0 0 0 1px rgba(247, 248, 241, 0.12);
+    font-family: Caveat, cursive;
+    color: #F7F8F1;
+    text-align: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.score .chords li.fresh { animation: chord-appear 1.8s ease-out both; }
+@keyframes chord-appear {
+    0% { opacity: 0; box-shadow: inset 0 0 0 1px rgba(255, 210, 130, 0); }
+    35% { opacity: 1; box-shadow: inset 0 0 0 1px rgba(255, 210, 130, 0.9), 0 0 18px rgba(255, 210, 130, 0.6); }
+    100% { opacity: 1; box-shadow: inset 0 0 0 1px rgba(247, 248, 241, 0.12); }
+}
+.score .chords p, .score .being p { margin: 0; font-family: Caveat, cursive; }
+.score .chord-name { font-size: 24px; line-height: 1.2; text-shadow: 0 0 12px rgba(255, 240, 200, 0.4); }
+.score .card-name { opacity: 0.75; }
+.score .chord-notes { display: flex; justify-content: center; gap: 14px; margin: 4px 0 2px !important; font-size: 24px; }
+.score .chord-notes span { color: var(--c); text-shadow: 0 0 10px color-mix(in srgb, var(--c) 60%, transparent); filter: brightness(1.15); }
+.score .chord-notes.sing span { animation: chord-note 0.9s ease-out both; animation-delay: calc(var(--k) * 0.26s); }
+@keyframes chord-note { 0%, 100% { transform: none; } 30% { transform: translateY(-5px) scale(1.25); text-shadow: 0 0 16px var(--c); } }
+.score .chord-say { font-size: 20px; line-height: 1.3; opacity: 0.9; }
+.score .story-count span.on { background: var(--c); box-shadow: 0 0 6px var(--c); }
 .story-count {
     display: flex;
     justify-content: center;
@@ -2865,6 +3098,7 @@ canvas {
 }
 .story-count span.on { background: #F7F8F1; box-shadow: 0 0 6px rgba(255, 240, 200, 0.8); }
 @media (prefers-reduced-motion: reduce) {
+    .score li .figure, .score li .dot, .score .chords li, .score .chord-notes span { animation: none !important; }
     .frag.fresh, .frag.locked, .herbarium li.fresh img, .herbarium li.fresh .name, .herbarium .plant.sing, .herbarium .plant.sing img, .herbarium .light { animation: none !important; }
     .story-icon.fresh { animation: none; box-shadow: 0 0 18px 4px rgba(255, 240, 200, 0.7); }
     .story-icon.got, .story-icon.got span, .story-icon.got::before, .story-icon.got::after, .story-icon.hint, .story-icon.hint::before { animation: none; }

@@ -16,7 +16,7 @@ Está en `/sid` y en la app se llama "Sid" (hasta el 20 de noviembre de 2026 fue
 2. **Encontrar.** Semillas en el suelo, esporas de luz que pasan con el viento, los laberintitos de luz de la Bitácora, y el lugar de cada zona.
 3. **Sentarse.** Lejos de los lugares, planta la semilla que lleva; junto a una de sus plantas, la cuida; en un lugar, se abre su carta.
 4. **Jugar la carta.** Completar su juego hace nacer el rulito: Sid vuelve al mundo con él sobre la cabeza, la afirmación de la carta y una semilla de esa carta.
-5. **Crecer.** Cada planta crece cuando Sid vuelve a ella y canta su nota; la libreta se llena: la Bitácora con la historia, el Herbario con las plantas.
+5. **Crecer.** Cada planta crece cuando Sid vuelve a ella y canta su nota; la libreta se llena: la Bitácora con la historia, el Herbario con las plantas, la Partitura con los seres y los acordes.
 6. **Volver.** Todo queda guardado en el teléfono: la próxima visita sigue donde estaba el jardín.
 
 ## Cómo se juega
@@ -47,7 +47,14 @@ Sentado en loto en un lugar, la cámara se acerca a Sid y se abre la carta de es
 ### La historia y la Bitácora
 La historia de Sid, en 18 fragmentos de las notas de Algo Particular (y entre ellos el principio de correspondencia de *El Kybalion*, "Como es arriba, es abajo"). Cada uno está en un laberintito de luz blanco y crema, el ícono que abre el mundo, que flota lejos de los lugares con una columna de luz para verlo de lejos; nunca dos juntos. Al pasar Sid por debajo, una luz lo recorre de afuera hacia el centro, sube y se va, y se escribe a mano un fragmento de los que faltan, al azar. Sus letras vuelan a la libreta y entra a la Bitácora, su página de la historia: los 18 en siete párrafos por tema (los que faltan, una línea de estrellitas), que se completa salteada. Si sobre un lugar estaba escrita su frase, se va primero, para que no se pisen.
 
-**La libreta** es el botón chico al lado del de la semilla: aparece cuando hay algo adentro, brilla mientras haya algo nuevo y, al abrirla, sus dos páginas (Bitácora y Herbario) se escriben en el cielo; deslizar el dedo pasa de una a otra.
+**La libreta** es el botón chico al lado del de la semilla: aparece cuando hay algo adentro, brilla mientras haya algo nuevo y, al abrirla, sus tres páginas (Bitácora, Herbario y Partitura) se escriben en el cielo; deslizar el dedo pasa de una a otra.
+
+### La obertura y la Partitura
+
+Pedido el 3 de diciembre de 2026: quienes probaron el mundo (amigos y familia) no tenían paciencia para explorarlo sin palabras, y lo que suena por detrás (cada personaje una nota, cada zona un acorde) sorprende cuando se cuenta pero no se nota solo. Se eligió contarlo así (de tres opciones: una obertura, una página de la libreta y un guía que hable; se hicieron las dos primeras):
+
+- **La obertura** (`src/lab/Overture.vue`): una sola vez, antes del mundo, unos 15 s, y un toque la saltea (también Escape). Primero pregunta si escuchar ("Este mundo suena.", con "Escuchar" y "En silencio": ese toque es también el que deja sonar al navegador). Una partícula de luz suena un Do grave: "Todo partió de una partícula." Se abre en siete luces que suben como una escala, cada una su nota en el color de su chakra: "Cada partícula, una nota." Sobre cada una aparece su ser, su línea en ese color (Sporá con unos hongos, Particular con la cabeza de Sid; Huit, el pájaro, todavía sin dibujo, solo su luz): "Cada nota, un ser." Crecen las luces del acorde de la zona donde empieza, suena, y las otras se apagan: "Juntas, un mundo." Y bajan al mundo mientras el velo se levanta. Dice la frase que abría la primera visita, así esa no se escribe otra vez. `/sid?obertura` la muestra de nuevo. Sus palabras (en `OVERTURE`, `src/lab/score.js`) son un borrador: Belén y Juan tienen la última palabra.
+- **La Partitura** (tercera página de la libreta, `src/lab/score.js`): las siete notas como una escala que sube, cada una un ser en su color; los que no se conocieron todavía son una estrellita tenue. Particular es Sid, así que está desde el principio; Sporá son todas las plantas y los hongos, y llega con la primera semilla plantada; los Samas, Kätus, Vulpes y Aura, la primera vez que cada uno le habla (cada vez que hablan cantan su nota, y la primera vez una chispa de su color vuela a la libreta, que aparece con ella). Huit espera su dibujo. Un toque en uno canta su nota y dice quién es: su nota, su nombre, su chakra y su lema (de las BIOs, en `teoria.md`). Abajo, el acorde de cada zona caminada: la carta, el acorde, sus notas en sus colores, qué da su tipo (mayor: se abre; menor: mira hacia adentro; séptima: una tensión que busca resolverse; séptima mayor: se abre en calma; menor séptima: mira hacia adentro, con una puerta abierta) y qué chakra manda (y su ser, si ya se conoció); un toque lo toca nota por nota. La primera vez en una zona, puntos en los colores de su acorde vuelan de Sid a la libreta. Se cuenta como "así suena este mundo", no como una tradición antigua (`teoria.md`, "De dónde viene este sistema").
 
 ### Lo que piensa cada lugar
 Al acercarse a un lugar, sobre él se escribe a mano una frase de su carta, y se va al alejarse. En cada visita, la siguiente. Son 28, cuatro por lugar, frases de Belén enteras.
@@ -81,7 +88,7 @@ Un ciclo cada 90 s: sol y luna que salen y se ponen; de día mariposas y abejas 
 ## Progresión y memoria
 
 - **Lo que queda en el teléfono**, sin cuentas: las visitas, las semillas que lleva, lo plantado (por zona, así se encuentra aunque las zonas cambien de lugar), qué frase toca en cada lugar, los fragmentos encontrados, lo que ya se vio en la libreta y las pistas ya aprendidas.
-- **Lo que se completa:** la Bitácora (18 fragmentos) y el Herbario (13 tipos, al menos tres visitas).
+- **Lo que se completa:** la Bitácora (18 fragmentos), el Herbario (13 tipos, al menos tres visitas) y la Partitura (seis de los siete seres, hasta que llegue Huit, y los siete acordes).
 - **Lo que crece de visita en visita:** las plantas, un paso al volver y otro al meditar a su lado.
 - **Empezar de nuevo:** el laberinto del menú, apretado 3 s, olvida todo, como en una primera visita.
 - **Volver al mundo:** si el teléfono cierra la app instalada en segundo plano, al abrirla vuelve al mundo (si se estuvo en él en las últimas 6 horas).

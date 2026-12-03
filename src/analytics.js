@@ -190,7 +190,7 @@ export const startTableVisit = (table) => {
 // It counts this visit only: what the world remembers on the phone (worldMemory.js: visits, seeds, plants) is never
 // sent, so it cannot tell who comes back. `from` is the page they came from (the landing's labyrinth, a link...).
 export const startWorldVisit = ({ from, touch, webgl, standalone = false, visit: number = null }) => {
-    if (!tracking()) return { zone() {}, moved() {}, sat() {}, meditated() {}, seedPicked() {}, seedPlanted() {}, firstSeed() {}, fragment() {}, notebook() {}, plantDiscovered() {}, guideChosen() {}, cardOpened() {}, cardClosed() {}, rulito() {}, secret() {}, guided() {}, finish() {} };
+    if (!tracking()) return { zone() {}, moved() {}, sat() {}, meditated() {}, seedPicked() {}, seedPlanted() {}, firstSeed() {}, fragment() {}, notebook() {}, plantDiscovered() {}, beingMet() {}, overture() {}, guideChosen() {}, cardOpened() {}, cardClosed() {}, rulito() {}, secret() {}, guided() {}, finish() {} };
     const startedAt = performance.now();
     const meter = measureFrames();
     const secs = (at = performance.now()) => Math.round((at - startedAt) / 100) / 10;
@@ -250,6 +250,14 @@ export const startWorldVisit = ({ from, touch, webgl, standalone = false, visit:
         notebook(tab, fresh, found, plants) {
             notebookOpens += 1;
             track('world_notebook_opened', { tab, fresh, fragments: found, plants });
+        },
+        // the overture of the first visit ended: skipped with a touch or seen whole, with sound or in silence, after how long
+        overture(skipped, sound, seconds) {
+            track('world_overture', { skipped, sound, seconds });
+        },
+        // one of the beings met for the first time ever (it comes into the notebook's score): which, and how many now
+        beingMet(being, beings) {
+            track('world_being_met', { being, beings });
         },
         // a kind of plant planted for the first time ever (it comes into the herbarium): which, and how many kinds now
         plantDiscovered(kind, kinds) {

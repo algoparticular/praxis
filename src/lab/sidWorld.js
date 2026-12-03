@@ -30,6 +30,8 @@ import labIcon from '../assets/icon/Lab.svg?raw';
 const URLS = import.meta.glob(['./arbol/*.webp', './suelo/*.webp', './anima/*.webp'], { eager: true, query: '?url', import: 'default' });
 // (the address of one of the pieces' pictures, in its own colours where it has them: for the herbarium's page)
 export const pieceUrl = (name) => URLS[`./suelo/${name}-colour.webp`] ?? URLS[`./anima/${name}-colour.webp`] ?? URLS[`./suelo/${name}.webp`];
+// (its line alone, the drawing's strokes as transparency: the notebook's score and the overture draw it in a being's colour)
+export const lineUrl = (name) => URLS[`./anima/${name}.webp`] ?? URLS[`./suelo/${name}.webp`];
 const PICTURES = {};
 if (typeof Image !== 'undefined') {
     for (const [file, url] of Object.entries(URLS)) {
