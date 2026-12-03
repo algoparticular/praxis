@@ -127,7 +127,7 @@
         border-radius: 50%;
         background: #FFFBE0;
         box-shadow: 0 0 10px 3px rgba(255, 246, 192, 0.9), 0 0 36px 10px rgba(230, 233, 115, 0.45), 0 0 90px 30px rgba(230, 233, 115, 0.12);
-        animation: breathe 4s ease-in-out infinite, arrive 2.4s ease-out both;
+        animation: breathe 4s ease-in-out infinite, arrive 2.4s ease-out backwards;   /* (no filter left once in: it cut its glow into a box) */
     }
 
     @keyframes breathe {
@@ -150,6 +150,7 @@
         margin: -48px 0 0 -48px;
         border-radius: 50%;
         border: 1.5px solid rgba(255, 246, 192, 0.7);
+        box-sizing: border-box;      /* (its border inside its 96 px, so it rings round the particle's very middle) */
         opacity: 0;
         transform: scale(0.15);
     }

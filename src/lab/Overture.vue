@@ -385,7 +385,7 @@ onBeforeUnmount(() => { timers.forEach(clearTimeout); clearTimeout(callTimer); f
     border-radius: 50%;
     background: #FFFBE0;
     box-shadow: 0 0 10px 3px rgba(255, 246, 192, 0.9), 0 0 36px 10px rgba(230, 233, 115, 0.45), 0 0 90px 30px rgba(230, 233, 115, 0.12);
-    animation: ov-breathe 4s ease-in-out infinite, ov-arrive 2.4s ease-out both;
+    animation: ov-breathe 4s ease-in-out infinite, ov-arrive 2.4s ease-out backwards;   /* (no filter left once in: it cut its glow into a box) */
 }
 @keyframes ov-breathe { 0%, 100% { transform: scale(0.85); } 45% { transform: scale(1.25); } }
 @keyframes ov-arrive { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: blur(0); } }
@@ -399,6 +399,7 @@ onBeforeUnmount(() => { timers.forEach(clearTimeout); clearTimeout(callTimer); f
     margin: -48px 0 0 -48px;
     border-radius: 50%;
     border: 1.5px solid rgba(255, 246, 192, 0.7);
+    box-sizing: border-box;      /* (its border inside its 96 px, so it rings round the particle's very middle) */
     opacity: 0;
     transform: scale(0.15);
 }
