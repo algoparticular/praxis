@@ -5,6 +5,7 @@
 // This system is a modern synthesis, not an ancient tradition (docs/teoria.md): it is told as how this world sounds.
 import { CHAKRA_COLORS } from '../data/chakraColors.js';
 import { chord } from '../audio/synth.js';
+import anima from './anima/anima.json';
 
 // The seven beings, one a note, from the root up (C4 to B4 as `midi`). How each is met in the world:
 // - Sporá is every plant and mushroom: met once something has been planted;
@@ -12,30 +13,47 @@ import { chord } from '../audio/synth.js';
 //   sidWorld.js's CRITTERS);
 // - Huit, the bird, is not in the world yet: a faint star until Juan draws him;
 // - Particular is Sid himself (LabSid.vue): known from the start.
-// `piece`: its line in src/lab/anima, drawn in its chakra's colour (lineUrl in sidWorld.js); Particular is Sid's own head.
+// `parts`: the pieces of its drawing in src/lab/anima, put together where Juan drew them (each its line, drawn in its
+// chakra's colour: lineUrl in sidWorld.js; `figure` below); Sporá is a little plant, Metta's lantern; Particular is
+// Sid's own head.
 export const BEINGS = [
-    { id: 'spora', letter: 'C', midi: 60, name: 'Sporá', piece: 'anShrooms',
+    { id: 'spora', letter: 'C', midi: 60, name: 'Sporá', parts: ['anLantern'],
         es: { note: 'Do', chakra: 'raíz', the: 'la raíz', motto: 'Recuperar el templo del cuerpo.' },
         en: { note: 'C', chakra: 'root', the: 'the root', motto: 'Reclaiming the temple of the body.' } },
-    { id: 'samas', letter: 'D', midi: 62, name: 'Samas', piece: 'samaBody', critter: 'samas',
+    { id: 'samas', letter: 'D', midi: 62, name: 'Samas', parts: ['samaStaff', 'samaBody', 'samaArms', 'samaFeet', 'samaMark', 'samaEyes'], critter: 'samas',
         es: { note: 'Re', chakra: 'sacro', the: 'el sacro', motto: 'Nadar en las aguas de la diferencia.' },
         en: { note: 'D', chakra: 'sacral', the: 'the sacral', motto: 'Swimming in the waters of difference.' } },
-    { id: 'katus', letter: 'E', midi: 64, name: 'Kätus', piece: 'catBody', critter: 'cat',
+    { id: 'katus', letter: 'E', midi: 64, name: 'Kätus', parts: ['catTail', 'catBody', 'catEyes'], critter: 'cat',
         es: { note: 'Mi', chakra: 'plexo solar', the: 'el plexo solar', motto: 'Abrirnos paso mediante el fuego para llegar al poder.' },
         en: { note: 'E', chakra: 'solar plexus', the: 'the solar plexus', motto: 'Making our way through fire to reach our power.' } },
-    { id: 'vulpes', letter: 'F', midi: 65, name: 'Vulpes', piece: 'foxBody', critter: 'fox',
+    { id: 'vulpes', letter: 'F', midi: 65, name: 'Vulpes', parts: ['foxTail', 'foxBody', 'foxEyes'], critter: 'fox',
         es: { note: 'Fa', chakra: 'corazón', the: 'el corazón', motto: 'Encontrar el equilibrio en el amor.' },
         en: { note: 'F', chakra: 'heart', the: 'the heart', motto: 'Finding balance in love.' } },
-    { id: 'aura', letter: 'G', midi: 67, name: 'Aura', piece: 'auraBell', critter: 'aura',
+    { id: 'aura', letter: 'G', midi: 67, name: 'Aura', parts: ['auraT1', 'auraT2', 'auraT3', 'auraT4', 'auraT5', 'auraT6', 'auraBell', 'auraEyes'], critter: 'aura',
         es: { note: 'Sol', chakra: 'garganta', the: 'la garganta', motto: 'Vibrar en la expresión.' },
         en: { note: 'G', chakra: 'throat', the: 'the throat', motto: 'Vibrating in expression.' } },
-    { id: 'huit', letter: 'A', midi: 69, name: 'Huit', piece: null,
+    { id: 'huit', letter: 'A', midi: 69, name: 'Huit', parts: null,
         es: { note: 'La', chakra: 'tercer ojo', the: 'el tercer ojo', motto: 'Visualizarnos interiormente.' },
         en: { note: 'A', chakra: 'third eye', the: 'the third eye', motto: 'Seeing ourselves within.' } },
-    { id: 'particular', letter: 'B', midi: 71, name: 'Particular', piece: null, sid: true,
+    { id: 'particular', letter: 'B', midi: 71, name: 'Particular', parts: null, sid: true,
         es: { note: 'Si', chakra: 'corona', the: 'la corona', motto: 'La apertura del misterio del cielo.' },
         en: { note: 'B', chakra: 'crown', the: 'the crown', motto: 'The opening of the mystery of the sky.' } },
 ].map((b, i) => ({ ...b, colour: CHAKRA_COLORS[i].light }));
+
+// A being's drawing put together: its pieces in the box round all of them (Juan's drawing has them in place, each with
+// its `box` in anima.json), as fractions of it, and how wide it is for its height: { aspect, w, h, parts: [{ name, left,
+// top, width, height }] } (w and h in px of the drawing)
+export function figure(b) {
+    if (!b?.parts) return null;
+    const boxes = b.parts.map((name) => [name, anima.pieces[name].box]);
+    const x0 = Math.min(...boxes.map(([, [x]]) => x)), y0 = Math.min(...boxes.map(([, [, y]]) => y));
+    const x1 = Math.max(...boxes.map(([, [x, , w]]) => x + w)), y1 = Math.max(...boxes.map(([, [, y, , h]]) => y + h));
+    const W = x1 - x0, H = y1 - y0;
+    return {
+        aspect: W / H, w: W, h: H,
+        parts: boxes.map(([name, [x, y, w, h]]) => ({ name, x: x - x0, y: y - y0, pw: w, ph: h, left: (x - x0) / W, top: (y - y0) / H, width: w / W, height: h / H })),
+    };
+}
 
 export const beingOfCritter = (critter) => BEINGS.find((b) => b.critter === critter) ?? null;
 

@@ -16,7 +16,7 @@ import { THOUGHTS, SPEAKS } from './thoughts.js';
 import { FRAGMENTS, PARAGRAPHS } from './story.js';
 import { HERBARIUM, kindOf } from './herbarium.js';
 import { CONSTELLATIONS } from './constellations.js';
-import { BEINGS, beingOfCritter, chordInfo } from './score.js';
+import { BEINGS, beingOfCritter, chordInfo, figure } from './score.js';
 import Overture from './Overture.vue';
 import Rulito from '../components/Rulito.vue';
 import SidHead from './house/SidHead.vue';
@@ -268,6 +268,9 @@ function singBeing(b) {
     story.being = b.id;
     play('garden', { midi: b.midi, level: 1 });
 }
+// each being's drawing put together from its pieces (figure in score.js), each piece its line in the being's colour
+const figOf = Object.fromEntries(BEINGS.map((b) => [b.id, figure(b)]));
+const partStyle = (p) => ({ left: `${p.left * 100}%`, top: `${p.top * 100}%`, width: `${p.width * 100}%`, height: `${p.height * 100}%`, '--line': `url(${lineUrl(p.name)})` });
 let chordTimers = [];
 function playChord(id) {
     story.chordSing.set(id, (story.chordSing.get(id) ?? 0) + 1);
@@ -2219,10 +2222,10 @@ onBeforeUnmount(() => {
                     <!-- the seven notes rising as a scale, each a being -->
                     <ul class="scale">
                         <li v-for="(b, i) in BEINGS" :key="b.id" :class="{ known: story.known.has(b.id), fresh: story.scoreNew.has(`b:${b.id}`), on: story.being === b.id }"
-                            :style="{ '--c': b.colour, '--i': i, ...(b.piece ? { '--line': `url(${lineUrl(b.piece)})` } : {}), animationDelay: `${300 + (story.scoreNew.get(`b:${b.id}`) ?? 0) * 350}ms` }"
+                            :style="{ '--c': b.colour, '--i': i, animationDelay: `${300 + (story.scoreNew.get(`b:${b.id}`) ?? 0) * 350}ms` }"
                             :aria-label="story.known.has(b.id) ? `${b[$i18n.locale === 'en' ? 'en' : 'es'].note}, ${b.name}` : '?'" @click.stop="singBeing(b)">
                             <span class="figure" :key="story.beingSing.get(b.id) ?? 0" :class="{ sing: story.beingSing.has(b.id) }">
-                                <span v-if="b.piece" class="line"></span>
+                                <span v-if="figOf[b.id]" class="line" :style="{ '--a': figOf[b.id].aspect }"><span v-for="p in figOf[b.id].parts" :key="p.name" class="part" :style="partStyle(p)"></span></span>
                                 <SidHead v-else-if="b.sid" class="head" :ink="b.colour" white="transparent" />
                             </span>
                             <span class="dot"></span>
@@ -3007,13 +3010,17 @@ canvas {
     transform-origin: 50% 100%;
 }
 .score .line {
+    position: relative;
     display: block;
-    width: min(44px, 90%);
-    height: 56px;
-    background: var(--c);
-    -webkit-mask: var(--line) center bottom / contain no-repeat;
-    mask: var(--line) center bottom / contain no-repeat;
+    width: min(95%, calc(56px * var(--a)));
+    aspect-ratio: var(--a);
     filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c) 55%, transparent));
+}
+.score .line .part {
+    position: absolute;
+    background: var(--c);
+    -webkit-mask: var(--line) center / 100% 100% no-repeat;
+    mask: var(--line) center / 100% 100% no-repeat;
 }
 .score .head { width: min(40px, 90%); height: 40px; }
 .score li:not(.known) .figure { opacity: 0; }

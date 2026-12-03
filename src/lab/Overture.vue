@@ -18,7 +18,7 @@ import { animate, stagger } from 'motion';
 import { play, soundOn, toggleSound } from '../composables/useSound.js';
 import { startStardust } from '../composables/useStardust.js';
 import { hasWebGL } from '../composables/useLayerStage.js';
-import { BEINGS, chordInfo, OVERTURE } from './score.js';
+import { BEINGS, chordInfo, figure, OVERTURE } from './score.js';
 import { lineUrl } from './sidWorld.js';
 import SidHead from './house/SidHead.vue';
 import sid from './sid/sid.json';
@@ -42,13 +42,22 @@ let finished = false, field = null;
 // The timeline, ms from the first touch
 const STEP = 550, FLY = 1100;
 const SEVEN = 3000, NOTE = (n) => SEVEN + 300 + n * STEP;
-const BEINGS_AT = NOTE(6) + FLY + 700, CHORD_AT = BEINGS_AT + 3200, OUT_AT = CHORD_AT + 3800, END = OUT_AT + 1900;
+const BEINGS_AT = NOTE(6) + FLY + 700, CHORD_AT = BEINGS_AT + 4400, OUT_AT = CHORD_AT + 3800, END = OUT_AT + 1900;
 const T = { begun: null, chord: new Set() };
 
 // where each light stands: a scale rising from left to right (fractions of the screen)
 const SPOT = BEINGS.map((b, i) => ({ x: 0.12 + i * (0.76 / 6), y: 0.6 - i * 0.032 }));
 const spot = (i) => ({ '--x': `${SPOT[i].x * 100}%`, '--y': `${SPOT[i].y * 100}%`, '--i': i });
-const mask = (b) => (b.piece ? { '--line': `url(${lineUrl(b.piece)})` } : {});
+// (without WebGL) a being's pieces as CSS: each its line as a mask, in its colour, where it goes in the drawing
+const figOf = Object.fromEntries(BEINGS.map((b) => [b.id, figure(b)]));
+// (as big as its dots are drawn, so the line lands on them: BEING_H tall, narrower where a phone has no room)
+const vw = ref(typeof window !== 'undefined' ? window.innerWidth : 390);
+const onResize = () => { vw.value = window.innerWidth; };
+function beingBox(b) {
+    const fig = figOf[b.id], wide = fig.w * BEING_H / fig.h, f = Math.min(1, (vw.value * 0.76 / 6 * 1.05) / wide);
+    return { width: `${wide * f}px`, height: `${BEING_H * f}px` };
+}
+const partStyle = (p) => ({ left: `${p.left * 100}%`, top: `${p.top * 100}%`, width: `${p.width * 100}%`, height: `${p.height * 100}%`, '--line': `url(${lineUrl(p.name)})` });
 
 // ---- the motes ----
 const ease = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2);
@@ -59,12 +68,13 @@ const TINTS = BEINGS.map((b) => rgb(b.colour));
 // each being's shape, as points round (0, 0) at the middle of its feet, in px of a being BEING_H tall
 const BEING_H = 92;
 const shapes = BEINGS.map(() => null);
-function sample(img) {
-    const h = BEING_H, w = Math.max(1, Math.round(img.naturalWidth * (h / img.naturalHeight)));
+// (its pieces drawn where they go, figure() in score.js, and every pixel of their lines read)
+function sample(fig, imgs) {
+    const k = BEING_H / fig.h, h = BEING_H, w = Math.max(1, Math.round(fig.w * k));
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
     const g = c.getContext('2d', { willReadFrequently: true });
-    g.drawImage(img, 0, 0, w, h);
+    fig.parts.forEach((p, i) => g.drawImage(imgs[i], p.x * k, p.y * k, p.pw * k, p.ph * k));
     const px = g.getImageData(0, 0, w, h).data, out = [];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3] > 110) out.push([x - w / 2, y - h]);
     return out;
@@ -98,15 +108,18 @@ function fitted(points) {
 function loadShapes() {
     BEINGS.forEach((b, n) => {
         if (b.sid) { shapes[n] = fitted(sidHead()); return; }
-        if (!b.piece) return;
-        const img = new Image();
-        img.onload = () => { shapes[n] = fitted(sample(img)); };
-        img.src = lineUrl(b.piece);
+        const fig = figure(b);
+        if (!fig) return;
+        Promise.all(fig.parts.map((p) => new Promise((ok, fail) => {
+            const img = new Image();
+            img.onload = () => ok(img); img.onerror = fail;
+            img.src = lineUrl(p.name);
+        }))).then((imgs) => { shapes[n] = Object.assign(fitted(sample(fig, imgs)), { line: true }); }).catch(() => {});
     });
 }
 
 function startMotes() {
-    const phone = window.innerWidth < 600, count = phone ? 1500 : 2100;
+    const phone = window.innerWidth < 600, count = phone ? 2100 : 2800;
     const motes = Array.from({ length: count }, (_, i) => {
         const a = Math.random() * Math.PI * 2;
         return {
@@ -142,13 +155,15 @@ function startMotes() {
                 tint = [CREAM[0] + (c[0] - CREAM[0]) * k1, CREAM[1] + (c[1] - CREAM[1]) * k1, CREAM[2] + (c[2] - CREAM[2]) * k1];
                 // and then into its being, drawn in dots
                 const shape = shapes[n];
-                const k2 = shape?.length ? ease(clamp((s - BEINGS_AT - n * 200 - m.late * 500) / 1500)) : 0;
+                const k2 = shape?.length ? ease(clamp((s - BEINGS_AT - n * 150 - m.late * 300) / 1300)) : 0;
                 if (k2 > 0) {
                     const [px, py] = shape[Math.floor(m.pick * shape.length)];
-                    const f = Math.min(1, (w * 0.76 / 6 * 0.95) / shape.width);
+                    const f = Math.min(1, (w * 0.76 / 6 * 1.05) / shape.width);   // (as beingBox)
                     const bx = lx + px * f, by = ly - 16 + py * f;
                     x += (bx - x) * k2; y += (by - y) * k2;
-                    size = m.size + (Math.max(1.9, m.size * 0.75) - m.size) * k2;
+                    // (once its line has come in over them, they stay as its sparkle)
+                    if (shape.line) alpha *= 1 - 0.45 * clamp((s - BEINGS_AT - 1300 - n * 150) / 900);
+                    size = m.size + (2 + 0.8 * m.r - m.size) * k2;
                     alpha = 0.85 + 0.15 * k2;
                 }
             }
@@ -231,9 +246,10 @@ function skip() { if (phase.value !== 'ask') finish(true); }
 function onKey(e) { if (e.key === 'Escape') { if (phase.value === 'ask') begin(soundOn.value); finish(true); } }
 onMounted(() => {
     window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize);
     if (gl) { loadShapes(); startMotes(); }
 });
-onBeforeUnmount(() => { timers.forEach(clearTimeout); field?.destroy(); window.removeEventListener('keydown', onKey); });
+onBeforeUnmount(() => { timers.forEach(clearTimeout); field?.destroy(); window.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); });
 </script>
 
 <template>
@@ -244,11 +260,9 @@ onBeforeUnmount(() => { timers.forEach(clearTimeout); field?.destroy(); window.r
             <p v-else-if="line >= 0 && phase !== 'out'" :key="line" class="ov-words"><span v-for="(w, k) in words($i18n.locale === 'en' ? OVERTURE.lines[line].en : OVERTURE.lines[line].es)" :key="k" class="w">{{ w }}</span></p>
         </Transition>
         <span v-if="!gl" class="ov-particle" aria-hidden="true"></span>
-        <div v-for="(b, i) in BEINGS" :key="b.id" :ref="(el) => { lightEls[i] = el; }" class="ov-light" :class="{ chord: inChord.has(b.id), landed: landed.has(b.id) }" :style="{ ...spot(i), '--c': b.colour, ...mask(b) }" aria-hidden="true">
-            <template v-if="!gl">
-                <span v-if="b.piece" class="ov-being"></span>
-                <SidHead v-else-if="b.sid" class="ov-head" :ink="b.colour" white="transparent" />
-            </template>
+        <div v-for="(b, i) in BEINGS" :key="b.id" :ref="(el) => { lightEls[i] = el; }" class="ov-light" :class="{ chord: inChord.has(b.id), landed: landed.has(b.id) }" :style="{ ...spot(i), '--c': b.colour }" aria-hidden="true">
+            <span v-if="figOf[b.id]" class="ov-being" :style="beingBox(b)"><span v-for="p in figOf[b.id].parts" :key="p.name" class="part" :style="partStyle(p)"></span></span>
+            <SidHead v-else-if="b.sid && !gl" class="ov-head" :ink="b.colour" white="transparent" />
             <span class="ov-dot"></span>
             <span class="ov-note">{{ $i18n.locale === 'en' ? b.en.note : b.es.note }}</span>
         </div>
@@ -360,14 +374,23 @@ onBeforeUnmount(() => { timers.forEach(clearTimeout); field?.destroy(); window.r
     transition: opacity 1.2s ease-out;
 }
 .ov-being {
-    background: var(--c);
-    -webkit-mask: var(--line) center bottom / contain no-repeat;
-    mask: var(--line) center bottom / contain no-repeat;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
     filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c) 60%, transparent));
+}
+.ov-being .part {
+    position: absolute;
+    background: var(--c);
+    -webkit-mask: var(--line) center / 100% 100% no-repeat;
+    mask: var(--line) center / 100% 100% no-repeat;
 }
 .ov-head { height: 40px; }
 .beings .ov-being, .beings .ov-head, .chord .ov-being, .chord .ov-head { opacity: 0.95; transition-delay: calc(var(--i) * 0.18s); }
 .chord .ov-light:not(.chord) .ov-being, .chord .ov-light:not(.chord) .ov-head { transition-delay: 0s; }
+/* (with the motes: its line comes in over the dots once they have drawn it) */
+.gl.beings .ov-being { opacity: 0.9; transition: opacity 1.4s ease-out; transition-delay: calc(1.3s + var(--i) * 0.15s); }
+.gl.chord .ov-being { opacity: 0.9; }
 
 .ov-ask {
     position: absolute;
