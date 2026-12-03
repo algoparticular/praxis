@@ -20,6 +20,7 @@ import { BEINGS, beingOfCritter, chordInfo, figure } from './score.js';
 import Overture from './Overture.vue';
 import Rulito from '../components/Rulito.vue';
 import SidHead from './house/SidHead.vue';
+import SidFigure from './sid/SidFigure.vue';
 import { play, setCardChord, setHush, vibrate } from '../composables/useSound.js';
 import { chordFor } from '../data/cardChords.js';
 import { chordColors } from '../data/chordColors.js';
@@ -2226,7 +2227,7 @@ onBeforeUnmount(() => {
                             :aria-label="story.known.has(b.id) ? `${b[$i18n.locale === 'en' ? 'en' : 'es'].note}, ${b.name}` : '?'" @click.stop="singBeing(b)">
                             <span class="figure" :key="story.beingSing.get(b.id) ?? 0" :class="{ sing: story.beingSing.has(b.id) }">
                                 <span v-if="figOf[b.id]" class="line" :style="{ '--a': figOf[b.id].aspect }"><span v-for="p in figOf[b.id].parts" :key="p.name" class="part" :style="partStyle(p)"></span></span>
-                                <SidHead v-else-if="b.sid" class="head" :ink="b.colour" white="transparent" />
+                                <span v-else-if="b.sid" class="line sid"><SidFigure :colour="b.colour" /></span>
                             </span>
                             <span class="dot"></span>
                             <span class="note">{{ b[$i18n.locale === 'en' ? 'en' : 'es'].note }}</span>
@@ -3022,7 +3023,7 @@ canvas {
     -webkit-mask: var(--line) center / 100% 100% no-repeat;
     mask: var(--line) center / 100% 100% no-repeat;
 }
-.score .head { width: min(40px, 90%); height: 40px; }
+.score .line.sid { width: auto; height: 56px; aspect-ratio: auto; }
 .score li:not(.known) .figure { opacity: 0; }
 .score .dot {
     width: 13px;

@@ -14,10 +14,10 @@ import anima from './anima/anima.json';
 // - Huit, the bird, is not in the world yet: a faint star until Juan draws him;
 // - Particular is Sid himself (LabSid.vue): known from the start.
 // `parts`: the pieces of its drawing in src/lab/anima, put together where Juan drew them (each its line, drawn in its
-// chakra's colour: lineUrl in sidWorld.js; `figure` below); Sporá is a little plant, Metta's lantern; Particular is
-// Sid's own head.
+// chakra's colour: lineUrl in sidWorld.js; `figure` below); Sporá is a little plant, Ciclos's little tree; Particular is
+// Sid himself, whole (sid/figure.js).
 export const BEINGS = [
-    { id: 'spora', letter: 'C', midi: 60, name: 'Sporá', parts: ['anLantern'],
+    { id: 'spora', letter: 'C', midi: 60, name: 'Sporá', parts: ['anTree'],
         es: { note: 'Do', chakra: 'raíz', the: 'la raíz', motto: 'Recuperar el templo del cuerpo.' },
         en: { note: 'C', chakra: 'root', the: 'the root', motto: 'Reclaiming the temple of the body.' } },
     { id: 'samas', letter: 'D', midi: 62, name: 'Samas', parts: ['samaStaff', 'samaBody', 'samaArms', 'samaFeet', 'samaMark', 'samaEyes'], critter: 'samas',
@@ -91,11 +91,9 @@ export function chordInfo(name) {
     };
 }
 
-// The overture's words, written by hand one after another (a draft: Belén and Juan have the last word on them)
+// The overture's words, written by hand one after another (the first as the landing's; the rest a draft: Belén and Juan
+// have the last word on them)
 export const OVERTURE = {
-    ask: { es: 'Este mundo suena.', en: 'This world sounds.' },
-    listen: { es: 'Escuchar', en: 'Listen' },
-    silent: { es: 'En silencio', en: 'In silence' },
     lines: [
         { es: 'Todo partió de una partícula.', en: 'Everything began with a particle.' },
         { es: 'Cada partícula, una nota.', en: 'Each particle, a note.' },
