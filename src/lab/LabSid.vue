@@ -872,6 +872,7 @@ const world = createWorld({
     // found, the next one is written. The first is near where he starts, in sight (FIRST_MARK), until one is found
     marks: { found: memory.marks, open: () => !firstVisit, first: memory.fragments.length ? null : FIRST_MARK },
     firstSeed: firstVisit ? { ...FIRST_SEED } : null,
+    order: memory.order,
     // (each mark gives a fragment still hidden, at random: the story is found out of order)
     onMark: () => {
         const left = FRAGMENTS.map((f, i) => i).filter((i) => !memory.fragments.includes(i));
@@ -1204,8 +1205,16 @@ async function keepAwake(on) {
 }
 // Whoever was in the world goes back into it if the phone closes the app in the background (router/index.js): it is
 // written while the world is open and as the page is hidden, and cleared when one walks out of the world in the app
+// Where he is, kept with the world (memory.where): every few seconds, as the page is hidden and as it is left, so the next
+// visit starts there (Sid, not the Samas he may be playing)
+function keepWhere() {
+    if (!Number.isFinite(state.x) || !Number.isFinite(state.d)) return;
+    memory.where = { x: Math.round(state.x), d: Math.round(state.d) };
+    saveMemory(memory);
+}
+let whereTimer = 0;
 function onVisibility() {
-    if (document.visibilityState === 'hidden') { try { localStorage.setItem(WORLD_RESUME, String(Date.now())); } catch { /* (not kept) */ } }
+    if (document.visibilityState === 'hidden') { keepWhere(); try { localStorage.setItem(WORLD_RESUME, String(Date.now())); } catch { /* (not kept) */ } }
     else if (ui.sitting) keepAwake(true);
 }
 function sit(on = !ui.sitting, minutes = null) {
@@ -1272,7 +1281,8 @@ function resize() {
     view.horizon0 = ui.touch ? 0.25 : 0.26;    // where the horizon is on the screen (high: little sky, but enough for the sun and
                                                // the moon to cross it clear of the clock), and looking up
     lookAt();
-    if (!was) { state.x = START_X; state.cam = state.x; state.camD = -follow(); }     // (he starts a short walk before the first place, which is ahead on his way)
+    // (he starts a short walk before the first place, which is ahead on his way; on later visits, where he was left)
+    if (!was) { const at = !firstVisit && memory.where; state.x = at ? at.x : START_X; state.d = at ? at.d : 0; state.cam = state.x; state.camD = state.d - follow(); }
     skyHeight();
 }
 // How far in front of him the camera stands (in depth): it keeps him a little below the middle of the screen. The starry night behind the drawing goes down to the horizon, which stays
@@ -2137,6 +2147,9 @@ onMounted(() => {
     stars = createStarField(starCanvas.value, starBox.value, { pace: () => state.pace, onShoot: () => { if (world.night() > 0.5 && !ui.guide) play('star'); starFell(); } });
     raf = requestAnimationFrame(loop);
     if (!overture.on) { scheduleHint(); tell('intro', 1400); }
+    // (the map of the worlds, kept from now on; and where he is, every few seconds)
+    memory.order = world.order(); saveMemory(memory);
+    whereTimer = setInterval(keepWhere, 5000);
     if (new URLSearchParams(window.location.search).has('casa')) enterHouse(true);
     // where they came from: the page before this one in the app (the landing's labyrinth), or nothing (a link)
     const back = window.history.state?.back;
@@ -2154,6 +2167,7 @@ onBeforeUnmount(() => {
     document.removeEventListener('visibilitychange', onVisibility);
     keepAwake(false);
     try { localStorage.removeItem(WORLD_RESUME); } catch { /* (nothing kept) */ }
+    keepWhere(); clearInterval(whereTimer);
     gone = true; clearTimeout(noteHold); clearTimeout(noteCallTimer); clearTimeout(hintTimer); clearTimeout(callTimer); clearTimeout(storyTimer); clearTimeout(pressTimer); clearTimeout(peekTimer); clearTimeout(state.figure);
     endGuide(false);
     stars?.destroy();

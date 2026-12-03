@@ -10,12 +10,14 @@
 // story's own page has shown (the others found are painted in the next time it opens, LabSid.vue); `herbSeen`: the
 // kinds of plant the herbarium has shown in colour (herbarium.js; one planted since comes in the next time); `met`:
 // the kinds of Juan's characters that have spoken to him (each a being and a note of the score, score.js); `chords`: the
-// cards of the zones he has walked in, whose chords the score keeps; `scoreSeen`: what the score has shown.
+// cards of the zones he has walked in, whose chords the score keeps; `scoreSeen`: what the score has shown; `order`: the
+// map of the worlds (their cards in order), drawn on the first visit and kept; `where`: where Sid was when the world was
+// left ({ x, d }), where the next visit starts.
 const KEY = 'lab.sid.world';
 const MAX_PLANTED = 300;
 
 export function loadMemory() {
-    const fresh = { v: 1, visits: 0, seeds: [], planted: [], learned: {}, marks: [], fragments: [], thoughts: {}, storySeen: [], herbSeen: [], met: [], chords: [], scoreSeen: [] };
+    const fresh = { v: 1, visits: 0, seeds: [], planted: [], learned: {}, marks: [], fragments: [], thoughts: {}, storySeen: [], herbSeen: [], met: [], chords: [], scoreSeen: [], order: null, where: null };
     try {
         const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
         if (!saved || saved.v !== 1) return fresh;
@@ -36,6 +38,8 @@ export function loadMemory() {
             met: Array.isArray(saved.met) ? saved.met.filter((m) => typeof m === 'string') : [],
             chords: Array.isArray(saved.chords) ? saved.chords.filter(Number.isInteger) : [],
             scoreSeen: Array.isArray(saved.scoreSeen) ? saved.scoreSeen.filter((k) => typeof k === 'string') : [],
+            order: Array.isArray(saved.order) && saved.order.every((c) => typeof c === 'string') ? saved.order : null,
+            where: saved.where && Number.isFinite(saved.where.x) && Number.isFinite(saved.where.d) ? { x: saved.where.x, d: saved.where.d } : null,
         };
     } catch {
         return fresh;

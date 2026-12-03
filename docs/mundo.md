@@ -30,7 +30,7 @@ Está en `/sid` y en la app se llama "Sid" (hasta el 20 de noviembre de 2026 fue
 ## Los sistemas
 
 ### Zonas y lugares
-Siete zonas, una por carta. Cada una cambia todo: la tinta, el cielo de día y de noche, el suelo, el sol, las plantas y la música, que toma el acorde de su carta. Son una grilla a lo ancho y hacia el fondo, cada carta una vez por fila y por columna; siete zonas después, para cualquier lado, se vuelve al mismo lugar. El orden se sortea en cada visita, pero cada mundo tiene siempre el mismo paisaje.
+Siete zonas, una por carta. Cada una cambia todo: la tinta, el cielo de día y de noche, el suelo, el sol, las plantas y la música, que toma el acorde de su carta. Son una grilla a lo ancho y hacia el fondo, cada carta una vez por fila y por columna; siete zonas después, para cualquier lado, se vuelve al mismo lugar. El orden se sortea en la primera visita y después queda (`memory.order`), y cada visita arranca donde quedó Sid la anterior (`memory.where`): el mundo se encuentra como se lo dejó. Cada mundo tiene siempre el mismo paisaje.
 
 En el medio de cada zona hay un lugar armado con las capas de su carta y sus personajes, que están quietos en tinta y, cuando llega Sid, se colorean y se animan cada uno a su manera, lo miran y saltan. Al alejarse vuelven a la tinta.
 
