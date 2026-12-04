@@ -524,10 +524,10 @@ const HOGAR_RING = (() => {
         const clump = [[0, 0, 1.25], [-0.13, 25, 0.65], [0.12, -20, 0.8]].slice(0, 2 + (n % 2));
         for (const [da, dr, k] of clump) {
             const b = a + da, rr = 1 + (dr + (rnd() - 0.5) * 50) / 600, size = k * front * (0.85 + rnd() * 0.3);
-            out.push([`hgShroom${'BAC'[Math.floor(rnd() * 3)]}`, Math.cos(b) * 640 * rr, 160 + Math.sin(b) * 150 * rr, rnd() < 0.5 ? size : -size, 0.12]);
+            out.push([`hgShroom${'BAC'[Math.floor(rnd() * 3)]}`, Math.cos(b) * 720 * rr, 160 + Math.sin(b) * 170 * rr, rnd() < 0.5 ? size : -size, 0.12]);
         }
     }
-    out.push(['hgLarva', 330, 70, 1.4, 0.15]);
+    out.push(['hgLarva', 380, 60, 1.4, 0.15]);
     return out;
 })();
 const PLACES = [
@@ -538,9 +538,9 @@ const PLACES = [
     // lower in front, so the lagoon is seen), and its larva standing at its edge (shallow in depth: the world's floor
     // is seen stretched in depth, so lying round it would look stood up; as flat as its streaks, it lies)
     { card: 'hogar', kind: 'cell', id: 25, dd: 0, reach: 900,
-        lake: [0, 160, 560, 95], lakeColours: { water: [126, 94, 118], shore: [158, 124, 152], deep: [112, 82, 106], waves: null },
+        lake: [0, 160, 640, 115], lakeColours: { water: [126, 94, 118], shore: [158, 124, 152], deep: [112, 82, 106], waves: null },
         inside: 'hgInside', antennae: 9,
-        garden: HOGAR_RING, block: { dd: 160, r: 600, rd: 130 }, sit: 300, clear: { w: 780, front: 80, back: 420 } },
+        garden: HOGAR_RING, block: { dd: 160, r: 680, rd: 150 }, sit: 300, clear: { w: 860, front: 80, back: 440 } },
     // Re, Khanti: the sign in its great flask, floating in the middle, and the nine corked flasks round it, each with what
     // lives in it, where the card has them (its top far back, its bottom in front: the card is the network seen from
     // above); anchor: the foot of the great flask
@@ -1919,8 +1919,12 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             // (what floats in it, lying on it as the floor is seen there, turning slowly: Hogar's, what is in a cell)
             const inside = item.garden.P.inside;
             if (inside) {
-                const [, , iw, ih] = boxOf(inside), k = rx * 1.45 / iw, flat = Math.min(1, 1.7 * (fr + bk) / (2 * rx * 0.9));   // (less flat than the water: they are small)
-                c.save(); c.translate(0, (fr - bk) * 0.3); c.scale(1, flat); c.rotate(time * 0.03 * (0.3 + 0.7 * col));
+                // (fitted inside its deepest water, never over its shore: as big as fits across and as deep as it lies;
+                // drifting a little to and fro, never turning, so it never comes out of it)
+                const [, , iw, ih] = boxOf(inside), fy = Math.min(1, 1.4 * (fr + bk) / (2 * rx * 0.9));
+                const k = Math.min(rx * 0.9 * 0.62 * 2 / iw, (fr + bk) * 0.95 * 0.62 / (ih * fy));
+                const drift = rx * 0.04 * Math.sin(time * 0.2) * (0.3 + 0.7 * col);
+                c.save(); c.translate(drift, (fr - bk) * 0.475); c.scale(1, fy);
                 // (in a light lilac over the water, so they show on it)
                 const marks = tint(inside, mixRgb(screen.ink, [222, 190, 216], col));
                 if (marks) c.drawImage(marks, -iw * k / 2, -ih * k / 2, iw * k, ih * k);
