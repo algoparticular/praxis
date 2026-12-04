@@ -538,7 +538,7 @@ const PLACES = [
     // lower in front, so the lagoon is seen), and its larva standing at its edge (shallow in depth: the world's floor
     // is seen stretched in depth, so lying round it would look stood up; as flat as its streaks, it lies)
     { card: 'hogar', kind: 'cell', id: 25, dd: 0, reach: 900,
-        lake: [0, 160, 560, 95], lakeColours: { water: [126, 94, 118], shore: [158, 124, 152], deep: [112, 82, 106], waves: [[92, 36, 64], [255, 196, 160]] },
+        lake: [0, 160, 560, 95], lakeColours: { water: [126, 94, 118], shore: [158, 124, 152], deep: [112, 82, 106], waves: null },
         inside: 'hgInside', antennae: 9,
         garden: HOGAR_RING, block: { dd: 160, r: 600, rd: 130 }, sit: 300, clear: { w: 780, front: 80, back: 420 } },
     // Re, Khanti: the sign in its great flask, floating in the middle, and the nine corked flasks round it, each with what
@@ -1919,12 +1919,15 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             // (what floats in it, lying on it as the floor is seen there, turning slowly: Hogar's, what is in a cell)
             const inside = item.garden.P.inside;
             if (inside) {
-                const [, , iw, ih] = boxOf(inside), k = rx * 1.25 / iw, flat = (fr + bk) / (2 * rx * 0.9);
+                const [, , iw, ih] = boxOf(inside), k = rx * 1.45 / iw, flat = Math.min(1, 1.7 * (fr + bk) / (2 * rx * 0.9));   // (less flat than the water: they are small)
                 c.save(); c.translate(0, (fr - bk) * 0.3); c.scale(1, flat); c.rotate(time * 0.03 * (0.3 + 0.7 * col));
-                piece(c, inside, -iw * k / 2, -ih * k / 2, k, item.P, col, true);
+                // (in a light lilac over the water, so they show on it)
+                const marks = tint(inside, mixRgb(screen.ink, [222, 190, 216], col));
+                if (marks) c.drawImage(marks, -iw * k / 2, -ih * k / 2, iw * k, ih * k);
                 c.restore();
             }
-            for (let n = 0; n < 9; n++) {
+            // (its little waves; none on Hogar's, where only what is in a cell floats)
+            for (let n = 0; n < (LC.waves ? 9 : 0); n++) {
                 const a = n * 2.39996 + item.phase, rr = 0.25 + 0.5 * ((n * 0.618 + 0.3) % 1), drift = Math.sin(time * 0.35 + n) * rx * 0.06;
                 const sin = Math.sin(a), wx = Math.cos(a) * rx * 0.62 * rr + drift, wy = sin * (sin > 0 ? fr : bk) * 0.62 * rr;
                 const k = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * 0.7 + n * 1.3)), len = 26 + (n % 3) * 10;
