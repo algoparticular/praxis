@@ -181,8 +181,12 @@ const PIECES = {
         [`saCloud${i}`, { from: 'sacca/clouds', crop: [ax, ay, w, h], unit: 1.1, inside: 'colour', dark: 90 }])),
     // Pañña: the green being meditating (on its stool), the bed of mushrooms in front of it, its two lamps (the stems
     // with a light at their end, rising from its lower corners) and its fan-like leaves, stood up (its own pieces)
-    // (its dark branches as a bush: the bottom-left corner of its frame with its mirror, so they spread from one foot)
-    pnBush: { from: 'panna/corner-bl', mirror: true, unit: 1.5, inside: 'none' },
+    // (its dark branches, the bottom corners of its frame, each standing as it grows from its corner; and the two
+    // stalks hanging from its top corners turned upside down, `flipV`, so they rise from the ground as the others do)
+    pnSpruceL: { compose: [['panna/corner-bl', 0, 1454, false, 760, 706]], canvas: [0, 1454, 760, 706], fade: 0.12, unit: 0.8, inside: 'none' },
+    pnSpruceR: { compose: [['panna/corner-br', 1522, 1576, false, 638, 584]], canvas: [1522, 1576, 638, 584], fade: 0.12, unit: 0.8, inside: 'none' },
+    pnLampTL: { compose: [['panna/stem-tl', 0, 0, false, 643, 496]], canvas: [0, 0, 643, 496], flipV: true, unit: 0.8, inside: 'none' },
+    pnLampTR: { compose: [['panna/stem-tr', 1633, 0, false, 527, 576]], canvas: [1633, 0, 527, 576], flipV: true, unit: 0.8, inside: 'none' },
     pnBed: { compose: [['panna/mush-stems', 243, 2014, false, 1652, 146], ['panna/mush-caps', 240, 1887, false, 1668, 261], ['panna/mush-shade', 279, 1984, false, 1478, 167],
         ['panna/mush-outline', 184, 1880, false, 1740, 280]], canvas: [184, 1880, 1740, 280], fade: 0.05, unit: 0.8, inside: 'colour', dark: 70 },
     pnLampL: { compose: [['panna/stem-bl', 0, 1490, false, 604, 670]], canvas: [0, 1490, 604, 670], unit: 0.8, inside: 'none' },
@@ -273,6 +277,7 @@ for (const [name, piece] of Object.entries(PIECES)) {
         img = sharp(await sharp({ create: { width: m.width * 2, height: m.height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
             .composite([{ input: await sharp(half).flop().toBuffer(), left: 0, top: 0 }, { input: half, left: m.width, top: 0 }]).png().toBuffer());
     }
+    if (piece.flipV) img = sharp(await img.flip().png().toBuffer());
     if (piece.crop) img = img.extract({ left: piece.crop[0], top: piece.crop[1], width: piece.crop[2], height: piece.crop[3] });
     // (turned, so a piece drawn lying along a side of its card stands on the ground: Pañña's leaves)
     if (piece.rotate) img = sharp(await img.rotate(piece.rotate).png().toBuffer());

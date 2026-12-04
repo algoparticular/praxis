@@ -532,7 +532,7 @@ const HOGAR_RING = (() => {
 // (how many plants of Viriya's ring a second its staff lights: a flame flies to each and it catches)
 const KINDLE_PACE = 0.55;
 // (where a piece has a little light, as Pañña's stalks: across and down its box, 0..1)
-const LIGHTS = { pnLampL: [0.955, 0.045], pnLampR: [0.04, 0.045] };
+const LIGHTS = { pnLampL: [0.955, 0.045], pnLampR: [0.04, 0.045], pnLampTL: [0.91, 0.09], pnLampTR: [0.09, 0.07] };
 // (how much bigger than its piece the staff stands in the middle of the clearing: its spiral over his head as he sits)
 const STAFF_K = 1.4;
 // Viriya's clearing: its three pink cacti and its three dark plants in a ring round the staff, open in front (where he
@@ -585,9 +585,11 @@ const PLACES = [
     // its green leaves, round an open middle where he sits; as he meditates there a thread of golden dots comes down
     // from the sun (by night the moon) to his third eye, as in its card (drawn by LabSid.vue: `drawWisdom`)
     { card: 'panna', kind: 'grove', id: 3, dd: 0, reach: 1000,
-        garden: [['pnBed', 0, 330, 1.25, 0], ['pnLampL', -560, 120, 1.25, 0.12], ['pnLampR', 600, 170, 1.2, 0.12], ['pnLampR', -330, 420, -0.95, 0.12],
-            ['pnLampL', 360, 450, -0.9, 0.12], ['pnBush', -980, 280, 1, 0.1], ['pnBush', 1000, 320, -0.95, 0.1],
-            ['pnLeaf1', -780, -20, 1.1, 0.4], ['pnLeaf3', 800, 10, -1.1, 0.4]],
+        // (each as the card draws it, none mirrored: the stalks of its bottom corners and of its top ones, turned up,
+        // all bending in towards the middle, its branches of the corners at the sides)
+        garden: [['pnBed', 0, 330, 1.25, 0], ['pnLampL', -620, 140, 1.2, 0.12], ['pnLampR', 640, 180, 1.2, 0.12], ['pnLampTL', -330, 440, 1, 0.12],
+            ['pnLampTR', 360, 460, 1, 0.12], ['pnSpruceL', -820, 260, 1.15, 0.1], ['pnSpruceR', 840, 290, 1.15, 0.1],
+            ['pnLeaf1', -560, -60, 1, 0.4], ['pnLeaf2', 590, -30, 1, 0.4]],
         block: { r: 1, rd: 1 }, sit: 480, clear: { w: 1500, front: 600, back: 700 } },
     // Si, Vipassana: its card has no pictures (its scene draws its cells in code, useVipassanaField.js): a few of its
     // cells floating over the ground, each with its nucleus and what floats in it, slowly turning about a helix of pink
