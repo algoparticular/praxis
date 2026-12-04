@@ -80,7 +80,9 @@ const outward = (t) => 1 - Math.pow(1 - t, 4);
 
 // `pace` (optional, 0..1): how fast its time goes now (the puppet lab slows its sky almost to a stop while Sid meditates)
 // `held`: the sky waits empty, with no shooting stars, until `bang()`
-export function createStarField(canvas, container, { shootingEvery = [3, 7], shooting: withShooting = true, onShoot, pace = () => 1, held = false } = {}) {
+// `shown` (optional): whether it can be seen now; while it cannot (Sid's world by day, where the night is faded out) it
+// draws nothing and its time waits, so a sky nobody sees does not cost the phone a frame
+export function createStarField(canvas, container, { shootingEvery = [3, 7], shooting: withShooting = true, onShoot, pace = () => 1, held = false, shown = () => true } = {}) {
     const ctx = canvas.getContext('2d');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -319,6 +321,7 @@ export function createStarField(canvas, container, { shootingEvery = [3, 7], sho
     const frame = (now) => {
         raf = requestAnimationFrame(frame);
         const time = now / 1000;
+        if (!shown()) { last = time; return; }
         const real = Math.min(time - last, 0.25);    // the time that really went by (a hidden tab is paused)
         const p = Math.max(0, Math.min(1, pace()));
         const dt = Math.min(real, 0.05) * p;

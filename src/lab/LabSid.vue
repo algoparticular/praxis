@@ -586,6 +586,7 @@ function newPlants(seed, kinds) {
     return names.length ? names : null;
 }
 const canvas = ref(null);
+let nightShown = true;   // (the starry night can be seen: by day it is faded out and does not draw, useStarField's `shown`)
 const nightSky = ref(null), starBox = ref(null), starCanvas = ref(null);   // the cards' starry night, behind the drawing (useStarField.js)
 let stars = null;
 // Sitting in lotus at a zone's special place (under the crown of her tree, by the two embracing, the pond, the
@@ -1769,6 +1770,7 @@ function draw() {
     INK = world.ink(); FILL = world.white();
     const dark = world.night(), under = world.nightColour();
     nightSky.value.style.opacity = dark.toFixed(3);
+    nightShown = dark > 0.005;
     if (nightSky.value.style.backgroundColor !== under) nightSky.value.style.backgroundColor = under;
     document.body.classList.toggle('lab-night', dark > 0.55);
     // (the page under the drawing in the sky's colour at the top: the browser's bar takes it from there, topColour.js)
@@ -2017,7 +2019,7 @@ onMounted(() => {
     for (const ms of [400, 1500]) setTimeout(() => { if (!gone && safeTop() !== Math.round(view.top)) resize(); }, ms);
     window.addEventListener('resize', resize);
     // (a shooting star that passes near sounds, as in the app's other night skies; only when the night is out)
-    stars = createStarField(starCanvas.value, starBox.value, { pace: () => state.pace, onShoot: () => { if (world.night() > 0.5 && !ui.guide) play('star'); starFell(); } });
+    stars = createStarField(starCanvas.value, starBox.value, { pace: () => state.pace, shown: () => nightShown, onShoot: () => { if (world.night() > 0.5 && !ui.guide) play('star'); starFell(); } });
     raf = requestAnimationFrame(loop);
     scheduleHint();
     tell('intro', 1400);
