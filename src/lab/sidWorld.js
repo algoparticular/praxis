@@ -596,11 +596,13 @@ const PLACES = [
             ['fern', -900, 100, 1.1, 0.5], ['fern', 940, 140, -1.05, 0.5], ['fernSmall', -580, 405, 1, 0.6], ['fernSmall', 570, 425, -1, 0.6],
             ['fernLow', -1080, 260, 1, 0.5], ['fernLow', -180, 520, -0.9, 0.5], ['fernLow', 1100, 300, -1, 0.5], ['fernSmall', 160, 540, 0.85, 0.6]],
         inked: ['fern', 'fernLow', 'fernSmall'], block: { r: 1, rd: 1 }, sit: 480, clear: { w: 1500, front: 600, back: 700 } },
-    // Si, Vipassana: its card has no pictures (its scene draws its cells in code, useVipassanaField.js): a few of its
-    // cells floating over the ground, each with its nucleus and what floats in it, slowly turning about a helix of pink
-    // dots rising to the sky (all drawn in code)
-    { card: 'vipassana', kind: 'cells', id: 31, dd: 0, reach: 800,
-        block: { r: 160, rd: 90 }, sit: 340, clear: { w: 1000, front: 480, back: 600 } },
+    // Si, Vipassana: its cells floating round an open middle, each at its own height and depth, drifting (its garden:
+    // the pictures its scene uses, vpCell0..2, always in their colours, `vivid`), and specks of the liquid round them;
+    // as he meditates there a helix of pink dots rises from his head, as in its card (LabSid.vue: `drawWisdom`)
+    { card: 'vipassana', kind: 'cells', id: 31, dd: 0, reach: 1000,
+        garden: [['vpCell0', -560, 80, 1.5, 0, 200], ['vpCell1', 600, 160, 1.35, 0, 140], ['vpCell2', -260, 460, 1.2, 0, 520],
+            ['vpCell0', 420, 540, -1, 0, 620], ['vpCell2', 900, -60, -1.1, 0, 90], ['vpCell1', -920, 320, -1, 0, 120]],
+        vivid: ['vpCell0', 'vpCell1', 'vpCell2'], block: { r: 1, rd: 1 }, sit: 480, clear: { w: 1300, front: 500, back: 650 } },
     // (her tree, Ciclos's place, rests with Ciclos for now)
     { card: 'ciclos', kind: 'tree', id: 15, dd: 0 },
     { card: 'metta', kind: 'nest', id: 8, dd: 0, reach: 1100, anchor: [1082, 1729], depthK: 1.1,
@@ -819,7 +821,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 const bx = x + dx, bd = d + dd;
                 if (bx < index * STRETCH || bx >= (index + 1) * STRETCH || row !== Math.floor((bd - PATCH_OFF) / PATCH)) return;
                 add({ kind: 'piece', name, x: bx, d: bd, scale: Math.abs(scale), flip: Math.sign(scale), sway, role: sway ? 'plant' : 'stone', pick: r(),
-                    garden: { x, d, P }, high, squash, ...(P.kindle ? { ring: n } : {}), ...(P.inked?.includes(name) ? { inked: true } : {}) });
+                    garden: { x, d, P }, high, squash, ...(P.kindle ? { ring: n } : {}), ...(P.inked?.includes(name) ? { inked: true } : {}), ...(P.vivid?.includes(name) ? { vivid: true } : {}) });
             });
         }
         // a lake by a place, lying on the ground (in the stretch and the row its middle falls in), part of it as its garden is
@@ -1510,7 +1512,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         // (the colours it takes are those of the zone where it stands, worked out once)
         item.zone ??= zonesAt(item.x, item.d);
         item.P ??= colourOf(item.zone, item.role, item.pick);
-        const col = item.inked ? 0 : colour.get(item.id) ?? 0, P = item.P, line = mixRgb(screen.ink, P.line ?? P.ink, col * 0.8);
+        const col = item.inked ? 0 : item.vivid ? 1 : colour.get(item.id) ?? 0, P = item.P, line = mixRgb(screen.ink, P.line ?? P.ink, col * 0.8);
         // the marks of the ground (its grass, its stipple) are in its detail colour: yellow by day, mustard by night
         const mark_ = item.kind === 'tick' || item.kind === 'stipple' ? mixRgb(detailRgb(), P.line ?? P.ink, col * 0.8) : line;
         const l = life.get(item.id);
@@ -1903,32 +1905,15 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 // (Pañña's: all of it is its plants round him; the middle glows softly as he meditates there)
                 halo(0, -200, 520, [255, 228, 125], 0.25 * g);
             } else if (P.kind === 'cells') {
-                // Vipassana's cells, drawn in code as its scene draws them: three floating over the ground, each a
-                // membrane round a nucleus and a few things floating in it, slowly going round a helix of pink dots that
-                // rises to the sky; as he meditates by it they glow and go round more slowly
-                const live = col, ink = line, pink = [255, 111, 168];
-                const CELLS = [[[157, 216, 240], 210, 0], [[205, 221, 213], 170, 2.1], [[184, 176, 224], 140, 4.2]];
-                const spin = time * (0.12 - 0.07 * g) * (0.3 + 0.7 * live);
-                halo(0, -500, 560 + 260 * g, pink, 0.12 * live + 0.35 * g);
-                for (let n = 0; n < 90; n++) {
-                    const k = n / 90, a = k * Math.PI * 7 + time * 0.6 * live, y = -60 - k * 1250;
-                    const al = (0.35 + 0.5 * g) * (0.3 + 0.7 * live) * (1 - k * 0.5) * (0.6 + 0.4 * Math.sin(time * 3 + n));
-                    c.fillStyle = `rgba(${pink.join(',')},${al})`; c.beginPath(); c.arc(Math.cos(a) * 150, y + Math.sin(a) * 30, 8, 0, Math.PI * 2); c.fill();
+                // (Vipassana's: its cells float round him, its garden; here only the specks of its liquid, drifting and
+                // rising slowly round the middle, out of focus, and a soft pink light as he meditates there)
+                halo(0, -400, 700, [255, 140, 190], 0.25 * g);
+                for (let n = 0; n < 26; n++) {
+                    const t = (time * (0.02 + 0.01 * (n % 3)) + n * 0.137) % 1, x = Math.sin(n * 2.4 + time * 0.1) * (500 + (n % 5) * 140);
+                    const y = -80 - t * 1300, a = Math.sin(Math.PI * t) * (0.25 + 0.35 * col), r = 6 + (n % 4) * 5;
+                    const rgb = [[143, 232, 242], [217, 199, 245], [255, 107, 214]][n % 3];
+                    halo(x, y, r * 2.2, rgb, a);
                 }
-                for (const [rgb, r, ph] of CELLS) {
-                    const a = spin + ph, x = Math.cos(a) * 420, y = -400 - 130 * Math.sin(a * 1.3 + ph) - 80 * Math.sin(time * 0.5 + ph) * live;
-                    halo(x, y, r * 1.6, rgb, 0.15 * live + 0.35 * g);
-                    c.save(); c.translate(x, y); c.rotate(0.3 * Math.sin(time * 0.3 + ph));
-                    c.fillStyle = mixRgb(screen.white, rgb, col); c.globalAlpha *= 0.85;
-                    c.beginPath(); c.ellipse(0, 0, r, r * 0.72, 0, 0, Math.PI * 2); c.fill(); c.globalAlpha /= 0.85;
-                    c.strokeStyle = ink; c.lineWidth = LINE; c.stroke();
-                    c.fillStyle = mixRgb(screen.white, [255, 194, 222], col);
-                    c.beginPath(); c.arc(r * 0.18, -r * 0.08, r * 0.26, 0, Math.PI * 2); c.fill(); c.stroke();
-                    for (let m = 0; m < 4; m++) pen(c, [[-r * 0.6 + m * r * 0.12, r * 0.25 - m * r * 0.06], [-r * 0.5 + m * r * 0.12, r * 0.12 - m * r * 0.06]], LINE * 0.8, ink);
-                    c.restore();
-                }
-                c.fillStyle = `rgba(0,0,0,${0.08 * (0.4 + 0.6 * live)})`;
-                c.beginPath(); c.ellipse(0, 0, 420, 70, 0, 0, Math.PI * 2); c.fill();
             } else if (P.kind === 'fire') {
                 // the logs and the flame over them (with the yellow one inside it), flickering about its foot, growing as he
                 // meditates by it, with its warm light
