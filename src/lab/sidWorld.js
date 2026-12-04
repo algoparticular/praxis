@@ -518,16 +518,16 @@ const zoneOfCell = (i, j) => zoneOrder[mod(i + SHIFT * j, zoneOrder.length)];
 const PLACES = [
     // --- The places of the worlds of the scale (December 2026), each its card's scene set on the ground of the world ---
     // Do, Hogar: its cell as a lagoon lying on the ground (its disc in code, `cell`, hogarScene.json, what floats in it
-    // drifting) inside a ring of its mushrooms standing round it (its crown cut into ten arcs, each unrolled upright,
-    // `hgArc`, its garden), and its larva standing at its edge (anchor: the middle of the cell, card px; flat, as
+    // drifting) inside a ring of mushrooms standing round it, with its antennae (drawn in code) rising among them, and
+    // its larva standing at its edge (anchor: the middle of the cell, card px; flat, as
     // Upekkha's pond: `deep` how far back it lies, `flatH` as much of the flat picture, so it lies round, `mid` how far
     // behind its foot its middle is, `ring` how far out the mushrooms stand)
     { card: 'hogar', kind: 'cell', id: 25, dd: 0, reach: 900, anchor: [1086.5, 1085.6], cell: { r: 376, rgb: [126, 94, 118] },
         flat: true, deep: 980, flatH: 980, mid: 490, ring: 440,
-        // (each arc along the ring, seen from the front narrower at its sides, where it is seen edge on: `squash`)
-        garden: [...Array.from({ length: 14 }, (_, i) => {
-            const a = (i / 14) * Math.PI * 2 + 0.2;
-            return [`hgArc${i % 10}`, Math.cos(a) * 440, 490 + Math.sin(a) * 440, i % 3 ? 1.1 : -1.1, 0.08, 0, 0.3 + 0.7 * Math.abs(Math.sin(a))];
+        // (its ring: loose mushrooms of other cards painted in its crown's colours, hgShroomA..C, each its own size and way)
+        garden: [...Array.from({ length: 16 }, (_, i) => {
+            const a = (i / 16) * Math.PI * 2 + 0.15, k = [1.25, 0.8, 1.05, 0.7, 1.15, 0.9][i % 6];
+            return [`hgShroom${'BAC'[i % 3]}`, Math.cos(a) * 440, 490 + Math.sin(a) * 440, i % 2 ? k : -k, 0.12];
         }), ['hgLarva', 250, 330, 1.5, 0.15]],
         block: { dd: 490, r: 480, rd: 480 }, sit: 320, clear: { w: 640, front: 120, back: 980 } },
     // Re, Khanti: the sign in its great flask, floating in the middle, and the nine corked flasks round it, each with what
@@ -1781,6 +1781,17 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                     c.globalAlpha *= a; c.beginPath(); c.arc(0, 0, R * (0.15 + 0.8 * ph), 0, Math.PI * 2); c.stroke(); c.globalAlpha /= a;
                 }
                 c.restore();
+                // its eight antennae rising among the mushrooms of its ring, each a thin stalk bending as it sways, with
+                // its ring at the top and its blue tip (as its card draws them), behind what stands in front of them
+                for (let n = 0; n < 8; n++) {
+                    const a = (n / 8) * Math.PI * 2 + 0.5, fx = Math.cos(a) * (P.ring + 30), fy = -(P.mid + Math.sin(a) * (P.ring + 30)) * flat;
+                    const hgt = 190 + 45 * Math.sin(n * 2.7), sw = (wind(item.x + n * 200) * 0.5 + 0.12 * Math.sin(time * 0.9 + n)) * (0.3 + 0.7 * live);
+                    const tx = fx + sw * hgt + 30 * Math.sin(n * 1.9), ty = fy - hgt;
+                    c.strokeStyle = line; c.lineWidth = LINE * 1.5; c.lineCap = 'round';
+                    c.beginPath(); c.moveTo(fx, fy); c.quadraticCurveTo(fx - sw * hgt * 0.3 + 40 * Math.cos(n * 3.1), fy - hgt * 0.6, tx, ty); c.stroke();
+                    c.fillStyle = mixRgb(screen.white, [65, 165, 187], col);
+                    c.beginPath(); c.arc(tx, ty - 22, 22, 0, Math.PI * 2); c.fill(); c.lineWidth = LINE * 1.3; c.stroke();
+                }
             } else if (P.kind === 'sign') {
                 // Khanti's sign in its great flask, floating in the middle of its corked flasks, its light breathing, and
                 // growing as he meditates by it

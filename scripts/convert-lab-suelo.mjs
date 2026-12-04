@@ -156,10 +156,15 @@ const PIECES = {
     hgInside: { compose: [['hogar/golgi', 972, 1164], ['hogar/bucle', 753, 887], ['hogar/mitocondria', 1332, 987], ['hogar/vesiculas', 822, 1158],
         ['hogar/garabato', 1297, 851], ['hogar/rulo', 1001, 1141]], canvas: [555, 528, 1022, 1050], unit: 0.95, inside: 'none' },
     hgLarva: { card: ['hogar', 'larva'], unit: 0.95, inside: 'colour', dark: 80 },
-    // (its crown cut into ten arcs, each unrolled upright (its mushrooms and its antennae standing up as they grow out of
-    // it, its sides fading), to stand in a ring round the cell lying on the ground)
-    ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`hgArc${i}`,
-        { ...HOGAR_RING, straighten: [[531.5, 557.6], (i / 10) * Math.PI * 2, 390, 600, 165, 450], fadeSides: 0.16, solid: 110, unit: 1.4, inside: 'colour', dark: 80 }])),
+    // (its ring of mushrooms: loose mushrooms of other cards, painted in the colours of its crown (its pink-red caps,
+    // its plum line, its mauve stems, the peach under its caps): Celebración's, Upekkha's by its pond, Desafío's)
+    hgShroomA: { from: 'celebracion/mushrooms', unit: 1.2, inside: 'colour', dark: 75, palette: [[[72, 72, 120], [92, 36, 64]], [[72, 72, 96], [92, 36, 64]],
+        [[96, 72, 96], [110, 50, 80]], [[216, 120, 168], [236, 74, 122]], [[240, 216, 240], [150, 118, 146]], [[216, 168, 192], [255, 176, 105]]] },
+    hgShroomB: { compose: [['upekkha/land', 48, 1020], ['upekkha/crystals', 1202, 1237]], canvas: [1258, 1676, 342, 264], unit: 0.9, inside: 'colour', dark: 75,
+        palette: [[[96, 72, 144], [92, 36, 64]], [[96, 96, 144], [92, 36, 64]], [[96, 72, 168], [92, 36, 64]], [[240, 240, 96], [236, 74, 122]], [[240, 240, 120], [236, 74, 122]],
+            [[255, 240, 192], [255, 186, 128]], [[255, 240, 216], [160, 126, 154]]] },
+    hgShroomC: { from: 'desafio/mushrooms', unit: 1, inside: 'colour', dark: 75, palette: [[[0, 120, 144], [92, 36, 64]], [[24, 96, 144], [92, 36, 64]], [[48, 96, 144], [92, 36, 64]],
+        [[0, 96, 144], [92, 36, 64]], [[240, 120, 168], [236, 74, 122]], [[216, 144, 192], [255, 176, 105]]] },
     // Khanti: the sign in the middle, in its great flask (its picture a corked flask's, drawn as big as the card's middle
     // one), and the nine corked flasks round it, each with what lives in it (khantiFlasks.json, khantiLayers.json; their
     // pictures were made smaller than the card has them, so each is drawn back at the card's size)
@@ -283,6 +288,19 @@ for (const [name, piece] of Object.entries(PIECES)) {
     // (turned, so a piece drawn lying along a side of its card stands on the ground: Pañña's leaves)
     if (piece.rotate) img = sharp(await img.rotate(piece.rotate).png().toBuffer());
     const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
+    // (painted again in another card's colours, `palette`: each pixel takes the colours of the nearest of its own,
+    // blended softly, so its shading and its edges stay: Hogar's ring of mushrooms, in its crown's pink, plum and peach)
+    if (piece.palette) {
+        for (let i = 0; i < data.length; i += 4) {
+            if (!data[i + 3]) continue;
+            let sum = 0; const acc = [0, 0, 0];
+            for (const [from, to] of piece.palette) {
+                const d2 = (data[i] - from[0]) ** 2 + (data[i + 1] - from[1]) ** 2 + (data[i + 2] - from[2]) ** 2, w = Math.exp(-d2 / 1800);
+                sum += w; for (let c = 0; c < 3; c++) acc[c] += to[c] * w;
+            }
+            if (sum > 1e-6) for (let c = 0; c < 3; c++) data[i + c] = Math.round(acc[c] / sum);
+        }
+    }
     const W = info.width, H = info.height, N = W * H;
     // (fading away towards its left and right ends, over `fade` of its width)
     if (piece.fade) {
