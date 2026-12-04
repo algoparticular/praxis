@@ -93,7 +93,6 @@ const WAYS = {
     fire_samaLeft: 'sway', fire_samaRight: 'sway', fire_seated: 'clap', fire_foxLeft: 'jump', fire_foxRight: 'bounce',
     fire_catBack: 'jump', fire_catFront: 'bounce', fire_trio: 'bounce', fire_hairy: 'jump', fire_pink: 'bounce',
     trSmall: 'nod', trElder: 'rock',
-    pnBeing: 'float',
 };
 // the characters whose eyes are their own pieces (the rest have them in their picture)
 const EYES = {
@@ -532,6 +531,8 @@ const HOGAR_RING = (() => {
 })();
 // (how many plants of Viriya's ring a second its staff lights: a flame flies to each and it catches)
 const KINDLE_PACE = 0.55;
+// (where a piece has a little light, as Pañña's stalks: across and down its box, 0..1)
+const LIGHTS = { pnLampL: [0.955, 0.045], pnLampR: [0.04, 0.045] };
 // (how much bigger than its piece the staff stands in the middle of the clearing: its spiral over his head as he sits)
 const STAFF_K = 1.4;
 // Viriya's clearing: its three pink cacti and its three dark plants in a ring round the staff, open in front (where he
@@ -579,12 +580,15 @@ const PLACES = [
         garden: [['saCloud1', -760, 320, 1, 0, 520], ['saCloud2', 700, 520, 1, 0, 680], ['saCloud4', -260, 950, 0.9, 0, 820],
             ['saCloud3', 980, -160, 0.8, 0, 430], ['saCloud5', -1100, 720, 0.9, 0, 380], ['saCloud0', 260, 1350, 1.2, 0, 900]],
         block: { r: 600, rd: 160 }, sit: 360, clear: { w: 1400, front: 480, back: 700 } },
-    // La, Pañña: the green being meditating on its stool, the bed of mushrooms in front of it, its two lamps rising
-    // from the ground at its sides, and the thread of light that comes down to it from above as he meditates by it
-    // (anchor: its foot)
-    { card: 'panna', kind: 'lamps', id: 3, dd: 0, reach: 900, anchor: [1080, 1616], depthK: 1, crowd: ['pnBeing'],
-        garden: [['pnBed', 0, -330, 1, 0], ['pnLeaf1', -1080, 160, 1.3, 0.4], ['pnLeaf3', 1080, 120, -1.3, 0.4]],
-        block: { r: 260, rd: 110 }, sit: 340, clear: { w: 1250, front: 600, back: 600 } },
+    // La, Pañña: only its plants (the green being meditating in its card is Sid himself, who walks): its bed of pink
+    // mushrooms at the back, its four stalks with their little lights (`LIGHTS`), its dark branches as two bushes and
+    // its green leaves, round an open middle where he sits; as he meditates there a thread of golden dots comes down
+    // from the sun (by night the moon) to his third eye, as in its card (drawn by LabSid.vue: `drawWisdom`)
+    { card: 'panna', kind: 'grove', id: 3, dd: 0, reach: 1000,
+        garden: [['pnBed', 0, 330, 1.25, 0], ['pnLampL', -560, 120, 1.25, 0.12], ['pnLampR', 600, 170, 1.2, 0.12], ['pnLampR', -330, 420, -0.95, 0.12],
+            ['pnLampL', 360, 450, -0.9, 0.12], ['pnBush', -980, 280, 1, 0.1], ['pnBush', 1000, 320, -0.95, 0.1],
+            ['pnLeaf1', -780, -20, 1.1, 0.4], ['pnLeaf3', 800, 10, -1.1, 0.4]],
+        block: { r: 1, rd: 1 }, sit: 480, clear: { w: 1500, front: 600, back: 700 } },
     // Si, Vipassana: its card has no pictures (its scene draws its cells in code, useVipassanaField.js): a few of its
     // cells floating over the ground, each with its nucleus and what floats in it, slowly turning about a helix of pink
     // dots rising to the sky (all drawn in code)
@@ -1622,6 +1626,14 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             }
             piece(c, item.name, -box[2] * k / 2, -box[3] * k, k, P, col, !PIECES[item.name].fill);
             kindle?.();
+            // (a stalk's little light at its tip, Pañña's: it glows, more by night and as he meditates by its place)
+            const tip = LIGHTS[item.name];
+            if (tip) {
+                const lx = (tip[0] - 0.5) * box[2] * k, ly = (tip[1] - 1) * box[3] * k, on = 0.5 + 0.5 * night();
+                const breath = 0.85 + 0.15 * Math.sin(time * 1.3 + item.x * 0.01);
+                halo(c, lx, ly, 70 * k, [255, 228, 125], (0.25 + 0.4 * on) * breath * (0.4 + 0.6 * col));
+                c.fillStyle = mixRgb(screen.white, [255, 228, 125], col); c.beginPath(); c.arc(lx, ly, 13 * k, 0, Math.PI * 2); c.fill();
+            }
             // by night the mushrooms and the glowing plants let go of spores, which rise from them and fade
             const dark = night();
             if (dark > 0.05 && SPORES.has(item.name)) {
@@ -1878,24 +1890,9 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 at('saHull', ...part('saHull'));
                 at('saLine', ...part('saLine'));
                 c.restore();
-            } else if (P.kind === 'lamps') {
-                // Pañña's two lamps rising from the ground at the sides of the green being (it is one of the crowd), their
-                // lights glowing, and, as he meditates by it, a thread of golden dots coming down to it from above
-                const live = col, light = [255, 228, 125];
-                const lamp = (name, x, cx) => {
-                    const [, , w, h] = B(name), lx = x + cx * w, ly = -h + 0.045 * h;
-                    at(name, x, -h);
-                    halo(lx, ly, 40 + 60 * g, light, 0.3 * live + 0.5 * g);
-                    c.fillStyle = mixRgb(screen.white, light, col); c.beginPath(); c.arc(lx, ly, 14, 0, Math.PI * 2); c.fill();
-                };
-                lamp('pnLampL', -820, 0.955);
-                lamp('pnLampR', 820 - B('pnLampR')[2], 0.04);
-                const head = B('pnBeing')[3];
-                for (let n = 0; n < 16; n++) {
-                    const tt = (time * 0.18 + n / 16) % 1, a = (0.15 * live + 0.8 * g) * Math.sin(Math.PI * tt);
-                    if (a < 0.02) continue;
-                    c.fillStyle = `rgba(255,228,125,${a})`; c.beginPath(); c.arc(5 * Math.sin(n * 2.3), -head - 1100 + tt * 1060, 6, 0, Math.PI * 2); c.fill();
-                }
+            } else if (P.kind === 'grove') {
+                // (Pañña's: all of it is its plants round him; the middle glows softly as he meditates there)
+                halo(0, -200, 520, [255, 228, 125], 0.25 * g);
             } else if (P.kind === 'cells') {
                 // Vipassana's cells, drawn in code as its scene draws them: three floating over the ground, each a
                 // membrane round a nucleus and a few things floating in it, slowly going round a helix of pink dots that
@@ -2135,7 +2132,6 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             else if (way === 'sway') rot += 0.08 * a * Math.sin(beat / 2 + ph);
             else if (way === 'bounce') { lift += 16 * a * Math.abs(Math.sin(beat / 2 + ph)); sy -= 0.03 * a * Math.max(0, Math.cos(beat + ph)); }
             else if (way === 'jump') lift += 40 * a * Math.max(0, Math.sin(beat / 2 + ph)) ** 6;
-            else if (way === 'float') { lift += (18 + 14 * Math.sin(t * 0.9 + ph)) * a; rot += 0.03 * a * Math.sin(t * 0.6 + ph); }
             else if (way === 'clap') { sy -= 0.05 * a * Math.abs(Math.sin(beat)); rot += 0.04 * a * Math.sin(beat / 2); }
             if (g > 0.01) {
                 const gr = c.createRadialGradient(0, -h * 0.5, 0, 0, -h * 0.5, h * 0.7);
@@ -2295,6 +2291,8 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     // The sky: Ciclos's yellow by day, clearing as night comes so the cards' starry night behind it shows (the page draws
     // it, useStarField.js); the sun by day and the moon by night, each rising from under the horizon, crossing the sky
     // and setting under it (the ground, drawn after, hides them); and its clouds, solid white as in the card
+    // (where the sun is in the sky, or the moon by night, as last drawn: Pañña's thread comes down from it)
+    let skyLight = null;
     function drawSky(c, view, top, bottom) {
         lastCam = view.cam;
         lastD = view.d ?? lastD;
@@ -2310,13 +2308,14 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             const m = ciclos.moon, [bx, by, bw, bh] = ciclos.boxes.moon, p = along(t, m.r * scale * 1.1);
             c.globalAlpha = alpha;
             c.drawImage(moon, p.x + (bx - m.x) * scale, p.y + (by - m.y) * scale, bw * scale, bh * scale);
+            if (alpha > 0.5) skyLight = { x: p.x, y: p.y };
             c.fillStyle = css(screen.ink); c.globalAlpha = 0.55 * alpha;
             for (const [x, y, r] of m.dots) { c.beginPath(); c.arc(p.x + (x - m.x) * scale, p.y + (y - m.y) * scale, r * scale, 0, Math.PI * 2); c.fill(); }
             c.globalAlpha = 1;
         };
         // (where it is always night, a zone with `dark`, the moon takes the sun's way across the sky too)
         if (sunT != null) {
-            if (screen.dark < 0.99) { c.globalAlpha = 1 - screen.dark; drawSun(c, along(sunT, ciclos.sun.r * scale * 1.6), scale); c.globalAlpha = 1; }
+            if (screen.dark < 0.99) { const p = along(sunT, ciclos.sun.r * scale * 1.6); c.globalAlpha = 1 - screen.dark; drawSun(c, p, scale); c.globalAlpha = 1; skyLight = { x: p.x, y: p.y }; }
             drawMoon(sunT, screen.dark);
         }
         if (moonT != null) drawMoon(moonT, 1);
@@ -2522,5 +2521,5 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     }
     // (seedLight: the light of a card's seeds, for the page to fly one from the button to where it is planted)
     const seedLight = (card) => { if (card === STAR_SEED) return STAR_LIGHT; const z = ZONES.find((q) => q.card === card); return z ? colourOf([{ z, w: 1 }], 'bead', 0.5).light : [255, 244, 214]; };
-    return { order: () => zoneOrder.map((z) => z.card), update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, samasNear, speakerNear, drive, hopSamas, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, setClock: (v) => { clock = ((v % 1) + 1) % 1; } };
+    return { order: () => zoneOrder.map((z) => z.card), update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, samasNear, speakerNear, drive, hopSamas, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, skyLight: () => skyLight, setClock: (v) => { clock = ((v % 1) + 1) % 1; } };
 }

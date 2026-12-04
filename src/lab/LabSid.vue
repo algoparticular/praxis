@@ -723,6 +723,8 @@ const PORTAL_AFTER = 0.23, PORTAL_FADE = 900, PORTAL_ZOOM = 2.6;
 const portal = reactive({ card: null, won: false });
 // where he is on the screen (in CSS px, drawn each frame) and the zoom of the world's canvases towards it
 const sidOnScreen = { x: 0, y: 0 }, sidCrown = { x: 0, y: 0 };
+// (his third eye, between his eyes and a little above, in px of the canvas: Pañña's thread comes down to it)
+const thirdEye = { x: 0, y: 0 }, THIRD_EYE = 150;
 const zoom = reactive({ on: false, x: 0, y: 0 });
 const zoomStyle = computed(() => ({
     transformOrigin: `${zoom.x}px ${zoom.y}px`,
@@ -2063,6 +2065,8 @@ function draw() {
     sidOnScreen.x = onScreen.x / view.dpr; sidOnScreen.y = onScreen.y / view.dpr;
     const crown = c.getTransform().transformPoint(map(f, PIVOT.x, rig.silhouette.crown[1]));
     sidCrown.x = crown.x / view.dpr; sidCrown.y = crown.y / view.dpr;
+    const eye3 = c.getTransform().transformPoint(map(f, PIVOT.x, THIRD_EYE));
+    thirdEye.x = eye3.x; thirdEye.y = eye3.y;
     // (and his heart and the ground under him, for the seed he plants: it goes into his heart and down through him)
     const heart = c.getTransform().transformPoint(map(f, PIVOT.x, rig.silhouette.crown[1] * 0.35 + PIVOT.y * 0.65));
     const base = c.getTransform().transformPoint({ x: f.root.x, y: state.ground });
@@ -2092,7 +2096,39 @@ function draw() {
     c.restore();
     world.draw(c, place, (d) => d <= state.d, playingSamas() ? { x: samas.x, d: samas.d } : { x: state.x, d: state.d });   // and what is in front of him (faint close to him, or to the Samas)
     drawSamasLight(c);
+    drawWisdom(c);
     if (state.sowing && state.sowing.t >= SOW.fly && !still) drawSowing(c, state.sowing, toScreen(state.sowing.x, state.sowing.d));
+}
+
+// Pañña's thread: sitting in lotus at its place, a thread of golden dots comes down from the sun (by night the moon)
+// to his third eye, as in its card, the dots flowing down it in a narrow helix, and his third eye lights up
+let wisdom = 0, wisdomAt = 0;
+function drawWisdom(c) {
+    const now = performance.now() / 1000, dt = Math.min(0.1, now - (wisdomAt || now)); wisdomAt = now;
+    const want = ui.sitting && !ui.guide && Math.min(...state.legSit) > 0.9 && world.placeCard(state.x, state.d) === 3 ? 1 : 0;
+    wisdom += (want - wisdom) * Math.min(1, dt * (want ? 0.5 : 1.5));
+    const sky = world.skyLight();
+    if (wisdom < 0.01 || !sky) return;
+    const k = view.k * view.dpr, from = { x: sky.x * k, y: sky.y * k }, to = thirdEye;
+    const len = Math.hypot(to.x - from.x, to.y - from.y), nx = -(to.y - from.y) / len, ny = (to.x - from.x) / len;
+    const reach = Math.min(1, wisdom * 1.6), N = Math.round(len / (9 * view.dpr)), r = 2.6 * view.dpr;
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+    for (let n = 0; n <= N; n++) {
+        const t = n / N;
+        if (t > reach) break;
+        const flow = (t * 6 - now * 0.9) % 1, w = Math.sin((t * 14 - now * 1.2) * Math.PI * 2) * 5 * view.dpr * Math.sin(Math.PI * t);
+        const a = wisdom * (0.35 + 0.65 * Math.max(0, Math.sin(flow * Math.PI * 2)) ** 2);
+        c.fillStyle = `rgba(255,228,125,${a})`;
+        c.beginPath(); c.arc(from.x + (to.x - from.x) * t + nx * w, from.y + (to.y - from.y) * t + ny * w, r, 0, Math.PI * 2); c.fill();
+    }
+    const lit = Math.max(0, wisdom * 1.6 - 1) / 0.6, R = 26 * view.dpr * view.k * scaleAt(state.d);
+    if (lit > 0) {
+        const g = c.createRadialGradient(to.x, to.y, 0, to.x, to.y, R * 2);
+        g.addColorStop(0, `rgba(255,240,190,${0.9 * lit})`); g.addColorStop(1, 'rgba(255,228,125,0)');
+        c.fillStyle = g; c.beginPath(); c.arc(to.x, to.y, R * 2, 0, Math.PI * 2); c.fill();
+        c.fillStyle = `rgba(255,236,160,${lit})`; c.beginPath(); c.arc(to.x, to.y, 4 * view.dpr, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
 }
 
 // The seed he plants, once it is in him (in px of the screen): only its light, going down through him from his heart

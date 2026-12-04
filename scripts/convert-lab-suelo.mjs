@@ -181,7 +181,8 @@ const PIECES = {
         [`saCloud${i}`, { from: 'sacca/clouds', crop: [ax, ay, w, h], unit: 1.1, inside: 'colour', dark: 90 }])),
     // Pañña: the green being meditating (on its stool), the bed of mushrooms in front of it, its two lamps (the stems
     // with a light at their end, rising from its lower corners) and its fan-like leaves, stood up (its own pieces)
-    pnBeing: { compose: [['panna/character', 841, 628, false, 479, 988]], canvas: [841, 628, 479, 988], unit: 0.8, inside: 'colour', dark: 70 },
+    // (its dark branches as a bush: the bottom-left corner of its frame with its mirror, so they spread from one foot)
+    pnBush: { from: 'panna/corner-bl', mirror: true, unit: 1.5, inside: 'none' },
     pnBed: { compose: [['panna/mush-stems', 243, 2014, false, 1652, 146], ['panna/mush-caps', 240, 1887, false, 1668, 261], ['panna/mush-shade', 279, 1984, false, 1478, 167],
         ['panna/mush-outline', 184, 1880, false, 1740, 280]], canvas: [184, 1880, 1740, 280], fade: 0.05, unit: 0.8, inside: 'colour', dark: 70 },
     pnLampL: { compose: [['panna/stem-bl', 0, 1490, false, 604, 670]], canvas: [0, 1490, 604, 670], unit: 0.8, inside: 'none' },
