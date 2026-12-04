@@ -167,7 +167,7 @@ const PIECES = {
     khChakana: { compose: [['khanti/k33', 888, 882, false, 384, 397]], canvas: [888, 882, 384, 397], unit: 1.5, inside: 'colour', dark: 90 },
     // Viriya: the walker's staff with its spiral (the walker is Particular, Sid himself: he is the one who walks; its
     // path is drawn in code), its cacti and its dark plants with their yellow flower
-    viStaff: { card: ['viriya', 'staff'], unit: 0.6, inside: 'colour', dark: 60 },
+    viStaff: { card: ['viriya', 'staff'], unit: 0.6, erase: [[0, 385, 84, 150]], inside: 'colour', dark: 60 },
     ...Object.fromEntries([0, 1, 2].map((i) => [`viCactus${i}`, { from: `viriya/cactus${i}`, unit: 0.75, inside: 'colour', dark: 60 }])),
     ...Object.fromEntries([0, 1, 2].map((i) => [`viPlant${i}`, { from: `viriya/plant${i}`, unit: 0.7, inside: 'colour', dark: 60 }])),
     // Sacca: its boat (the hull, its curling line, the mast with the lookout's cup and the lookout; Sid, resting in it in
@@ -290,6 +290,8 @@ for (const [name, piece] of Object.entries(PIECES)) {
         }
     }
     const W = info.width, H = info.height, N = W * H;
+    // (what is taken out of it, `erase`: rectangles [x, y, w, h] of its picture, as the walker's arm on Viriya's staff)
+    for (const [ex, ey, ew, eh] of piece.erase ?? []) for (let v = ey; v < Math.min(H, ey + eh); v++) for (let u = ex; u < Math.min(W, ex + ew); u++) data[(v * W + u) * 4 + 3] = 0;
     // (fading away towards its left and right ends, over `fade` of its width)
     if (piece.fade) {
         for (let i = 0; i < N; i++) {
