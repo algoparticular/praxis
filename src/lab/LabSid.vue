@@ -748,6 +748,18 @@ function openPortal(card) {
 }
 function portalWon() { portal.won = true; }
 
+// The chord of the place, formed over him as he sits there before its card opens (ChordBloom.vue, its own chunk): on
+// trial at Hogar (C major, it opens) and Sacca (G7, a tension that resolves), December 2026. Getting up takes it away.
+const ChordBloom = defineAsyncComponent(() => import('./ChordBloom.vue'));
+const CHORD_BLOOM = new Set([25, 6]);
+const bloom = reactive({ card: null, done: false });
+const bloomAt = () => ({ heart: sowAt.heart, crown: sidCrown });
+function bloomDone() {
+    const card = bloom.card;
+    bloom.card = null; bloom.done = true;
+    if (card != null && ui.sitting && world.placeCard(state.x, state.d) === card && portal.card == null) openPortal(card);
+}
+
 // Gratitud's house has a door (`door` of its place in sidWorld.js, a warm light breathing in it): touched, he walks to
 // it; standing at it, sent there or pushing towards it with the keys, after a moment (HOUSE_AFTER) the world zooms in on
 // him as for a card, and the house opens over it: the hide and seek, two Sids by turns on one phone (house/HideSeek.vue,
@@ -1544,6 +1556,7 @@ function update(dt, now) {
     if (!ui.sitting) {
         if (state.sowing && !state.planted) ui.seeds = memory.seeds.length;   // (he got up before it was born: it stays his)
         state.plantT = 0; state.planted = false; state.sowing = null; state.portalDone = false; state.tending = null;
+        bloom.card = null; bloom.done = false;
     } else if (ui.guide) {
         // (a meditation: nothing is planted and nothing grows)
     } else if (seated && !card && !state.planted && (state.tending ??= world.plantBy(state.x, state.d))) {
@@ -1629,7 +1642,11 @@ function update(dt, now) {
     } else state.placeCall = 0.5;
     // at a door to a card, the card's scene instead of the rulito here
     const door = card != null && PORTALS.has(card) && webgl && !ui.guide;
-    if (door && !state.portalDone && portal.card == null && state.underTree >= PORTAL_AFTER) openPortal(card);
+    if (door && !state.portalDone && portal.card == null && state.underTree >= PORTAL_AFTER) {
+        // (at the places on trial its chord forms over him first, ChordBloom.vue, and the card opens once it has)
+        if (CHORD_BLOOM.has(card) && !still && !bloom.done) { if (bloom.card == null) bloom.card = card; }
+        else openPortal(card);
+    }
     if (state.underTree >= RULITO_AFTER && !state.rul && !door && !ui.guide) {
         state.rul = { age: 0, head: 0, tail: 0, pop: 0, full: false, card };
         rulitoColour.value = RULITO_COLOURS[card] ?? RULITO_COLOURS[15];
@@ -2309,6 +2326,8 @@ onBeforeUnmount(() => {
         <!-- the rulito draws itself on its own canvas, which this scene lays over his head -->
         <Rulito ref="rulito" class="offstage" :color="rulitoColour" />
         <canvas ref="canvas" :style="zoomStyle" @pointermove="onMove" @pointerdown="onDown" @pointerup="onUp" @pointercancel="onUp"></canvas>
+        <!-- the chord of the place where he sits, forming over him before its card opens (on trial at two places) -->
+        <ChordBloom v-if="bloom.card != null" :card="bloom.card" :at="bloomAt" :known="knownBeings()" @done="bloomDone" />
         <!-- what a place thinks as he comes near (thoughts.js), over it in the sky -->
         <Transition name="thought">
             <p v-if="thought.on" ref="thoughtEl" class="thought glass" :class="{ light: teaching.light }" :style="{ color: teaching.light ? null : teaching.ink }">
