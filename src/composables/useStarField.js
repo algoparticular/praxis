@@ -82,7 +82,8 @@ const outward = (t) => 1 - Math.pow(1 - t, 4);
 // `held`: the sky waits empty, with no shooting stars, until `bang()`
 // `shown` (optional): whether it can be seen now; while it cannot (Sid's world by day, where the night is faded out) it
 // draws nothing and its time waits, so a sky nobody sees does not cost the phone a frame
-export function createStarField(canvas, container, { shootingEvery = [3, 7], shooting: withShooting = true, onShoot, pace = () => 1, held = false, shown = () => true } = {}) {
+// `half` (optional): while it is true only every other frame is drawn (30 a second: Sid's world while he meditates)
+export function createStarField(canvas, container, { shootingEvery = [3, 7], shooting: withShooting = true, onShoot, pace = () => 1, held = false, shown = () => true, half = () => false } = {}) {
     const ctx = canvas.getContext('2d');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -93,6 +94,7 @@ export function createStarField(canvas, container, { shootingEvery = [3, 7], sho
     let raf = 0;
     let sky = 0;                                         // its own time (seconds, at its pace)
     let last = 0;
+    let skip = false;                                    // (the frame left out, while `half`)
     let onScreen = true;
     // The constellation being drawn: { strokes: [{ stars: [index...], closed }], color, alpha, goal }
     let figure = null;
@@ -322,6 +324,7 @@ export function createStarField(canvas, container, { shootingEvery = [3, 7], sho
         raf = requestAnimationFrame(frame);
         const time = now / 1000;
         if (!shown()) { last = time; return; }
+        if (half()) { skip = !skip; if (skip) return; } else skip = false;
         const real = Math.min(time - last, 0.25);    // the time that really went by (a hidden tab is paused)
         const p = Math.max(0, Math.min(1, pace()));
         const dt = Math.min(real, 0.05) * p;
