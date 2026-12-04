@@ -93,6 +93,7 @@ const WAYS = {
     fire_samaLeft: 'sway', fire_samaRight: 'sway', fire_seated: 'clap', fire_foxLeft: 'jump', fire_foxRight: 'bounce',
     fire_catBack: 'jump', fire_catFront: 'bounce', fire_trio: 'bounce', fire_hairy: 'jump', fire_pink: 'bounce',
     trSmall: 'nod', trElder: 'rock',
+    ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`khFlask${n}`, 'float'])), pnBeing: 'float',
 };
 // the characters whose eyes are their own pieces (the rest have them in their picture)
 const EYES = {
@@ -250,8 +251,10 @@ const SEED_PLANTS = {
     sacca: [['anTurq', 0.6, 0.4], ['anPalm', 0.6, 0.3]],
     // La, Pañña: the light flower and the reddish mushrooms of its ground
     panna: [['anLightFlower', 0.6, 0.5], ['anShrooms', 0.6, 0]],
-    // Si, Vipassana: the young fern with its little light (FERN_LIGHT)
-    vipassana: [['trFern', 0.75, 0.3]],
+    // Si, Vipassana: the young fern with its little light (FERN_LIGHT), and, its card having no plants of its own (its
+    // scene is drawn in code), two brought from Upekkha's, the card of seeing what passes without holding on: its
+    // lilac crystals and its big fern with the glowing flower on its curling stem (December 2026)
+    vipassana: [['trFern', 0.75, 0.3], ['crystals', 1.4, 0], ['pondFern', 0.6, 0.25]],
 };
 const ANY_PLANT = Object.values(SEED_PLANTS).flat();
 // the names of the plants a seed of a card can grow into (any card's, for a seed of light)
@@ -329,7 +332,7 @@ const ALL_ZONES = [
             { light: '#E8687E', ink: '#A83A50' }, { light: '#FFB069', ink: '#B06A2A' }, { light: '#FFD29A', ink: '#A8823E' },
             { light: '#71838F', ink: '#46555F' }, { light: '#41A5BB', ink: '#1F6E80' }, { light: '#B9A6C9', ink: '#6E5E80' },
         ],
-        own: [],
+        own: [{ name: 'mushrooms', weight: 2 }, { name: 'caps', weight: 1 }],
     },
     {
         // Re, Samas: Khanti. (its aqua by day, a deep teal by night, its pink flasks its sun; its teal network the
@@ -341,7 +344,7 @@ const ALL_ZONES = [
             { light: '#F7A8B8', ink: '#B05A6E' }, { light: '#ABB7CD', ink: '#5E6A88' }, { light: '#478BA0', ink: '#245A6E' },
             { light: '#FFE3A8', ink: '#A88A3E' }, { light: '#FFC470', ink: '#B07A2A' }, { light: '#CFEFF0', ink: '#5E9C9E' },
         ],
-        own: [],
+        own: [{ names: CURLS, weight: 4, sway: 0.5 }],
     },
     {
         // Mi, Kätus: Viriya. (its dusk: its peach by day, its navy by night, its yellow sun; its teal hills the ground
@@ -354,7 +357,7 @@ const ALL_ZONES = [
             { light: '#D47693', ink: '#94405A' }, { light: '#EF9E81', ink: '#A85A40' }, { light: '#A35F97', ink: '#6A3060' },
             { light: '#FACF27', ink: '#A88A0E' }, { light: '#AB8569', ink: '#6E5040' }, { light: '#D8DDD2', ink: '#7E8676' },
         ],
-        own: [],
+        own: [{ names: ['viCactus0', 'viCactus1', 'viCactus2'], weight: 2, sway: 0.05 }, { names: ['viPlant0', 'viPlant1', 'viPlant2'], weight: 3, sway: 0.35 }],
     },
     // --- Resting, until the world comes to the 33 cards (they were its first seven) ---
     // (its dry hills' tan leads, its fans' peach on the stones, the teal of its night the accent)
@@ -452,7 +455,7 @@ const ALL_ZONES = [
             { light: '#F7AEA5', ink: '#B06A60' }, { light: '#477888', ink: '#244A56' }, { light: '#AAC2AA', ink: '#5E7A5E' },
             { light: '#BEDFEE', ink: '#5E8EA6' }, { light: '#C2BCD5', ink: '#6E6888' }, { light: '#9CAEE6', ink: '#4E60A0' },
         ],
-        own: [],
+        own: [{ name: 'grPlant', weight: 2, sway: 0.4 }, { names: ['pondPebbles', 'pondPebble'], weight: 1.5 }],
     },
     {
         // La, Huit: Pañña. (its teal by day, its dark green-blue by night, its yellow sun; its dark jungle the ground, so
@@ -464,7 +467,7 @@ const ALL_ZONES = [
             { light: '#FF9FCB', ink: '#B0507A' }, { light: '#FFE47D', ink: '#A8901E' }, { light: '#7BE3F5', ink: '#2E8EA0' },
             { light: '#71B27E', ink: '#3E7A4C' }, { light: '#895A7D', ink: '#5A3050' }, { light: '#FFF3B8', ink: '#A89A5E' },
         ],
-        own: [],
+        own: [{ names: ['pnLeaf1', 'pnLeaf2', 'pnLeaf3', 'pnLeaf4'], weight: 4, sway: 0.4 }, { names: ['shrooms', 'shroom'], weight: 1.5 }],
     },
     {
         // Si, Particular: Vipassana. (its lavender by day, a deep violet by night, the pink of its glow its sun; its
@@ -477,7 +480,7 @@ const ALL_ZONES = [
             { light: '#CDDDD5', ink: '#6E8A7E' }, { light: '#CF69AF', ink: '#8A3A70' }, { light: '#9DD8F0', ink: '#3E7E9E' },
             { light: '#B8B0E0', ink: '#5E5690' }, { light: '#FF6FA8', ink: '#B03A6A' }, { light: '#7464A3', ink: '#3E3470' },
         ],
-        own: [],
+        own: [{ names: ['crystals', 'crystalsSmall', 'crystal'], weight: 3 }, { names: ['shrooms', 'shroom'], weight: 1.5 }],
     },
 ].map((z) => ({
     ...z, dark: z.dark ?? 0,
@@ -513,6 +516,38 @@ const zoneOfCell = (i, j) => zoneOrder[mod(i + SHIFT * j, zoneOrder.length)];
 // back from its foot whatever the screen; water: where it is in his way instead of its block (which then only says
 // where sitting by it counts): its picture's water from top to bottom (card px) every 50 px across, from x = 50
 const PLACES = [
+    // --- The places of the worlds of the scale (December 2026), each its card's scene set on the ground of the world ---
+    // Do, Hogar: its cell, a little planet floating over the ground and turning slowly with its crown of mushrooms and
+    // its antennae, what floats inside it and its larva swimming in it (anchor: the middle of the cell, card px; its
+    // disc drawn in code, `cell`, hogarScene.json)
+    { card: 'hogar', kind: 'cell', id: 25, dd: 0, reach: 800, anchor: [1086.5, 1085.6], cell: { r: 376, rgb: [126, 94, 118] },
+        block: { r: 420, rd: 160 }, sit: 360, clear: { w: 1100, front: 480, back: 620 } },
+    // Re, Khanti: the sign in its great flask, floating in the middle, and the nine corked flasks round it, each with what
+    // lives in it, where the card has them (its top far back, its bottom in front: the card is the network seen from
+    // above); anchor: the foot of the great flask
+    { card: 'khanti', kind: 'sign', id: 5, dd: 0, reach: 950, anchor: [1080, 1400], depthK: 0.6,
+        crowd: ['khFlask1', 'khFlask2', 'khFlask3', 'khFlask4', 'khFlask5', 'khFlask6', 'khFlask7', 'khFlask8', 'khFlask9'],
+        block: { r: 330, rd: 140 }, sit: 340, clear: { w: 1500, front: 650, back: 950 } },
+    // Mi, Viriya: its cliff, made whole as a mesa, with its rocks on top, and the walker's staff stuck in the ground in
+    // front of it, its spiral catching light as he meditates by it (the walker is Particular: Sid himself)
+    { card: 'viriya', kind: 'cliff', id: 4, dd: 160, reach: 1000,
+        garden: [['viCactus0', -820, 120, 1, 0.1], ['viPlant2', 760, 60, 1, 0.35], ['viCactus2', 980, 260, -0.9, 0.1], ['viPlant1', -560, -140, 0.9, 0.35]],
+        block: { dd: 40, r: 640, rd: 150 }, sit: 330, clear: { w: 1100, front: 420, back: 600 } },
+    // Sol, Sacca: its boat floating over its two dunes, rocking, with the lookout in the cup of its mast (Sid, who rests
+    // in it in the card, is the one who walks), and its little clouds drifting round it (anchor: the foot of the hull)
+    { card: 'sacca', kind: 'ship', id: 6, dd: 0, reach: 1000, anchor: [1147, 1773],
+        block: { r: 760, rd: 170 }, sit: 360, clear: { w: 1550, front: 480, back: 700 } },
+    // La, Pañña: the green being meditating on its stool, the bed of mushrooms in front of it, its two lamps rising
+    // from the ground at its sides, and the thread of light that comes down to it from above as he meditates by it
+    // (anchor: its foot)
+    { card: 'panna', kind: 'lamps', id: 3, dd: 0, reach: 900, anchor: [1080, 1616], depthK: 1, crowd: ['pnBeing'],
+        garden: [['pnBed', 0, -330, 1, 0], ['pnLeaf1', -1080, 160, 1.3, 0.4], ['pnLeaf3', 1080, 120, -1.3, 0.4]],
+        block: { r: 260, rd: 110 }, sit: 340, clear: { w: 1250, front: 600, back: 600 } },
+    // Si, Vipassana: its card has no pictures (its scene draws its cells in code, useVipassanaField.js): a few of its
+    // cells floating over the ground, each with its nucleus and what floats in it, slowly turning about a helix of pink
+    // dots rising to the sky (all drawn in code)
+    { card: 'vipassana', kind: 'cells', id: 31, dd: 0, reach: 800,
+        block: { r: 160, rd: 90 }, sit: 340, clear: { w: 1000, front: 480, back: 600 } },
     // (her tree, Ciclos's place, rests with Ciclos for now)
     { card: 'ciclos', kind: 'tree', id: 15, dd: 0 },
     { card: 'metta', kind: 'nest', id: 8, dd: 0, reach: 1100, anchor: [1082, 1729], depthK: 1.1,
@@ -1712,6 +1747,113 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                         c.fillStyle = `rgba(255,224,110,${a})`; c.beginPath(); c.arc(ex, ey, 3 + 2 * (1 - tt), 0, Math.PI * 2); c.fill();
                     }
                 }
+            } else if (P.kind === 'cell') {
+                // Hogar's cell: a little planet floating over the ground (its shadow under it), its disc in code, what
+                // floats inside it drifting, its larva swimming in it and its crown of mushrooms and antennae turning
+                // slowly about it, in the orange halo of its crown; as he meditates by it the halo grows and it turns faster
+                const u = PIECES.hgCrown.unit, R = P.cell.r * u, live = col, bob = 14 * Math.sin(time * 0.8) * live;
+                const cy = -(R + 95 * u + 50) - bob;
+                c.fillStyle = `rgba(0,0,0,${0.12 * (0.4 + 0.6 * live)})`;
+                c.beginPath(); c.ellipse(0, 0, R * 0.8, R * 0.12, 0, 0, Math.PI * 2); c.fill();
+                halo(0, cy, R * (1.5 + 0.4 * g), [255, 176, 105], 0.18 * live + 0.4 * g);
+                c.save(); c.translate(0, cy);
+                c.fillStyle = mixRgb(screen.white, P.cell.rgb, col);
+                c.beginPath(); c.arc(0, 0, R, 0, Math.PI * 2); c.fill();
+                const turn = time * (0.04 + 0.1 * g) * live;
+                c.save(); c.rotate(-turn * 0.6); at('hgInside', ...part('hgInside')); c.restore();
+                const [lx, ly] = part('hgLarva'), [, , lw, lh] = B('hgLarva'), swim = time * 0.3;
+                c.save(); c.translate(lx + lw / 2 + 30 * Math.sin(swim) * live, ly + lh / 2 + 20 * Math.sin(swim * 1.7) * live); c.rotate(0.2 * Math.sin(swim) * live);
+                at('hgLarva', -lw / 2, -lh / 2); c.restore();
+                c.save(); c.rotate(turn); at('hgCrown', ...part('hgCrown')); c.restore();
+                c.restore();
+            } else if (P.kind === 'sign') {
+                // Khanti's sign in its great flask, floating in the middle of its corked flasks, its light breathing, and
+                // growing as he meditates by it
+                const [, , w, h] = B('khSign'), live = col, lift = 40 + 16 * Math.sin(time * 0.7) * live;
+                c.fillStyle = `rgba(0,0,0,${0.1 * (0.4 + 0.6 * live)})`;
+                c.beginPath(); c.ellipse(0, 0, w * 0.35, w * 0.06, 0, 0, Math.PI * 2); c.fill();
+                halo(0, -lift - h / 2, w * (0.7 + 0.4 * g), [255, 236, 242], 0.2 * live + 0.5 * g);
+                at('khSign', -w / 2, -lift - h);
+                halo(0, -lift - h / 2, w * 0.2 * (1 + 0.1 * Math.sin(time * 1.6)), [255, 255, 255], 0.15 * live + 0.4 * g);
+            } else if (P.kind === 'cliff') {
+                // Viriya's cliff, a mesa, and the staff stuck in the ground in front of it; as he meditates by it the
+                // spiral of the staff catches, as it does when the walker rubs it in its scene
+                const [, , w, h] = B('viCliff');
+                at('viCliff', -w / 2, -h);
+                const [, , sw, sh] = B('viStaff'), sx = w * 0.18, live = col;
+                c.save(); c.translate(sx, 30); c.rotate(-0.08 + 0.02 * wind(item.x) * live);
+                const spiral = [-sw * 0.5 + sw * 0.83, -sh + sh * 0.06], fire = Math.max(g, 0.15 * live) * (0.85 + 0.15 * Math.sin(time * 9));
+                halo(...spiral, 30 + 120 * fire, [250, 207, 39], 0.25 * live + 0.6 * g);
+                at('viStaff', -sw / 2, -sh);
+                halo(...spiral, 12 + 30 * fire, [255, 240, 180], 0.6 * g);
+                c.restore();
+            } else if (P.kind === 'ship') {
+                // Sacca's boat floating over its dunes, rocking and bobbing, the lookout in the cup of its mast, and its
+                // little clouds drifting round it at their heights; as he meditates by it, it rises in the cream light
+                // of its moon
+                const [, , dw, dh] = B('saDunes'), live = col;
+                at('saDunes', -dw / 2, -dh);
+                const hover = 380 + 40 * Math.sin(time * 0.8) * live + 160 * g;
+                halo(0, -hover - 240, 760 + 260 * g, [253, 243, 179], 0.15 * live + 0.45 * g);
+                c.save(); c.translate(0, -hover); c.rotate(0.03 * Math.sin(time * 0.6) * live);
+                const [mx, my] = part('saMast'), [, , mw, mh] = B('saMast'), [kx, ky] = part('saLookout');
+                at('saMast', mx, my);
+                const peer = 0.04 * Math.sin(time * 0.5) * live;
+                c.save(); c.translate(kx + B('saLookout')[2] / 2, my + mh * 0.18); c.rotate(peer); c.translate(-kx - B('saLookout')[2] / 2, -my - mh * 0.18);
+                at('saLookout', kx, ky); c.restore();
+                at('saHull', ...part('saHull'));
+                at('saLine', ...part('saLine'));
+                c.restore();
+                [[-1050, 780, 'saCloud1', 0], [840, 960, 'saCloud2', 1], [-390, 1290, 'saCloud4', 2], [1320, 570, 'saCloud3', 3], [-1470, 450, 'saCloud5', 4], [240, 1530, 'saCloud0', 5]]
+                    .forEach(([x0, y0, name, n]) => {
+                        const [, , cw, ch] = B(name), dx = 60 * Math.sin(time * 0.05 + n * 1.9);
+                        at(name, x0 + dx - cw / 2, -y0 - ch / 2 + 6 * Math.sin(time * 0.4 + n));
+                    });
+            } else if (P.kind === 'lamps') {
+                // Pañña's two lamps rising from the ground at the sides of the green being (it is one of the crowd), their
+                // lights glowing, and, as he meditates by it, a thread of golden dots coming down to it from above
+                const live = col, light = [255, 228, 125];
+                const lamp = (name, x, cx) => {
+                    const [, , w, h] = B(name), lx = x + cx * w, ly = -h + 0.045 * h;
+                    at(name, x, -h);
+                    halo(lx, ly, 40 + 60 * g, light, 0.3 * live + 0.5 * g);
+                    c.fillStyle = mixRgb(screen.white, light, col); c.beginPath(); c.arc(lx, ly, 14, 0, Math.PI * 2); c.fill();
+                };
+                lamp('pnLampL', -820, 0.955);
+                lamp('pnLampR', 820 - B('pnLampR')[2], 0.04);
+                const head = B('pnBeing')[3];
+                for (let n = 0; n < 16; n++) {
+                    const tt = (time * 0.18 + n / 16) % 1, a = (0.15 * live + 0.8 * g) * Math.sin(Math.PI * tt);
+                    if (a < 0.02) continue;
+                    c.fillStyle = `rgba(255,228,125,${a})`; c.beginPath(); c.arc(5 * Math.sin(n * 2.3), -head - 1100 + tt * 1060, 6, 0, Math.PI * 2); c.fill();
+                }
+            } else if (P.kind === 'cells') {
+                // Vipassana's cells, drawn in code as its scene draws them: three floating over the ground, each a
+                // membrane round a nucleus and a few things floating in it, slowly going round a helix of pink dots that
+                // rises to the sky; as he meditates by it they glow and go round more slowly
+                const live = col, ink = line, pink = [255, 111, 168];
+                const CELLS = [[[157, 216, 240], 210, 0], [[205, 221, 213], 170, 2.1], [[184, 176, 224], 140, 4.2]];
+                const spin = time * (0.12 - 0.07 * g) * (0.3 + 0.7 * live);
+                halo(0, -500, 560 + 260 * g, pink, 0.12 * live + 0.35 * g);
+                for (let n = 0; n < 90; n++) {
+                    const k = n / 90, a = k * Math.PI * 7 + time * 0.6 * live, y = -60 - k * 1250;
+                    const al = (0.35 + 0.5 * g) * (0.3 + 0.7 * live) * (1 - k * 0.5) * (0.6 + 0.4 * Math.sin(time * 3 + n));
+                    c.fillStyle = `rgba(${pink.join(',')},${al})`; c.beginPath(); c.arc(Math.cos(a) * 150, y + Math.sin(a) * 30, 8, 0, Math.PI * 2); c.fill();
+                }
+                for (const [rgb, r, ph] of CELLS) {
+                    const a = spin + ph, x = Math.cos(a) * 420, y = -400 - 130 * Math.sin(a * 1.3 + ph) - 80 * Math.sin(time * 0.5 + ph) * live;
+                    halo(x, y, r * 1.6, rgb, 0.15 * live + 0.35 * g);
+                    c.save(); c.translate(x, y); c.rotate(0.3 * Math.sin(time * 0.3 + ph));
+                    c.fillStyle = mixRgb(screen.white, rgb, col); c.globalAlpha *= 0.85;
+                    c.beginPath(); c.ellipse(0, 0, r, r * 0.72, 0, 0, Math.PI * 2); c.fill(); c.globalAlpha /= 0.85;
+                    c.strokeStyle = ink; c.lineWidth = LINE; c.stroke();
+                    c.fillStyle = mixRgb(screen.white, [255, 194, 222], col);
+                    c.beginPath(); c.arc(r * 0.18, -r * 0.08, r * 0.26, 0, Math.PI * 2); c.fill(); c.stroke();
+                    for (let m = 0; m < 4; m++) pen(c, [[-r * 0.6 + m * r * 0.12, r * 0.25 - m * r * 0.06], [-r * 0.5 + m * r * 0.12, r * 0.12 - m * r * 0.06]], LINE * 0.8, ink);
+                    c.restore();
+                }
+                c.fillStyle = `rgba(0,0,0,${0.08 * (0.4 + 0.6 * live)})`;
+                c.beginPath(); c.ellipse(0, 0, 420, 70, 0, 0, Math.PI * 2); c.fill();
             } else if (P.kind === 'fire') {
                 // the logs and the flame over them (with the yellow one inside it), flickering about its foot, growing as he
                 // meditates by it, with its warm light
@@ -1836,6 +1978,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             else if (way === 'sway') rot += 0.08 * a * Math.sin(beat / 2 + ph);
             else if (way === 'bounce') { lift += 16 * a * Math.abs(Math.sin(beat / 2 + ph)); sy -= 0.03 * a * Math.max(0, Math.cos(beat + ph)); }
             else if (way === 'jump') lift += 40 * a * Math.max(0, Math.sin(beat / 2 + ph)) ** 6;
+            else if (way === 'float') { lift += (18 + 14 * Math.sin(t * 0.9 + ph)) * a; rot += 0.03 * a * Math.sin(t * 0.6 + ph); }
             else if (way === 'clap') { sy -= 0.05 * a * Math.abs(Math.sin(beat)); rot += 0.04 * a * Math.sin(beat / 2); }
             if (g > 0.01) {
                 const gr = c.createRadialGradient(0, -h * 0.5, 0, 0, -h * 0.5, h * 0.7);

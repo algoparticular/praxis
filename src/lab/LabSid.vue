@@ -674,7 +674,8 @@ function addSeed(card, from, light) {
 }
 const seedFound = ({ card, x, d, light, up = 90 }) => addSeed(card, toScreen(x, d, up), light);
 // the card's name in the world (sidWorld.js PLACES) of each place's card id
-const PLACE_SEED = { 15: 'ciclos', 8: 'metta', 9: 'upekkha', 14: 'celebracion', 27: 'paciencia', 24: 'gratitud', 32: 'transformacion' };
+const PLACE_SEED = { 25: 'hogar', 5: 'khanti', 4: 'viriya', 8: 'metta', 6: 'sacca', 3: 'panna', 31: 'vipassana',
+    15: 'ciclos', 9: 'upekkha', 14: 'celebracion', 27: 'paciencia', 24: 'gratitud', 32: 'transformacion' };
 // (one seed a place a visit: the herbarium is filled over several visits, not by playing the same card again and
 // again; its rulito and its affirmation are still given every time)
 const wonHere = new Set();
@@ -715,7 +716,7 @@ const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).
 // the deck) or Escape goes back into the world, where he is still sitting, and if its rulito was born (the scene's
 // `rulito` event) it comes back with him, whole, over his head, with the card's affirmation. Without WebGL the scene
 // would be flat (no game), so there the place keeps its own rulito.
-const PORTALS = new Set([15, 8, 9, 14, 27, 24, 32]);
+const PORTALS = new Set([25, 5, 4, 8, 6, 3, 31, 15, 9, 14, 27, 24, 32]);
 const PORTAL_AFTER = 0.23, PORTAL_FADE = 900, PORTAL_ZOOM = 2.6;
 const portal = reactive({ card: null, won: false });
 // where he is on the screen (in CSS px, drawn each frame) and the zoom of the world's canvases towards it

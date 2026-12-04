@@ -27,6 +27,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const assets = path.join(root, 'public', 'assets');
 const target = path.join(root, 'src', 'lab', 'suelo');
 const ciclos = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(root, 'src', 'composables', 'ciclosScene.json'), 'utf8'));
+const KHANTI = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(root, 'src', 'composables', 'khantiLayers.json'), 'utf8'));
+const SACCA = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(root, 'src', 'composables', 'saccaScene.json'), 'utf8'));
 const atlas = (i) => { const [, , w, h, ax, ay] = ciclos.plants[i]; return [ax, ay, w, h]; };
 
 const GAP = 3;          // px the line is thickened by before finding what is inside (so small gaps do not let the outside in)
@@ -145,6 +147,49 @@ const PIECES = {
     trStone: { from: 'transformacion/ground', crop: [290, 150, 260, 110], drop: '#69B8E2', unit: 1, inside: 'colour', dark: 110, keep: 0.2 },
     trCairn: { from: 'transformacion/ground', crop: [120, 320, 380, 170], drop: '#69B8E2', unit: 1, inside: 'colour', dark: 110, keep: 0.2 },
     trRocks: { from: 'transformacion/ground', crop: [1840, 0, 320, 250], drop: '#69B8E2', unit: 1, inside: 'colour', dark: 110, keep: 0.2 },
+
+    // --- The places of the worlds of the scale (December 2026) ---
+    // Hogar: its cell, a little planet (the disc drawn in code, hogarScene.json's `cell`), its crown of mushrooms with
+    // its eight antennae (turning, as in its scene), what floats inside it, and its larva
+    hgCrown: { compose: [['hogar/crown', 564, 533], ...[[560, 955], [735, 659], [1182, 540], [1384, 750], [1437, 1226], [1226, 1434], [750, 1384], [566, 1229]]
+        .map(([x, y], i) => [`hogar/antenna${i}`, x, y])], canvas: [555, 528, 1022, 1050], unit: 0.95, inside: 'colour', dark: 80 },
+    hgInside: { compose: [['hogar/golgi', 972, 1164], ['hogar/bucle', 753, 887], ['hogar/mitocondria', 1332, 987], ['hogar/vesiculas', 822, 1158],
+        ['hogar/garabato', 1297, 851], ['hogar/rulo', 1001, 1141]], canvas: [555, 528, 1022, 1050], unit: 0.95, inside: 'none' },
+    hgLarva: { card: ['hogar', 'larva'], unit: 0.95, inside: 'colour', dark: 80 },
+    // Khanti: the sign in the middle, in its great flask (its picture a corked flask's, drawn as big as the card's middle
+    // one), and the nine corked flasks round it, each with what lives in it (khantiFlasks.json, khantiLayers.json; their
+    // pictures were made smaller than the card has them, so each is drawn back at the card's size)
+    khSign: { compose: [['khanti/f2', 760, 760, false, 640, 640], ['khanti/k33', 888, 882, false, 384, 397]], canvas: [760, 760, 640, 640], unit: 0.9, inside: 'colour', dark: 90 },
+    ...Object.fromEntries([[1, 330, 203, 474, 478, 29], [2, 1561, 214, 430, 430, 30], [3, 1614, 1604, 396, 406, 31], [4, 269, 1600, 355, 357, 32],
+        [5, 1602, 800, 295, 288, 22], [6, 1226, 1547, 272, 279, 27], [7, 120, 805, 277, 281, 26], [8, 955, 290, 256, 260, 28], [9, 613, 1246, 219, 225, 25]]
+        .map(([n, x, y, w, h, k]) => {
+            const L = KHANTI[k], at = L.slice(0, 4).map((v) => Math.round(v * 21.6));
+            return [`khFlask${n}`, { compose: [[`khanti/f${n}`, x, y, false, w, h], [`khanti/k${k}`, ...at.slice(0, 2), false, ...at.slice(2)]], canvas: [x, y, w, h], unit: 0.9, inside: 'colour', dark: 90 }];
+        })),
+    // Viriya: its cliff (cut by the card at its left: made whole with its mirror there, a mesa) and the walker's staff
+    // with its spiral (the walker is Particular, Sid himself: he is the one who walks); its cacti and its dark plants
+    // with their yellow flower, its own pieces
+    viCliff: { from: 'viriya/cliff', mirror: true, unit: 0.6, inside: 'colour', dark: 60 },
+    viStaff: { card: ['viriya', 'staff'], unit: 0.6, inside: 'colour', dark: 60 },
+    ...Object.fromEntries([0, 1, 2].map((i) => [`viCactus${i}`, { from: `viriya/cactus${i}`, unit: 0.75, inside: 'colour', dark: 60 }])),
+    ...Object.fromEntries([0, 1, 2].map((i) => [`viPlant${i}`, { from: `viriya/plant${i}`, unit: 0.7, inside: 'colour', dark: 60 }])),
+    // Sacca: its boat (the hull, its curling line, the mast with the lookout's cup and the lookout; Sid, resting in it in
+    // the card, is the one who walks), its two dunes, and a few of its little clouds (cut from its atlas, saccaScene.json)
+    saHull: { card: ['sacca', 'hull'], unit: 0.9, inside: 'colour', dark: 90 },
+    saLine: { card: ['sacca', 'line'], unit: 0.9, inside: 'none' },
+    saMast: { card: ['sacca', 'mast'], unit: 0.9, inside: 'colour', dark: 90 },
+    saLookout: { card: ['sacca', 'lookout'], unit: 0.9, inside: 'colour', dark: 90 },
+    saDunes: { card: ['sacca', 'mountains'], fade: 0.06, unit: 0.9, inside: 'colour', dark: 90 },
+    ...Object.fromEntries([2, 18, 34, 44, 10, 26].map((i) => SACCA.clouds[i]).map(([, , , w, h, ax, ay], i) =>
+        [`saCloud${i}`, { from: 'sacca/clouds', crop: [ax, ay, w, h], unit: 1.1, inside: 'colour', dark: 90 }])),
+    // Pañña: the green being meditating (on its stool), the bed of mushrooms in front of it, its two lamps (the stems
+    // with a light at their end, rising from its lower corners) and its fan-like leaves, stood up (its own pieces)
+    pnBeing: { compose: [['panna/character', 841, 628, false, 479, 988]], canvas: [841, 628, 479, 988], unit: 0.8, inside: 'colour', dark: 70 },
+    pnBed: { compose: [['panna/mush-stems', 243, 2014, false, 1652, 146], ['panna/mush-caps', 240, 1887, false, 1668, 261], ['panna/mush-shade', 279, 1984, false, 1478, 167],
+        ['panna/mush-outline', 184, 1880, false, 1740, 280]], canvas: [184, 1880, 1740, 280], fade: 0.05, unit: 0.8, inside: 'colour', dark: 70 },
+    pnLampL: { compose: [['panna/stem-bl', 0, 1490, false, 604, 670]], canvas: [0, 1490, 604, 670], unit: 0.8, inside: 'none' },
+    pnLampR: { compose: [['panna/stem-br', 1513, 1637, false, 647, 523]], canvas: [1513, 1637, 647, 523], unit: 0.8, inside: 'none' },
+    ...Object.fromEntries([1, 2, 3, 4].map((i) => [`pnLeaf${i}`, { compose: [[`panna/leaf-l${i}`, 0, 0, false, 298, 386]], canvas: [0, 0, 298, 386], rotate: 270, unit: 0.75, inside: 'colour', dark: 70 }])),
 };
 
 await mkdir(target, { recursive: true });
@@ -184,9 +229,11 @@ for (const [name, piece] of Object.entries(PIECES)) {
     } else if (piece.compose) {
         piece.at = piece.canvas.slice(0, 2);
         const [cx, cy, cw, ch] = piece.canvas, layers = [];
-        for (const [from, x, y, flop] of piece.compose) {
-            // (a layer can be mirrored, `flop`, as a scene mirrors a strip past its frame)
-            const file = flop ? await sharp(path.join(assets, `${from}.webp`)).flop().png().toBuffer() : path.join(assets, `${from}.webp`);
+        for (const [from, x, y, flop, rw, rh] of piece.compose) {
+            // (a layer can be mirrored, `flop`, as a scene mirrors a strip past its frame, and drawn at the size the card
+            // has it, `rw` x `rh`, when its picture was made smaller: Khanti's and Pañña's)
+            let file = flop ? await sharp(path.join(assets, `${from}.webp`)).flop().png().toBuffer() : path.join(assets, `${from}.webp`);
+            if (rw) file = await sharp(file).resize(rw, rh, { fit: 'fill' }).png().toBuffer();
             const m = await sharp(file).metadata();
             // (only what falls on the canvas)
             const left = Math.max(0, cx - x), top = Math.max(0, cy - y);
@@ -202,6 +249,8 @@ for (const [name, piece] of Object.entries(PIECES)) {
             .composite([{ input: await sharp(half).flop().toBuffer(), left: 0, top: 0 }, { input: half, left: m.width, top: 0 }]).png().toBuffer());
     }
     if (piece.crop) img = img.extract({ left: piece.crop[0], top: piece.crop[1], width: piece.crop[2], height: piece.crop[3] });
+    // (turned, so a piece drawn lying along a side of its card stands on the ground: Pañña's leaves)
+    if (piece.rotate) img = sharp(await img.rotate(piece.rotate).png().toBuffer());
     const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
     const W = info.width, H = info.height, N = W * H;
     // (fading away towards its left and right ends, over `fade` of its width)

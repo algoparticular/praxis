@@ -30,6 +30,9 @@ export const HERBARIUM = [
     { id: 'ruddyShrooms', card: 'panna', latin: 'Fungus sapiens', pictures: ['anShrooms', 'caps'], show: 'anShrooms' },   // (Fungus festivus)
     // Si, Vipassana
     { id: 'lightFern', card: 'vipassana', latin: 'Filix perspicua', pictures: ['trFern'], show: 'trFern', light: true },  // (Filix lucifera)
+    // (brought from Upekkha's card, December 2026: Vipassana's own card has no plants)
+    { id: 'crystal', card: 'vipassana', latin: 'Crystallus clarus', pictures: ['crystals'], show: 'crystals' },
+    { id: 'bigFern', card: 'vipassana', latin: 'Filix contemplans', pictures: ['pondFern'], show: 'pondFern' },
 ];
 
 // the kind of plant a planted picture is (null if it is none of them)

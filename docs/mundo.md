@@ -77,15 +77,21 @@ Un ciclo cada 90 s: sol y luna que salen y se ponen; de día mariposas y abejas 
 
 ## Las siete zonas
 
-| Zona | El lugar | Quiénes están | La constelación | Sus plantas en el herbario |
-|---|---|---|---|---|
-| Ciclos | El árbol de la ilustradora | | La espiral | *Abanicus occasus*, *Arbuscula temporum* |
-| Metta | El nido de hongos | Seis seres, un zorro y un gatito | El corazón | *Lucernula benevola*, *Abanicus tenerum* |
-| Upekkha | El estanque, con lo que crece alrededor | | El yin y el yang | *Fungus aequanimus*, *Lucifera stagni* |
-| Paciencia | La barca sobre su micelio, con la piña | La tripulación de la barca | La piña | *Herba patiens*, *Frons lenta* |
-| Gratitud | La casa, la palmera con su lucecita y el bote en el lago | | La palmera con su lucecita | *Abanicus gratum*, *Palmula grata* |
-| Transformación | El árbol que nace de su semilla, sobre su pozo | El pequeño de la vara y el anciano del cuenco | El brote | *Filix lucifera* |
-| Celebración | La fogata | Los Samas, los zorros, los gatos y los peludos, bailando | La fogata | *Lingua festiva*, *Fungus festivus* |
+Desde diciembre de 2026, los siete mundos de la escala (en orden hacia la derecha). Cada lugar es la escena de su carta puesta sobre el suelo del mundo, con piezas recortadas de sus capas por `scripts/convert-lab-suelo.mjs` (`PLACES` en `sidWorld.js`); donde la carta dibuja a Sid (Viriya, Sacca), queda afuera: Sid es el que camina.
+
+| Nota | Zona | El lugar | Quiénes están | La constelación | Sus piezas sueltas | Sus plantas en el herbario |
+|---|---|---|---|---|---|---|
+| Do | Hogar | La célula, un planetita que flota y gira con su corona de hongos y antenas, con su larva nadando adentro | | La célula con su corona | Los hongos de Celebración y de Desafío | *Arbuscula domestica*, *Fungus radicatus* |
+| Re | Khanti | El signo en su frasco grande, flotando | Los nueve frascos con corcho, cada uno con lo que vive adentro, flotando alrededor | Un frasco con corcho | Los rulos de pasto de Paciencia (su hermana en la paciencia) | *Herba patiens*, *Frons lenta* |
+| Mi | Viriya | El acantilado, entero como una meseta, con el bastón clavado adelante (su espiral se enciende al meditar) | | El bastón con su espiral | Sus cactus y sus plantas oscuras con flor amarilla | *Abanicus vesperalis*, *Lingua ardens* |
+| Fa | Metta | El nido de hongos | Seis seres, un zorro y un gatito | El corazón | Sus florcitas de luz | *Lucernula benevola*, *Abanicus tenerum* |
+| Sol | Sacca | La barca flotando sobre sus dos dunas, con el vigía en su cofa y sus nubecitas alrededor | | La barca | La planta pálida de Gratitud y piedritas de Upekkha | *Abanicus verus*, *Palmula vigil* |
+| La | Pañña | Sus dos faroles a los lados y, al meditar, el hilo de luz que baja | El ser verde meditando sobre su banquito, con la cama de hongos adelante | El ojo | Sus hojas en abanico, paradas, y los hongos de Upekkha | *Lucifera sagax*, *Fungus sapiens* |
+| Si | Vipassana | Sus células flotando alrededor de una hélice de puntos rosas (todo en código: la carta no tiene capas) | | El ocho | Los cristales y hongos de Upekkha | *Filix perspicua*, *Crystallus clarus*, *Filix contemplans* |
+
+Vipassana no tiene plantas propias (su escena se dibuja en código), así que trae dos de Upekkha, la carta de ver pasar sin aferrarse: sus cristales lilas (*Crystallus clarus*) y su helecho grande con la flor de luz (*Filix contemplans*). El herbario pasa a tener 15 tipos.
+
+Los siete mundos de antes (Ciclos, Upekkha, Paciencia, Gratitud, Transformación, Celebración) descansan en el código con sus lugares hasta que el mundo llegue a las 33 cartas.
 
 ## Progresión y memoria
 

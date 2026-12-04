@@ -5,6 +5,43 @@
 // words round it in the card are kept or joined, 22/11/2026): to change one, change it here (and keep it short: it
 // floats over the world).
 export const THOUGHTS = {
+    // (the places of the worlds of the scale, December 2026: none of the sentences the characters already say, SPEAKS)
+    25: [   // Hogar
+        { es: 'Es ese espacio en tu interior donde reside tu ser místico, tu sabiduría ancestral.', en: 'It is that space inside you where your mystical being resides, your ancestral wisdom.' },
+        { es: 'Recuerda que siempre puedes regresar a tu hogar, porque viaja con vos vayas donde vayas.', en: 'Remember that you can always return to your home because it travels with you wherever you go.' },
+        { es: 'Tocar la tierra con tus pies descalzos, o dejar que el agua de lluvia te bañe la cara.', en: 'Touching the earth with your bare feet, or letting the water of rain bathe your face.' },
+        { es: '¡Feliz reencuentro!', en: 'Happy reunion!' },
+    ],
+    5: [    // Khanti
+        { es: 'Escuchar la necesidad de tu cuerpo y energía y ser capaz de responder a ella.', en: 'Listen to the needs of your body and energy and be able to respond to them.' },
+        { es: 'Khanti te invita a no juzgar, a soltar las culpas y rencores.', en: 'Khanti invites you not to judge, and to let go of guilt and grudges.' },
+        { es: 'La mejor manera de acompañar a otros es inspirándolos con tu ejemplo.', en: 'The best way to accompany others is to inspire them with your example.' },
+        { es: 'Ser tolerante es abrirle la puerta a la aceptación.', en: 'To be tolerant is to open the door to acceptance.' },
+    ],
+    4: [    // Viriya
+        { es: 'Tu eres la cocreadora de tu vida.', en: 'You are the co-creator of your life.' },
+        { es: 'Cada pensamiento, sentimiento y decisión irá construyendo tu propio camino.', en: 'Every thought, feeling, and decision will build your own path.' },
+        { es: 'Cada día es una nueva oportunidad.', en: 'Every day is a new opportunity.' },
+        { es: 'Jamás olvides que no estás sola.', en: 'Never forget that you are not alone.' },
+    ],
+    6: [    // Sacca
+        { es: '¿Para qué será necesario vivenciar tal circunstancia?', en: 'Why will it be necessary to experience such a circumstance?' },
+        { es: 'Todos somos parte de un plan mayor.', en: 'We are all part of a greater plan.' },
+        { es: 'Déjate sorprender por las señales y la asistencia de los guías.', en: 'Let yourself be surprised by the signs and the assistance of the guides.' },
+        { es: 'En lo más intimo la verdad es una sola.', en: 'Deep down the truth is only one.' },
+    ],
+    3: [    // Pañña
+        { es: 'Confiar en tu saber interior, dejando que tus respuestas te guíen.', en: 'Trust your inner knowledge, letting your answers guide you.' },
+        { es: 'Regalate el tiempo y el espacio para descansar, conectar contigo mismo y abrirle la puerta a tu sabiduría.', en: 'Give yourself the time and space to rest, connect with yourself and open the door to your wisdom.' },
+        { es: 'Escucha en silencio.', en: 'Listen in silence.' },
+        { es: 'Observa la vida desde una perspectiva más amplia.', en: 'See life from a broader perspective.' },
+    ],
+    31: [   // Vipassana
+        { es: 'Ver las cosas tal cual son.', en: 'To see things as they are.' },
+        { es: 'Todo pasa… todo cambia constantemente.', en: 'Everything happens… everything changes constantly.' },
+        { es: 'Observar desde el corazón con la sabiduría innata que habita en él.', en: 'Observe from the heart with the innate wisdom that dwells in it.' },
+        { es: 'Escanea tu cuerpo de ida y vuelta, de pies a cabeza.', en: 'Scan your body back and forth, from head to toe.' },
+    ],
     15: [   // Ciclos
         { es: '¿Qué es tiempo de dejar ir?', en: 'What is it time to let go of?' },
         { es: '¿Qué nuevo comienzo anhela tu corazón?', en: 'What new beginning does your heart seek?' },
