@@ -71,7 +71,13 @@ for (let i = 0; i < ci; i++) {
 const smooth = (a) => a.map((_, i) => { let s = 0, n = 0; for (let j = i - 2; j <= i + 2; j++) if (a[j] != null) { s += a[j]; n++; } return s / n; });
 const round = (a) => a.map((x) => Math.round(x * 10) / 10);
 // (and not all the way: BLEND of the card's shape over his first one, so he is less of an alien than the card's)
-const BLEND = 0.5, toward = (a, b) => a.map((x, i) => b[i] + (x - b[i]) * BLEND);
+// (his neck, though, is his first's: the card's pinch, thin and long, read as a stalk in his world. From NECK[0] to
+// NECK[1] the rows are all his first's, fading back to the blend over NECK_FADE units above and below: longer below,
+// where his belly opens out)
+const NECK = [285, 345], NECK_FADE = [35, 90];
+const smoothstep = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+const neckOf = (v) => Math.min(smoothstep((v - NECK[0] + NECK_FADE[0]) / NECK_FADE[0]), smoothstep((NECK[1] + NECK_FADE[1] - v) / NECK_FADE[1]));
+const BLEND = 0.5, toward = (a, b) => a.map((x, i) => b[i] + (x - b[i]) * BLEND * (1 - neckOf(S0.top + i * S0.step)));
 rig.silhouette = { ...S0, left: round(toward(smooth(left), S0.left)), right: round(toward(smooth(right), S0.right)),
     crown: [Math.round(uOf((grown[TOP + 2][0] + grown[TOP + 2][1]) / 2) * 10) / 10, v0] };
 // his eyes, where the card has them (a little arc each, closed), and his hatching down the left of his belly

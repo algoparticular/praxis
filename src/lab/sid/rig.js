@@ -27,7 +27,7 @@ export const EYES = rig.eyes;
 // hanging at each side of his belly
 export const FRONT_EYES = [[PIVOT.x - 22, rig.eyes[0][1], rig.eyes[0][2]], [PIVOT.x + 22, rig.eyes[1][1], rig.eyes[1][2]]];
 export const FRONT_SHOULDER = { far: { u: PIVOT.x + 44, v: 357 }, near: { u: PIVOT.x - 44, v: 357 } };
-export const FRONT_HAND = { far: { u: PIVOT.x + 132, v: 508 }, near: { u: PIVOT.x - 132, v: 508 } };   // a little away from his sides
+export const FRONT_HAND = { far: { u: PIVOT.x + 98, v: 548 }, near: { u: PIVOT.x - 98, v: 548 } };   // hanging just off his belly
 export const mix = (a, b, t) => a + (b - a) * t;
 // --- The walk, as The Animator's Survival Kit draws a walk: pose by pose, each leg on its own ---
 // One leg through a whole cycle (two steps), in eight poses from its contact in front: [thigh, knee, foot], in degrees
