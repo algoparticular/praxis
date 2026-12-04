@@ -17,7 +17,7 @@ export const STAND = 196;                            // his hips over the ground
 // turned to us his near arm and leg are on the side away from the way he faces
 export const HIP = { far: { u: 134, v: 516 }, near: { u: 126, v: 515 } };
 export const FRONT_HIP = { far: { u: 157, v: 514 }, near: { u: 103, v: 516 } };
-export const SHOULDER = { far: { u: 100, v: 334 }, near: { u: 110, v: 334 } };   // towards his back, by the hatching
+export const SHOULDER = { far: { u: 96, v: 363 }, near: { u: 106, v: 363 } };   // towards his back, by the hatching
 export const REST_HAND = { far: { u: 94, v: 538 }, near: { u: 118, v: 538 } };   // (low: his arms hang loose, all but straight)
 // (seen three quarters on, his hips, shoulders and hands are already well apart: they open out quickly as he turns
 // from his profile, so his legs do not cross like scissors and his arms are not drawn over his belly)
@@ -25,8 +25,8 @@ export const spread = (front) => Math.sqrt(Math.max(0, front));
 export const EYES = rig.eyes;
 // Turned to us: his eyes in the middle of his face, a shoulder at each side of the pinch of his waist and his hands
 // hanging at each side of his belly
-export const FRONT_EYES = [[PIVOT.x - 17, 211, rig.eyes[0][2]], [PIVOT.x + 17, 211, rig.eyes[1][2]]];
-export const FRONT_SHOULDER = { far: { u: PIVOT.x + 48, v: 322 }, near: { u: PIVOT.x - 48, v: 322 } };
+export const FRONT_EYES = [[PIVOT.x - 22, rig.eyes[0][1], rig.eyes[0][2]], [PIVOT.x + 22, rig.eyes[1][1], rig.eyes[1][2]]];
+export const FRONT_SHOULDER = { far: { u: PIVOT.x + 44, v: 357 }, near: { u: PIVOT.x - 44, v: 357 } };
 export const FRONT_HAND = { far: { u: PIVOT.x + 132, v: 508 }, near: { u: PIVOT.x - 132, v: 508 } };   // a little away from his sides
 export const mix = (a, b, t) => a + (b - a) * t;
 // --- The walk, as The Animator's Survival Kit draws a walk: pose by pose, each leg on its own ---

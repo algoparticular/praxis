@@ -22,6 +22,7 @@ import suelo from './suelo/suelo.json';
 import anima from './anima/anima.json';
 import { walkPose, bend, DEG } from './sid/rig.js';
 import { SEED_OUTLINE, SEED_SEAM, SEED_GERM } from './seedShape.js';
+import { HERBARIUM } from './herbarium.js';
 import labIcon from '../assets/icon/Lab.svg?raw';
 
 // Her pieces, and the plants, stones and mushrooms cut out of the cards' scenes (src/lab/suelo, made by
@@ -30,6 +31,8 @@ import labIcon from '../assets/icon/Lab.svg?raw';
 const URLS = import.meta.glob(['./arbol/*.webp', './suelo/*.webp', './anima/*.webp'], { eager: true, query: '?url', import: 'default' });
 // (the address of one of the pieces' pictures, in its own colours where it has them: for the herbarium's page)
 export const pieceUrl = (name) => URLS[`./suelo/${name}-colour.webp`] ?? URLS[`./anima/${name}-colour.webp`] ?? URLS[`./suelo/${name}.webp`];
+// (its line alone, the drawing's strokes as transparency: the notebook's score and the overture draw it in a being's colour)
+export const lineUrl = (name) => URLS[`./anima/${name}.webp`] ?? URLS[`./suelo/${name}.webp`];
 const PICTURES = {};
 if (typeof Image !== 'undefined') {
     for (const [file, url] of Object.entries(URLS)) {
@@ -38,6 +41,19 @@ if (typeof Image !== 'undefined') {
     }
 }
 const ready = (img) => img?.complete && img.naturalWidth > 0;
+// A picture out of focus, made once (Vipassana's far cells): blurred where the browser can, else as it is
+const BLURRED = new Map();
+function blurred(name) {
+    if (BLURRED.has(name)) return BLURRED.get(name);
+    const img = PICTURES[`${name}-colour`];
+    if (!ready(img)) return null;
+    const pad = 24, c = document.createElement('canvas');
+    c.width = img.naturalWidth + pad * 2; c.height = img.naturalHeight + pad * 2;
+    const g = c.getContext('2d');
+    g.filter = 'blur(10px)'; g.drawImage(img, pad, pad);
+    BLURRED.set(name, c);
+    return c;
+}
 // Sizes and places are in units of 0.4 of her drawing, whatever size the pictures were made at (arbol.scale)
 const UNIT = 0.4 / arbol.scale;
 // every piece, hers and the scenes' (each of these with its own unit: how many units of the world a pixel of it is)
@@ -264,16 +280,24 @@ const SEED_PATHS = typeof Path2D === 'undefined' ? null : { outline: new Path2D(
 // (Juan's plants, drawn at Sid's own size, grow up to a little more than the size he drew them: scale 0.6 of a most
 // of 2, `mostOf`, as he drew them after some nine steps, so the garden is of one size: 29/11/2026; only Transformación's
 // fern is still cut out of its card, as big as its picture allows)
+// (the thirteen kinds of the first seven worlds, given out to the worlds of the scale in December 2026, by what each card is
+// about: herbarium.js has their names)
 const SEED_PLANTS = {
-    ciclos: [['anSunFan', 0.6, 0.35], ['anTree', 0.6, 0.12]],
+    // Do, Hogar: the little tree and the mushrooms of Sporá
+    hogar: [['anTree', 0.6, 0.12], ['anPondShrooms', 0.6, 0]],
+    // Re, Khanti (patience): the slow ones, the curling grass and the frond
+    khanti: [['anCurls', 0.6, 0.5], ['anFrond', 0.6, 0.45]],
+    // Mi, Viriya: the fan of its dusk and the snake plant, its flame
+    viriya: [['anSunFan', 0.6, 0.35], ['anTongue', 0.6, 0.35]],
     metta: [['anLantern', 0.6, 0.4], ['anFan', 0.6, 0.35]],
-    upekkha: [['anPondShrooms', 0.6, 0], ['anLightFlower', 0.6, 0.5]],
-    paciencia: [['anCurls', 0.6, 0.5], ['anFrond', 0.6, 0.45]],
-    gratitud: [['anTurq', 0.6, 0.4], ['anPalm', 0.6, 0.3]],
-    // (its snake plant and its reddish mushrooms, Juan's, in place of the fire's mushrooms and Desafío's pink caps)
-    celebracion: [['anTongue', 0.6, 0.35], ['anShrooms', 0.6, 0]],
-    // (the young fern that grows out of Transformación's great seed, with its little light: FERN_LIGHT)
-    transformacion: [['trFern', 0.75, 0.3]],
+    // Sol, Sacca: the pale fan and the palm with its little light, the lookout's
+    sacca: [['anTurq', 0.6, 0.4], ['anPalm', 0.6, 0.3]],
+    // La, Pañña: the light flower and the reddish mushrooms of its ground
+    panna: [['anLightFlower', 0.6, 0.5], ['anShrooms', 0.6, 0]],
+    // Si, Vipassana: the young fern with its little light (FERN_LIGHT), and, its card having no plants of its own (its
+    // scene is drawn in code), two brought from Upekkha's, the card of seeing what passes without holding on: its
+    // lilac crystals and its big fern with the glowing flower on its curling stem (December 2026)
+    vipassana: [['trFern', 0.75, 0.3], ['crystals', 1.4, 0], ['pondFern', 0.6, 0.25]],
 };
 const ANY_PLANT = Object.values(SEED_PLANTS).flat();
 // the names of the plants a seed of a card can grow into (any card's, for a seed of light)
@@ -337,7 +361,48 @@ export const CICLOS = {
 // sky and its ground. Measured on the screen with the whole ground coloured (December 2026), what is coloured came to
 // some 60:25:10 in every zone but Upekkha, whose own yellow mushrooms make its accent a quarter; the sky and the ground
 // are some 85% of the screen and stay as the cards have them.
-const ZONES = [
+const ALL_ZONES = [
+    // --- The worlds of the scale (December 2026): one a note, its card's chord standing on that note and its verb that
+    // note's being's (docs/mundo.md). Their colours read off each card; their own pieces and their places still to come ---
+    {
+        // Do, Sporá: Hogar. (its slate field by day a lighter slate, its plum cell the ground, the orange halo of its
+        // crown its sun and the dots on its ground; its pink-red mushrooms lead, the cream of its halo on the stones, the
+        // blue tips of its antennae the accent)
+        roles: { plants: [0, 0, 0, 0, 0, 0, 0, 2, 2, 4], beads: [4], stones: [2] },
+        card: 'hogar', id: 25, ink: '#3A2E3E', white: '#FCEFE6', sky: '#B3C2C9', night: '#4F5F6B', sun: '#FFB069',
+        groundDay: '#7B6478', groundNight: '#5C4558', detailDay: '#F0A880', detailNight: '#B55869',
+        colours: [
+            { light: '#E8687E', ink: '#A83A50' }, { light: '#FFB069', ink: '#B06A2A' }, { light: '#FFD29A', ink: '#A8823E' },
+            { light: '#71838F', ink: '#46555F' }, { light: '#41A5BB', ink: '#1F6E80' }, { light: '#B9A6C9', ink: '#6E5E80' },
+        ],
+        own: [{ name: 'mushrooms', weight: 2 }, { name: 'caps', weight: 1 }],
+    },
+    {
+        // Re, Samas: Khanti. (its aqua by day, a deep teal by night, its pink flasks its sun; its teal network the
+        // ground with its pink dots; its pink leads, its lavender tubes on the stones, its yellow the accent)
+        roles: { plants: [0, 0, 0, 0, 0, 0, 0, 1, 1, 3], beads: [3], stones: [1] },
+        card: 'khanti', id: 5, ink: '#1F5566', white: '#FFF3F5', sky: '#B2DEDC', night: '#2E6E80', sun: '#F49BB0',
+        groundDay: '#78B5C3', groundNight: '#3F7F90', detailDay: '#F7C5CA', detailNight: '#B2DEDC',
+        colours: [
+            { light: '#F7A8B8', ink: '#B05A6E' }, { light: '#ABB7CD', ink: '#5E6A88' }, { light: '#478BA0', ink: '#245A6E' },
+            { light: '#FFE3A8', ink: '#A88A3E' }, { light: '#FFC470', ink: '#B07A2A' }, { light: '#CFEFF0', ink: '#5E9C9E' },
+        ],
+        own: [{ names: CURLS, weight: 4, sway: 0.5 }],
+    },
+    {
+        // Mi, Kätus: Viriya. (its dusk: its peach by day, its navy by night, its yellow sun; its teal hills the ground
+        // with the peach of its cliff in its streaks; its pink cacti lead, the peach of its cliff on the stones, its
+        // sun's yellow the accent)
+        roles: { plants: [0, 0, 0, 0, 0, 0, 0, 1, 1, 3], beads: [3], stones: [1] },
+        card: 'viriya', id: 4, ink: '#0C1B1B', white: '#E8EED8', sky: '#FAC394', night: '#234B89', sun: '#FACF27',
+        groundDay: '#088080', groundNight: '#0C5151', detailDay: '#FAC394', detailNight: '#088080',
+        colours: [
+            { light: '#D47693', ink: '#94405A' }, { light: '#EF9E81', ink: '#A85A40' }, { light: '#A35F97', ink: '#6A3060' },
+            { light: '#FACF27', ink: '#A88A0E' }, { light: '#AB8569', ink: '#6E5040' }, { light: '#D8DDD2', ink: '#7E8676' },
+        ],
+        own: [{ names: ['viCactus0', 'viCactus1', 'viCactus2'], weight: 2, sway: 0.05 }, { names: ['viPlant0', 'viPlant1', 'viPlant2'], weight: 3, sway: 0.35 }],
+    },
+    // --- Resting, until the world comes to the 33 cards (they were its first seven) ---
     // (its dry hills' tan leads, its fans' peach on the stones, the teal of its night the accent)
     { card: 'ciclos', id: 15, ...CICLOS, roles: { plants: [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 0, 0, 0], beads: [0], stones: [5] }, own: [{ names: ['fan0', 'fan1', 'fan2', 'fan3'], weight: 3, sway: 0.35 }], grass: true },
     {
@@ -423,11 +488,51 @@ const ZONES = [
         ],
         own: [{ name: 'mushrooms', weight: 3 }, { name: 'caps', weight: 1 }],
     },
+    {
+        // Sol, Aura: Sacca. (its periwinkle sky, a deeper blue by night, the cream of its moon its sun; its peach dunes
+        // the ground; the teal of its dark clouds leads, its sage clouds on the stones, the pink of its clouds the accent)
+        roles: { plants: [1, 1, 1, 1, 1, 1, 1, 2, 2, 0], beads: [0], stones: [2] },
+        card: 'sacca', id: 6, ink: '#2C4A58', white: '#FFFBE8', sky: '#9CAEE6', night: '#4A5A9C', sun: '#FDF3B3',
+        groundDay: '#F3B89B', groundNight: '#B07E7A', detailDay: '#FCE4DA', detailNight: '#E8A08A',
+        colours: [
+            { light: '#F7AEA5', ink: '#B06A60' }, { light: '#477888', ink: '#244A56' }, { light: '#AAC2AA', ink: '#5E7A5E' },
+            { light: '#BEDFEE', ink: '#5E8EA6' }, { light: '#C2BCD5', ink: '#6E6888' }, { light: '#9CAEE6', ink: '#4E60A0' },
+        ],
+        own: [{ name: 'grPlant', weight: 2, sway: 0.4 }, { names: ['pondPebbles', 'pondPebble'], weight: 1.5 }],
+    },
+    {
+        // La, Huit: Pañña. (its teal by day, its dark green-blue by night, its yellow sun; its dark jungle the ground, so
+        // what is coloured takes its light: its cyan lights lead, its pink mushrooms on the stones, its sun's yellow the accent)
+        roles: { plants: [2, 2, 2, 2, 2, 2, 2, 0, 0, 1], beads: [1], stones: [0] }, lines: 'light',
+        card: 'panna', id: 3, ink: '#0E2A33', white: '#F2FFF8', sky: '#3CBFB2', night: '#0D4A51', sun: '#FFE47D',
+        groundDay: '#0A6A64', groundNight: '#123140', detailDay: '#71B27E', detailNight: '#076060',
+        colours: [
+            { light: '#FF9FCB', ink: '#B0507A' }, { light: '#FFE47D', ink: '#A8901E' }, { light: '#7BE3F5', ink: '#2E8EA0' },
+            { light: '#71B27E', ink: '#3E7A4C' }, { light: '#895A7D', ink: '#5A3050' }, { light: '#FFF3B8', ink: '#A89A5E' },
+        ],
+        own: [{ names: ['pnLeaf1', 'pnLeaf2', 'pnLeaf3', 'pnLeaf4'], weight: 4, sway: 0.4 }, { names: ['shrooms', 'shroom'], weight: 1.5 }],
+    },
+    {
+        // Si, Particular: Vipassana. (its lavender by day, a deep violet by night, the pink of its glow its sun; its
+        // purple the ground, so what is coloured takes its light: the mint of its cells leads, their light blue on the
+        // stones, its hot pink the accent)
+        roles: { plants: [0, 0, 0, 0, 0, 0, 0, 2, 2, 4], beads: [4], stones: [2] }, lines: 'light',
+        card: 'vipassana', id: 31, ink: '#2A1A3E', white: '#F2FAF0', sky: '#A59BD0', night: '#3E2A5C', sun: '#FFC2DE',
+        groundDay: '#6A4390', groundNight: '#483E79', detailDay: '#935CA0', detailNight: '#6C4C93',
+        colours: [
+            { light: '#CDDDD5', ink: '#6E8A7E' }, { light: '#CF69AF', ink: '#8A3A70' }, { light: '#9DD8F0', ink: '#3E7E9E' },
+            { light: '#B8B0E0', ink: '#5E5690' }, { light: '#FF6FA8', ink: '#B03A6A' }, { light: '#7464A3', ink: '#3E3470' },
+        ],
+        own: [{ names: ['crystals', 'crystalsSmall', 'crystal'], weight: 3 }, { names: ['shrooms', 'shroom'], weight: 1.5 }],
+    },
 ].map((z) => ({
     ...z, dark: z.dark ?? 0,
     rgb: Object.fromEntries(['ink', 'white', 'sky', 'night', 'sun', 'groundDay', 'groundNight', 'detailDay', 'detailNight'].map((k) => [k, hex(z[k])])),
     palette: z.colours.map((c) => ({ light: hex(c.light), ink: hex(c.ink) })),
 }));
+// The world: the seven of the scale, in its order (to his right, going up a note a stretch; behind, a third: SHIFT), from Do
+const WORLD = ['hogar', 'khanti', 'viriya', 'metta', 'sacca', 'panna', 'vipassana'];
+const ZONES = WORLD.map((card) => ALL_ZONES.find((z) => z.card === card));
 // The zones are a grid, across and in depth: each row of it has the seven cards in the same order, moved on by SHIFT from
 // the row in front, so the zone behind one is never the same as the one beside it, and every card is once in each row
 // and once in each column; seven rows and seven columns on, the grid comes round again (so going on and on, either way,
@@ -439,11 +544,6 @@ const mod = (a, n) => ((a % n) + n) % n;
 // The order of the zones across is drawn again on every visit (`createWorld` shuffles them): he starts just before the
 // place of the first, and every row still has the seven once, so the grid keeps every card once in each row and column
 let zoneOrder = ZONES;
-const shuffled = (list) => {
-    const out = list.slice();
-    for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
-    return out;
-};
 const zoneOfCell = (i, j) => zoneOrder[mod(i + SHIFT * j, zoneOrder.length)];
 // The special place of each zone, in its middle (and again wherever the zones come round): Ciclos's is her tree; then
 // Metta's nest of mushrooms with its beings round it, Upekkha's pond, Paciencia's boat with its crew floating over its
@@ -458,7 +558,96 @@ const zoneOfCell = (i, j) => zoneOrder[mod(i + SHIFT * j, zoneOrder.length)];
 // flat: it lies on the ground (the pond), so it is drawn under everything that stands, never over him, reaching deep
 // back from its foot whatever the screen; water: where it is in his way instead of its block (which then only says
 // where sitting by it counts): its picture's water from top to bottom (card px) every 50 px across, from x = 50
+// Hogar's ring of mushrooms round its lagoon, in clumps as on its card's crown: each clump a big one with smaller ones
+// at its side, a little in or out of the ring, those in front smaller (seen from his side the lagoon shows over them)
+const HOGAR_RING = (() => {
+    const out = [], rnd = random(2501);
+    for (let n = 0; n < 9; n++) {
+        const a = (n / 9) * Math.PI * 2 + 0.35 + (rnd() - 0.5) * 0.3, front = Math.sin(a) < -0.2 ? 0.6 : 1;
+        const clump = [[0, 0, 1.25], [-0.13, 25, 0.65], [0.12, -20, 0.8]].slice(0, 2 + (n % 2));
+        for (const [da, dr, k] of clump) {
+            const b = a + da, rr = 1 + (dr + (rnd() - 0.5) * 50) / 600, size = k * front * (0.85 + rnd() * 0.3);
+            out.push([`hgShroom${'BAC'[Math.floor(rnd() * 3)]}`, Math.cos(b) * 720 * rr, 160 + Math.sin(b) * 170 * rr, rnd() < 0.5 ? size : -size, 0.12]);
+        }
+    }
+    out.push(['hgLarva', 380, 60, 1.4, 0.15]);
+    return out;
+})();
+// (how many plants of Viriya's ring a second its staff lights: a flame flies to each and it catches)
+const KINDLE_PACE = 0.55;
+// (where a piece has a little light, as Pañña's stalks: the middle of the ring at its tip, across and down its box,
+// 0..1, and how big the hole of the ring is, as a part of its width: measured off the pieces, so the light fills it)
+const LIGHTS = { pnLampL: [0.92, 0.07, 0.043], pnLampR: [0.083, 0.101, 0.0486], pnLampTL: [0.911, 0.108, 0.0507], pnLampTR: [0.095, 0.085, 0.0505] };
+// (how much bigger than its piece the staff stands in the middle of the clearing: its spiral over his head as he sits)
+const STAFF_K = 1.4;
+// Viriya's clearing: its three pink cacti and its three dark plants in a ring round the staff, open in front (where he
+// sits), shallow in depth as Hogar's (the world's floor is seen stretched in depth), the plants a little smaller; in the
+// order the flame of the staff lights them, left to right round the back ([name, across, back, size, sway])
+const VIRIYA_RING = [[200, 'viCactus2', 1], [150, 'viPlant1', 0.9], [108, 'viCactus1', 1.25], [72, 'viPlant0', 0.95], [30, 'viCactus0', 1.05], [-15, 'viPlant2', 0.85]]
+    .map(([deg, name, k]) => {
+        const a = (deg * Math.PI) / 180, plant = name.startsWith('viPlant');
+        return [name, Math.cos(a) * 680, -60 + Math.sin(a) * 170, (Math.cos(a) > 0.1 ? -k : k) * 1.7, plant ? 0.35 : 0.08];
+    });
 const PLACES = [
+    // --- The places of the worlds of the scale (December 2026), each its card's scene set on the ground of the world ---
+    // Do, Hogar: its cell as a lagoon lying on the ground (a `lake`, as Gratitud's, in the colours of its cell, with what
+    // floats in a cell drifting on it: `inside`), its antennae rising round it (drawn in code), a ring of mushrooms
+    // round it in clumps of big and small (loose mushrooms of other cards painted in its crown's colours, hgShroomA..C;
+    // lower in front, so the lagoon is seen), and its larva standing at its edge (shallow in depth: the world's floor
+    // is seen stretched in depth, so lying round it would look stood up; as flat as its streaks, it lies)
+    { card: 'hogar', kind: 'cell', id: 25, dd: 0, reach: 900,
+        lake: [0, 160, 640, 115], lakeColours: { water: [126, 94, 118], shore: [158, 124, 152], deep: [112, 82, 106], waves: null },
+        inside: 'hgInside', antennae: 9,
+        garden: HOGAR_RING, block: { dd: 160, r: 680, rd: 150 }, sit: 300, clear: { w: 860, front: 80, back: 440 } },
+    // Re, Khanti: the chakana of its sign floating alone in the middle, turning slowly, and on the ground round it its
+    // nine corked flasks, empty, joined to the middle by its lavender tubes, where the card has them (the card is its
+    // network seen from above: across as in the card, its top far back and its bottom in front, shallow in depth so it
+    // lies as flat as the floor's streaks); all lying on the ground is its `floor` ([across, back, how big] a flask),
+    // drawn in code under everything that stands
+    { card: 'khanti', kind: 'sign', id: 5, dd: 0, reach: 900,
+        floor: [[567, 442, 237], [1776, 429, 215], [1812, 1807, 200], [446, 1778, 178], [1749, 944, 146], [1362, 1686, 138], [258, 945, 139], [1083, 420, 129], [722, 1358, 111]]
+            .map(([x, y, r]) => [(x - 1080) * 0.8, (1080 - y) * 0.32, r * 0.55]), hub: 210,
+        block: { r: 150, rd: 70 }, sit: 320, clear: { w: 1000, front: 300, back: 330 } },
+    // Mi, Viriya: a clearing of its cacti and dark plants in a ring (its garden), the walker's staff stuck in the
+    // ground in the middle (the walker is Particular: Sid himself) on a round of paler earth (its `floor`); as he
+    // meditates by it its spiral catches, as when the walker rubs it in its scene, and a flame flies from it to each
+    // plant of the ring in turn, lighting it (`kindle`)
+    // (the staff stands at the back of the clearing, `dd`, so sitting in front of it he does not hide it; and nothing of
+    // the world grows near the clearing, so its ring reads as one)
+    { card: 'viriya', kind: 'clearing', id: 4, dd: 100, reach: 900, garden: VIRIYA_RING, kindle: true,
+        floor: { clearing: [600, 150, 170, -60] }, block: { r: 60, rd: 30 }, sit: 360, clear: { w: 1900, front: 600, back: 650 } },
+    // Sol, Sacca: its boat floating over its two dunes, rocking, with the lookout in the cup of its mast (Sid, who rests
+    // in it in the card, is the one who walks), and its little clouds drifting round it (anchor: the foot of the hull)
+    // (its little clouds are its garden, each high over the ground at its own depth, so they part as he walks: [name,
+    // across, back, size, sway, how high])
+    // (top: how high it reaches over the ground, so the thought written over it never covers it)
+    { card: 'sacca', kind: 'ship', id: 6, dd: 0, reach: 1000, anchor: [1147, 1773], top: 1000,
+        garden: [['saCloud1', -760, 320, 1, 0, 520], ['saCloud2', 700, 520, 1, 0, 680], ['saCloud4', -260, 950, 0.9, 0, 820],
+            ['saCloud3', 980, -160, 0.8, 0, 430], ['saCloud5', -1100, 720, 0.9, 0, 380], ['saCloud0', 260, 1350, 1.2, 0, 900]],
+        block: { r: 600, rd: 160 }, sit: 360, clear: { w: 1400, front: 480, back: 700 } },
+    // La, Pañña: only its plants (the green being meditating in its card is Sid himself, who walks): its bed of pink
+    // mushrooms at the back, its four stalks with their little lights (`LIGHTS`) and its green leaves, round an open
+    // middle where he sits; as he meditates there a thread of golden dots comes down from the sun (by night the
+    // moon) to his third eye, as in its card (drawn by LabSid.vue: `drawWisdom`)
+    { card: 'panna', kind: 'grove', id: 3, dd: 0, reach: 1000,
+        // (each as the card draws it, none mirrored: the stalks of its bottom corners and of its top ones, turned up,
+        // all bending in towards the middle)
+        garden: [['pnBed', 0, 330, 1.25, 0], ['pnLampL', -620, 140, 1.2, 0.12], ['pnLampR', 640, 180, 1.2, 0.12], ['pnLampTL', -330, 440, 1, 0.12],
+            ['pnLampTR', 360, 460, 1, 0.12], ['pnLeaf1', -560, -60, 1, 0.4], ['pnLeaf2', 590, -30, 1, 0.4],
+            // (and her ferns round them, as the jungle of its frame: big ones at the sides, low ones among the stalks;
+            // dark, in its ink, as its frame is, `inked`: they never take colour)
+            // (each stalk comes out from behind a fern in front of its foot, at the end of the stalk that touches the ground)
+            ['fern', -900, 100, 1.1, 0.5], ['fern', 940, 140, -1.05, 0.5], ['fernSmall', -580, 405, 1, 0.6], ['fernSmall', 570, 425, -1, 0.6],
+            ['fernLow', -1080, 260, 1, 0.5], ['fernLow', -180, 520, -0.9, 0.5], ['fernLow', 1100, 300, -1, 0.5], ['fernSmall', 160, 540, 0.85, 0.6]],
+        inked: ['fern', 'fernLow', 'fernSmall'], block: { r: 1, rd: 1 }, sit: 480, clear: { w: 1500, front: 600, back: 700 } },
+    // Si, Vipassana: its cells floating round an open middle, each at its own height and depth, drifting (its garden:
+    // the pictures its scene uses, vpCell0..2, always in their colours, `vivid`), and specks of the liquid round them;
+    // as he meditates there a helix of pink dots rises from his head, as in its card (LabSid.vue: `drawWisdom`)
+    { card: 'vipassana', kind: 'cells', id: 31, dd: 0, reach: 1000,
+        garden: [['vpCell0', -540, 80, 1.2, 0.05, 200], ['vpCell1', 580, 160, 1.1, 0.05, 140], ['vpCell2', -260, 460, 1, 0.05, 520],
+            ['vpCell0', 420, 540, -0.8, 0.05, 620], ['vpCell2', 860, -60, -0.9, 0.05, 90], ['vpCell1', -880, 320, -0.8, 0.05, 120]],
+        vivid: ['vpCell0', 'vpCell1', 'vpCell2'], block: { r: 1, rd: 1 }, sit: 480, clear: { w: 1300, front: 500, back: 650 } },
+    // (her tree, Ciclos's place, rests with Ciclos for now)
     { card: 'ciclos', kind: 'tree', id: 15, dd: 0 },
     { card: 'metta', kind: 'nest', id: 8, dd: 0, reach: 1100, anchor: [1082, 1729], depthK: 1.1,
         parts: ['nest'], crowd: ['metta0', 'metta1', 'metta2', 'metta3', 'metta4', 'metta5', 'mettaFox', 'mettaKitten'],
@@ -505,7 +694,7 @@ const PLACES = [
     { card: 'transformacion', kind: 'seed', id: 32, dd: 0, reach: 1000, anchor: [1072, 1972], depthK: 1.1,
         parts: ['trPond', 'trTree', 'trSeed'], crowd: ['trSmall', 'trElder'],
         block: { r: 340, rd: 110 }, sit: 380, clear: { w: 1100, front: 450, back: 550 } },
-];
+].filter((P) => ZONES.some((z) => z.card === P.card));     // (the places of the worlds resting wait with them)
 // A flat place's water as ellipses on the floor, round its foot: a column of them every 50 px of its picture, from its
 // top to its bottom there, back from its foot as far as the picture is drawn deep (they overlap, so its edge is
 // scalloped by a few px at most)
@@ -572,7 +761,8 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     // ground, so the first thing learnt is that seeds are gathered; LabSid.vue)
     // (marks: { found: [keys], open: () => whether they are out, first: { x, d } or null }: the marks of the story,
     // story.js; first: one of its own, near where he starts and in sight, until the first fragment is found)
-    zoneOrder = shuffled(ZONES);                // (a new map of the worlds on every visit)
+    // (the worlds of the scale go in its order, not drawn: it is the same map on every visit)
+    zoneOrder = ZONES;
     // The colours on the screen now: those of the zone where the camera is (blended between two), set as the sky is
     // drawn, first thing every frame
     const blend = (zs) => {
@@ -593,6 +783,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     const stretches = new Map();
     const colour = new Map();               // how much colour each thing has taken (0..1), kept when it goes off screen
     const life = new Map();                 // what moves on each thing (a bend, a hop, a blink)
+    const kindled = new Map();              // how many plants of Viriya's ring are lit, by where its place is
     let ripple = null;                      // the wave of colour out of him while he sits
     const taken = new Set();                // the seeds he has picked up on this visit (they stay picked)
     let spore = null, sporeIn = SPORE_FIRST, sporeCount = 0;   // the spore of light flying by now, and when the next comes
@@ -670,12 +861,12 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         // mirrored), sway]; in the stretch and the row it falls in itself). It is part of the place: it takes its colour
         // with it, and goes back to ink with it
         for (const { P, x, d } of near) {
-            for (const [name, dx, dd, scale, sway = 0] of P.garden ?? []) {
+            (P.garden ?? []).forEach(([name, dx, dd, scale, sway = 0, high = 0, squash = 1], n) => {
                 const bx = x + dx, bd = d + dd;
-                if (bx < index * STRETCH || bx >= (index + 1) * STRETCH || row !== Math.floor((bd - PATCH_OFF) / PATCH)) continue;
+                if (bx < index * STRETCH || bx >= (index + 1) * STRETCH || row !== Math.floor((bd - PATCH_OFF) / PATCH)) return;
                 add({ kind: 'piece', name, x: bx, d: bd, scale: Math.abs(scale), flip: Math.sign(scale), sway, role: sway ? 'plant' : 'stone', pick: r(),
-                    garden: { x, d, P } });
-            }
+                    garden: { x, d, P }, high, squash, ...(P.kindle ? { ring: n } : {}), ...(P.inked?.includes(name) ? { inked: true } : {}), ...(P.vivid?.includes(name) ? { vivid: true } : {}) });
+            });
         }
         // a lake by a place, lying on the ground (in the stretch and the row its middle falls in), part of it as its garden is
         for (const { P, x, d } of near) {
@@ -683,6 +874,12 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             const [dx, dd, rx, rd] = P.lake, lx = x + dx, ld = d + dd;
             if (lx < index * STRETCH || lx >= (index + 1) * STRETCH || row !== Math.floor((ld - PATCH_OFF) / PATCH)) continue;
             add({ kind: 'lake', x: lx, d: ld, rx, rd, reach: rx, phase: r() * 10, garden: { x, d, P } });
+        }
+        // what of a place lies on the ground all round it (Khanti's flasks and tubes: its `floor`), in the stretch and the row
+        // the place itself falls in, drawn under everything that stands
+        for (const { P, x, d } of near) {
+            if (!P.floor || x < index * STRETCH || x >= (index + 1) * STRETCH || row !== Math.floor((d - PATCH_OFF) / PATCH)) continue;
+            add({ kind: 'floor', x, d, reach: 1200, garden: { x, d, P } });
         }
         // the characters round the places, each where it stands (in the stretch and the row its own place falls in)
         for (const { P, x, d } of near) {
@@ -822,8 +1019,10 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     }
     // Where something planted is (it is kept by the zone it was planted in, its row of the grid and where in its cell, so
     // it is found again in its world however the worlds were shuffled), between x0 and x1 and the depths d0 and d1
+    // (what was planted in a world now resting, December 2026, comes up in the world its kind now belongs to, in the
+    // herbarium, where it was in its cell: `homeOf`)
     function plantedAt(g, x0, x1, d0, d1) {
-        const n = zoneOrder.length, k = zoneOrder.findIndex((z) => z.card === g.zone), out = [];
+        const n = zoneOrder.length, k = zoneOrder.findIndex((z) => z.card === homeOf(g)), out = [];
         if (k < 0) return out;
         const PD = ZONE_D * n, d = D_START + ZONE_D * g.j + g.dd;
         for (let dd = d + PD * Math.ceil((d0 - d) / PD); dd < d1; dd += PD) {
@@ -831,6 +1030,16 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             for (let xx = x + CYCLE_W * Math.ceil((x0 - x) / CYCLE_W); xx < x1; xx += CYCLE_W) out.push({ x: xx, d: dd });
         }
         return out;
+    }
+    // The world something planted is in: the one it was planted in or, that one resting, the world its kind belongs to in
+    // the herbarium (any of them, always the same, for what is of no kind)
+    function homeOf(g) {
+        if (zoneOrder.some((z) => z.card === g.zone)) return g.zone;
+        const card = HERBARIUM.find((h) => h.pictures.includes(g.name))?.card;
+        if (zoneOrder.some((z) => z.card === card)) return card;
+        let hash = 0;
+        for (const ch of String(g.key ?? g.name)) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+        return zoneOrder[hash % zoneOrder.length].card;
     }
     // It is one of its card's plants, in its card's own colours from the start, as big as the times he came back to it
     // say (and, planted now, sprouting out of the ground)
@@ -1055,6 +1264,12 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 const l = lifeOf(item), home = item.kind === 'place' ? `${item.x},${item.d}` : item.home;
                 const want = at && `${at.x},${at.d}` === home && at.P === item.place ? 1 : 0;
                 l.glow = (l.glow ?? 0) + (want - (l.glow ?? 0)) * Math.min(1, dt * (want ? 0.5 : 0.8));
+                // (Viriya's ring catching from the staff one plant after another as he meditates there, going out
+                // the other way when he gets up: how many are lit, in plants)
+                if (item.kind === 'place' && item.place.kindle) {
+                    l.fire = Math.max(0, Math.min(item.place.garden.length, (l.fire ?? 0) + dt * (l.glow > 0.6 ? KINDLE_PACE : -KINDLE_PACE * 2)));
+                    kindled.set(home, l.fire);
+                }
                 if (item.kind !== 'being') continue;
                 // it hops once when he comes near (and again only after he has gone a little way off), and leans to him
                 const dist = Math.hypot(item.x - sid.x, (item.d - sid.d) * 1.6);
@@ -1355,7 +1570,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         // (the colours it takes are those of the zone where it stands, worked out once)
         item.zone ??= zonesAt(item.x, item.d);
         item.P ??= colourOf(item.zone, item.role, item.pick);
-        const col = colour.get(item.id) ?? 0, P = item.P, line = mixRgb(screen.ink, P.line ?? P.ink, col * 0.8);
+        const col = item.inked ? 0 : item.vivid ? 1 : colour.get(item.id) ?? 0, P = item.P, line = mixRgb(screen.ink, P.line ?? P.ink, col * 0.8);
         // the marks of the ground (its grass, its stipple) are in its detail colour: yellow by day, mustard by night
         const mark_ = item.kind === 'tick' || item.kind === 'stipple' ? mixRgb(detailRgb(), P.line ?? P.ink, col * 0.8) : line;
         const l = life.get(item.id);
@@ -1433,7 +1648,36 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                     halo(c, 0, -box[3] * k * 0.5, box[3] * k * 0.6, [255, 244, 200], 0.3 * fade);
                 }
             }
-            c.rotate(lean); c.scale(item.flip, 1);
+            // (a plant of Viriya's ring: lit from the staff's spiral, a flame flies to it and it catches, a warm light
+            // behind it and a little flame flickering on its top; `project` is where a point of the ground round it is)
+            let kindle = null;
+            if (item.ring != null && item.project) {
+                const f = (kindled.get(`${item.garden.x},${item.garden.d}`) ?? 0) - item.ring, lit = Math.max(0, Math.min(1, (f - 0.6) / 0.3));
+                const topY = -box[3] * k * 0.92, flick = 0.85 + 0.15 * Math.sin(time * 11 + item.ring * 2);
+                if (lit > 0) halo(c, 0, -box[3] * k * 0.55, box[3] * k * 0.9, [250, 207, 39], 0.45 * lit * flick);
+                const base = c.getTransform();
+                kindle = () => {
+                    c.save(); c.setTransform(base);
+                    if (lit > 0) {
+                        halo(c, 0, topY, 95 * lit, [255, 170, 60], 0.8 * lit * flick);
+                        halo(c, 0, topY, 26 * lit, [255, 240, 190], 0.9 * lit * flick);
+                        if (lit < 1) halo(c, 0, topY, 220, [255, 230, 160], 0.5 * Math.sin(Math.PI * lit));
+                    }
+                    if (f > 0 && f < 0.6) {
+                        // (the flame on its way, along an arc from the spiral, with a few sparks behind it)
+                        const [sw, sh] = [boxOf('viStaff')[2] * STAFF_K, boxOf('viStaff')[3] * STAFF_K], from = item.project(item.garden.x - item.x + sw * 0.33, item.garden.d - item.d, sh * 0.94);
+                        if (from) for (let n = 4; n >= 0; n--) {
+                            const t = Math.max(0, f / 0.6 - n * 0.04), x2 = from[0] + (0 - from[0]) * t, y2 = from[1] + (topY - from[1]) * t - 260 * Math.sin(Math.PI * t);
+                            halo(c, x2, y2, n ? 14 - n * 2 : 50, n ? [255, 190, 90] : [255, 200, 90], n ? 0.6 - n * 0.1 : 0.85);
+                            if (!n) halo(c, x2, y2, 14, [255, 248, 220], 1);
+                        }
+                    }
+                    c.restore();
+                };
+            }
+            // (what floats over the ground at its own depth, as Sacca's little clouds: high up, drifting slowly to and fro)
+            if (item.high) c.translate(60 * Math.sin(time * 0.05 + item.x * 0.001), -item.high + 10 * Math.sin(time * 0.4 + item.x * 0.003));
+            c.rotate(lean); c.scale(item.flip * (item.squash ?? 1), 1);
             // what grows out of it (the big fern's sprouts), behind its fronds, from where she drew it, bending a little more
             // (each round the foot of its stem, the second the other way and a little out of step)
             const extra = WITH[item.name];
@@ -1448,6 +1692,17 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 c.restore();
             }
             piece(c, item.name, -box[2] * k / 2, -box[3] * k, k, P, col, !PIECES[item.name].fill);
+            kindle?.();
+            // (a stalk's little light at its tip, Pañña's: it glows, more by night and as he meditates by its place)
+            const tip = LIGHTS[item.name];
+            if (tip) {
+                const lx = (tip[0] - 0.5) * box[2] * k, ly = (tip[1] - 1) * box[3] * k, r = tip[2] * box[2] * k, on = 0.5 + 0.5 * night();
+                const breath = 0.85 + 0.15 * Math.sin(time * 1.3 + item.x * 0.01);
+                halo(c, lx, ly, r * 4, [255, 228, 125], (0.25 + 0.4 * on) * breath * (0.4 + 0.6 * col));
+                // (the light fills the hole of its ring, under the ring's line, which is drawn again over it)
+                c.fillStyle = mixRgb(screen.white, [255, 228, 125], col); c.beginPath(); c.arc(lx, ly, r * 1.1, 0, Math.PI * 2); c.fill();
+                piece(c, item.name, -box[2] * k / 2, -box[3] * k, k, P, col, !PIECES[item.name].fill);
+            }
             // by night the mushrooms and the glowing plants let go of spores, which rise from them and fade
             const dark = night();
             if (dark > 0.05 && SPORES.has(item.name)) {
@@ -1658,6 +1913,92 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                         c.fillStyle = `rgba(255,224,110,${a})`; c.beginPath(); c.arc(ex, ey, 3 + 2 * (1 - tt), 0, Math.PI * 2); c.fill();
                     }
                 }
+            } else if (P.kind === 'cell') {
+                // (Hogar's: all of it is its lagoon, its ring and its larva, round it; it glows as he meditates by it)
+                halo(0, -60, 700, [255, 176, 105], 0.35 * g);
+            } else if (P.kind === 'sign') {
+                // Khanti's chakana floating alone over the middle of its network, turning slowly about itself as a coin
+                // does, its shadow on the ground, its light breathing and growing as he meditates by it
+                const [, , w, h] = B('khChakana'), live = col, lift = 150 + 22 * Math.sin(time * 0.7) * live;
+                const spin = Math.cos(time * 0.35 * (0.3 + 0.7 * live)), face = 0.2 + 0.8 * Math.abs(spin);
+                c.fillStyle = `rgba(30,60,70,${0.14 * (0.5 + 0.5 * live)})`;
+                c.beginPath(); c.ellipse(0, 0, w * 0.32 * face, w * 0.06, 0, 0, Math.PI * 2); c.fill();
+                halo(0, -lift - h / 2, w * (0.6 + 0.4 * g), [255, 236, 242], 0.25 * live + 0.5 * g);
+                c.save(); c.translate(0, -lift - h / 2); c.scale(face, 1); at('khChakana', -w / 2, -h / 2); c.restore();
+            } else if (P.kind === 'clearing') {
+                // the walker's staff stuck in the ground in the middle of Viriya's clearing; as he meditates by it its
+                // spiral catches, as it does when the walker rubs it in its scene (the ring lights from it: `kindle`)
+                const [, , sw, sh] = B('viStaff'), live = col;
+                c.save(); c.rotate(-0.06 + 0.02 * wind(item.x) * live); c.scale(STAFF_K, STAFF_K);
+                const spiral = [-sw * 0.5 + sw * 0.83, -sh + sh * 0.06], fire = Math.max(g, 0.15 * live) * (0.85 + 0.15 * Math.sin(time * 9));
+                halo(...spiral, 30 + 120 * fire, [250, 207, 39], 0.25 * live + 0.6 * g);
+                at('viStaff', -sw / 2, -sh);
+                halo(...spiral, 12 + 30 * fire, [255, 240, 180], 0.6 * g);
+                c.restore();
+            } else if (P.kind === 'ship') {
+                // Sacca's boat floating high over its two dunes, rocking and bobbing, the lookout in the cup of its mast,
+                // its shadow on the sand under it (smaller and fainter the higher it goes); as he meditates by it, it
+                // rises in the cream light of its moon. Its little clouds are its garden, each at its own depth
+                const [, , dw, dh] = B('saDunes'), live = col, white = css(screen.white);
+                // (the dunes a deeper peach than the sand they stand on, so they read: in the card they stand on the sky)
+                const dFill = tint('saDunes-fill', white), dSand = tint('saDunes-fill', 'rgb(232,160,130)'), dLine = tint('saDunes', line);
+                if (dFill) c.drawImage(dFill, -dw / 2, -dh, dw, dh);
+                if (dSand && col > 0.01) { c.globalAlpha *= col; c.drawImage(dSand, -dw / 2, -dh, dw, dh); c.globalAlpha /= col; }
+                if (dLine) c.drawImage(dLine, -dw / 2, -dh, dw, dh);
+                const hover = 420 + 40 * Math.sin(time * 0.8) * live + 180 * g;
+                const shade = 1 - (hover - 380) / 900;
+                c.fillStyle = `rgba(40,30,40,${0.16 * shade * (0.5 + 0.5 * live)})`;
+                c.beginPath(); c.ellipse(0, 10, 380 * shade, 46 * shade, 0, 0, Math.PI * 2); c.fill();
+                halo(0, -hover - 200, 620 + 240 * g, [253, 243, 179], 0.15 * live + 0.45 * g);
+                c.save(); c.translate(0, -hover); c.rotate(0.03 * Math.sin(time * 0.6) * live);
+                const [mx, my] = part('saMast'), [, , , mh] = B('saMast'), [kx, ky] = part('saLookout'), kw = B('saLookout')[2];
+                at('saMast', mx, my);
+                const peer = 0.04 * Math.sin(time * 0.5) * live;
+                c.save(); c.translate(kx + kw / 2, my + mh * 0.18); c.rotate(peer); c.translate(-kx - kw / 2, -my - mh * 0.18);
+                at('saLookout', kx, ky); c.restore();
+                at('saHull', ...part('saHull'));
+                at('saLine', ...part('saLine'));
+                c.restore();
+            } else if (P.kind === 'grove') {
+                // (Pañña's: all of it is its plants round him; the middle glows softly as he meditates there)
+                halo(0, -200, 520, [255, 228, 125], 0.25 * g);
+            } else if (P.kind === 'cells') {
+                // (Vipassana's: its cells float round him, its garden; here what floats in its liquid as in its card: far
+                // cells out of focus behind, its threads waving slowly, little pink rings and specks drifting and rising,
+                // and a soft pink light as he meditates there)
+                halo(0, -400, 700, [255, 140, 190], 0.25 * g);
+                for (const [name, x, y, k, ph] of [['vpCell1', -380, -900, 1.5, 0], ['vpCell2', 520, -1050, 1.3, 2], ['vpCell0', 80, -1250, 1.1, 4]]) {
+                    const far = blurred(name);
+                    if (!far) continue;
+                    const [, , w, h] = B(name), dx = 40 * Math.sin(time * 0.07 + ph), dy = 30 * Math.sin(time * 0.11 + ph);
+                    c.save(); c.globalAlpha *= 0.45; c.translate(x + dx, y + dy); c.rotate(0.2 * Math.sin(time * 0.05 + ph));
+                    c.drawImage(far, -w * k / 2, -h * k / 2, w * k, h * k); c.restore();
+                }
+                for (const [x0, y0, len, rgb, ph] of [[-720, -620, 420, [120, 205, 225], 0], [560, -380, 360, [230, 130, 200], 1.7], [-160, -1100, 380, [120, 205, 225], 3.1],
+                    [820, -900, 300, [200, 170, 235], 4.4], [-900, -260, 300, [230, 130, 200], 5.2]]) {
+                    const pts = [];
+                    for (let n = 0; n <= 16; n++) {
+                        const t = n / 16;
+                        pts.push([x0 + (t - 0.5) * len * Math.cos(ph) + 30 * Math.sin(time * 0.2 + ph), y0 + (t - 0.5) * len * Math.sin(ph) * 0.6 + 34 * Math.sin(t * 9 + time * 0.8 + ph)]);
+                    }
+                    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+                    for (const [wd, a] of [[26, 0.08], [10, 0.22]]) {
+                        c.strokeStyle = `rgba(${rgb.join(',')},${a})`; c.lineWidth = wd;
+                        c.beginPath(); pts.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke();
+                    }
+                    c.restore();
+                }
+                for (let n = 0; n < 5; n++) {
+                    const x = Math.sin(n * 1.9 + time * 0.06) * 760, y = -300 - ((n * 260 + time * 12) % 1200), r = 18 + (n % 3) * 10;
+                    c.strokeStyle = `rgba(214,70,140,${0.3 + 0.2 * Math.sin(time + n)})`; c.lineWidth = 7;
+                    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke();
+                }
+                for (let n = 0; n < 26; n++) {
+                    const t = (time * (0.02 + 0.01 * (n % 3)) + n * 0.137) % 1, x = Math.sin(n * 2.4 + time * 0.1) * (500 + (n % 5) * 140);
+                    const y = -80 - t * 1300, a = Math.sin(Math.PI * t) * (0.25 + 0.35 * col), r = 6 + (n % 4) * 5;
+                    const rgb = [[143, 232, 242], [217, 199, 245], [255, 107, 214]][n % 3];
+                    halo(x, y, r * 2.2, rgb, a);
+                }
             } else if (P.kind === 'fire') {
                 // the logs and the flame over them (with the yellow one inside it), flickering about its foot, growing as he
                 // meditates by it, with its warm light
@@ -1677,6 +2018,66 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                         c.beginPath(); c.arc(ex, ey, 4 * (1 - tt) + 1.5, 0, Math.PI * 2); c.fill();
                     }
                 }
+            }
+            break;
+        }
+        case 'floor': {
+            // Khanti's network lying on the ground (`floor` of its place): its lavender tubes from the middle out to each
+            // corked flask, curving, and its flasks, round and empty, with their rim and their cork; in the world's ink
+            // and white at first, its card's colours once coloured
+            const P = item.garden.P, pr = item.project;
+            if (!pr) break;
+            // (Viriya's clearing: a round of the peach of its card's cliff lying on the ground, [across, back, front, where
+            // its middle is back from the staff], with a rim of the cliff's salmon round it and a few strokes on it)
+            if (P.floor.clearing) {
+                const [rx, rb, rf, mid] = P.floor.clearing;
+                const ring = (grow) => {
+                    const pts = [];
+                    for (let n = 0; n < 48; n++) {
+                        const a = (n / 48) * Math.PI * 2, sn = Math.sin(a), wob = grow * (1 + 0.05 * Math.sin(a * 5 + 1) + 0.03 * Math.sin(a * 3));
+                        const p = pr(Math.cos(a) * rx * wob, mid + sn * (sn > 0 ? rb : rf) * wob);
+                        if (p) pts.push(p);
+                    }
+                    if (pts.length < 3) return false;
+                    c.beginPath(); pts.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath();
+                    return true;
+                };
+                c.fillStyle = 'rgb(249,159,123)';
+                if (!ring(1.05)) break;
+                c.fill();
+                c.fillStyle = 'rgb(253,198,146)'; ring(1); c.fill();
+                for (const [sx, sd, w] of [[-260, 50, 70], [180, 80, 55], [320, -10, 60], [-120, -50, 50], [60, 110, 45], [-380, -100, 55]]) {
+                    const a = pr(sx, mid + sd), b2 = pr(sx + w, mid + sd + 6);
+                    if (a && b2) pen(c, [a, b2], LINE * 0.9, 'rgb(150,70,60)');
+                }
+                break;
+            }
+            const teal = mixRgb(screen.ink, [43, 122, 146], col), lav = mixRgb(screen.white, [171, 183, 205], col);
+            P.floor.forEach(([fx, fd], n) => {
+                const bend = (n % 2 ? 1 : -1) * 0.22, mx = fx / 2 - fd * bend * 2.5, md = fd / 2 + fx * bend * 0.12, pts = [];
+                for (let k = 0; k <= 18; k++) {
+                    const t = k / 18, u = 1 - t, p = pr(2 * u * t * mx + t * t * fx, 2 * u * t * md + t * t * fd);
+                    if (!p) break;
+                    pts.push(p);
+                }
+                const tube = (wd, colour) => { c.strokeStyle = colour; c.lineWidth = wd; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); };
+                tube(LINE * 3.2, teal); tube(LINE * 1.6, lav);
+            });
+            // (the great flask of the middle, lying under the chakana, its tubes going out of it, and the nine round it)
+            for (const [fx, fd, r] of [[0, 0, P.hub], ...P.floor]) {
+                if (!pr(fx, fd + r * 0.4)) continue;
+                const [cx] = pr(fx, fd), [lx] = pr(fx - r, fd), [, fy] = pr(fx, fd - r * 0.4), [, by] = pr(fx, fd + r * 0.4);
+                const rx = cx - lx, ry = Math.max(4, (fy - by) / 2), my = (fy + by) / 2;
+                c.fillStyle = mixRgb(screen.white, [247, 197, 202], col);
+                c.beginPath(); c.ellipse(cx, my, rx, ry, 0, 0, Math.PI * 2); c.fill();
+                c.strokeStyle = teal; c.lineWidth = LINE * 1.8; c.stroke();
+                c.strokeStyle = mixRgb(screen.white, [255, 228, 232], col); c.lineWidth = LINE * 0.8;
+                c.beginPath(); c.ellipse(cx, my - ry * 0.12, rx * 0.72, ry * 0.6, 0, Math.PI * 1.1, Math.PI * 1.7); c.stroke();
+                if (!fx && !fd) continue;
+                // (its cork, on the rim away from the middle)
+                const a = Math.atan2(fd, fx), kx = cx + Math.cos(a) * rx, ky = my - Math.sin(a) * ry;
+                c.fillStyle = mixRgb(screen.white, [244, 200, 150], col); c.strokeStyle = teal; c.lineWidth = LINE * 1.2;
+                c.beginPath(); c.roundRect(kx - 16, ky - 14, 32, 22, 6); c.fill(); c.stroke();
             }
             break;
         }
@@ -1702,17 +2103,45 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 for (let i = 0; i < 40; i++) { const m = mid(i); c.quadraticCurveTo(pts[i][0], pts[i][1], m[0], m[1]); }
                 c.closePath();
             };
-            c.fillStyle = mixRgb(screen.white, [115, 203, 207], col); shape(1); c.fill();
-            c.fillStyle = mixRgb(screen.white, [168, 226, 228], col); shape(0.86); c.fill();
-            c.fillStyle = mixRgb(screen.white, [92, 190, 198], col); shape(0.78); c.fill();
+            // (its colours: Gratitud's turquoise, or those of its place's, `lakeColours`: Hogar's cell)
+            const LC = item.garden.P.lakeColours ?? { water: [115, 203, 207], shore: [168, 226, 228], deep: [92, 190, 198], waves: [[20, 60, 120], [210, 245, 245]] };
+            c.fillStyle = mixRgb(screen.white, LC.water, col); shape(1); c.fill();
+            c.fillStyle = mixRgb(screen.white, LC.shore, col); shape(0.86); c.fill();
+            c.fillStyle = mixRgb(screen.white, LC.deep, col); shape(0.78); c.fill();
             c.strokeStyle = line; c.lineWidth = LINE * 1.3; shape(1); c.stroke();
-            for (let n = 0; n < 9; n++) {
+            // (what floats in it, lying on it as the floor is seen there, turning slowly: Hogar's, what is in a cell)
+            const inside = item.garden.P.inside;
+            if (inside) {
+                // (fitted inside its deepest water, never over its shore: as big as fits across and as deep as it lies;
+                // drifting a little to and fro, never turning, so it never comes out of it)
+                const [, , iw, ih] = boxOf(inside), fy = Math.min(1, 1.4 * (fr + bk) / (2 * rx * 0.9));
+                const k = Math.min(rx * 0.9 * 0.62 * 2 / iw, (fr + bk) * 0.95 * 0.62 / (ih * fy));
+                const drift = rx * 0.04 * Math.sin(time * 0.2) * (0.3 + 0.7 * col);
+                c.save(); c.translate(drift, (fr - bk) * 0.475); c.scale(1, fy);
+                // (in a light lilac over the water, so they show on it)
+                const marks = tint(inside, mixRgb(screen.ink, [222, 190, 216], col));
+                if (marks) c.drawImage(marks, -iw * k / 2, -ih * k / 2, iw * k, ih * k);
+                c.restore();
+            }
+            // (its little waves; none on Hogar's, where only what is in a cell floats)
+            for (let n = 0; n < (LC.waves ? 9 : 0); n++) {
                 const a = n * 2.39996 + item.phase, rr = 0.25 + 0.5 * ((n * 0.618 + 0.3) % 1), drift = Math.sin(time * 0.35 + n) * rx * 0.06;
                 const sin = Math.sin(a), wx = Math.cos(a) * rx * 0.62 * rr + drift, wy = sin * (sin > 0 ? fr : bk) * 0.62 * rr;
                 const k = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * 0.7 + n * 1.3)), len = 26 + (n % 3) * 10;
                 c.globalAlpha *= k;
-                pen(c, [[wx - len, wy], [wx - len / 3, wy - 8], [wx + len / 3, wy], [wx + len, wy - 8]], LINE * 1.1, mixRgb(screen.ink, n % 2 ? [20, 60, 120] : [210, 245, 245], col));
+                pen(c, [[wx - len, wy], [wx - len / 3, wy - 8], [wx + len / 3, wy], [wx + len, wy - 8]], LINE * 1.1, mixRgb(screen.ink, LC.waves[n % 2], col));
                 c.globalAlpha /= k;
+            }
+            // (its antennae, Hogar's, rising round it from its shore, each a thin stalk bending as it sways with its ring
+            // and blue tip at the top, as its card draws them)
+            for (let n = 0; n < (item.garden.P.antennae ?? 0); n++) {
+                const a = (n / item.garden.P.antennae) * Math.PI * 2 + 0.6, sn = Math.sin(a), fx = Math.cos(a) * rx * 1.12, fy = sn * (sn > 0 ? fr : bk) * 1.12;
+                const hgt = (150 + 40 * Math.sin(n * 2.7)) * (sn > 0 ? 0.8 : 1), sw = (wind(item.x + n * 200) * 0.5 + 0.12 * Math.sin(time * 0.9 + n)) * (0.3 + 0.7 * col);
+                const tx = fx + sw * hgt + 25 * Math.sin(n * 1.9), ty = fy - hgt;
+                c.strokeStyle = line; c.lineWidth = LINE * 1.4; c.lineCap = 'round';
+                c.beginPath(); c.moveTo(fx, fy); c.quadraticCurveTo(fx - sw * hgt * 0.3 + 30 * Math.cos(n * 3.1), fy - hgt * 0.6, tx, ty); c.stroke();
+                c.fillStyle = mixRgb(screen.white, [65, 165, 187], col);
+                c.beginPath(); c.arc(tx, ty - 18, 18, 0, Math.PI * 2); c.fill(); c.lineWidth = LINE * 1.2; c.stroke();
             }
             break;
         }
@@ -1889,7 +2318,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             } else if (P.sit && P.block) {
                 // (within sit of its block, an ellipse grown by sit all round: in front of it, at its sides or behind it)
                 const b = P.block, rx = b.r + P.sit, rd = (b.rd ?? b.r) + P.sit;
-                if (((x - near.x) / rx) ** 2 + ((d - near.d - (b.dd ?? 0)) / rd) ** 2 < 1) return near;
+                if (((x - near.x - (b.dx ?? 0)) / rx) ** 2 + ((d - near.d - (b.dd ?? 0)) / rd) ** 2 < 1) return near;
             }
         }
         return null;
@@ -1901,12 +2330,12 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         for (const item of patches(view.cam - half, view.cam + half, view.near - 400, view.far + 200)) {
             if (item === driven) continue;
             // (what lies flat on the ground goes with what is behind him, first)
-            const flat = (item.kind === 'place' && item.place.flat) || item.kind === 'lake';
+            const flat = (item.kind === 'place' && item.place.flat) || item.kind === 'lake' || item.kind === 'floor';
             if (item.kind !== 'streak' && order(item) <= view.far + (item.kind === 'tree' ? 200 : 0) && item.d > view.near - 400 && keep(flat ? Infinity : order(item))) shown.push(item);
         }
         if (spore && spore.d < view.far && spore.d > view.near - 400 && keep(spore.d)) shown.push(spore);
         if (driven && driven.d < view.far && driven.d > view.near - 400 && keep(order(driven))) shown.push(driven);
-        const under = (item) => (item.kind === 'place' && item.place.flat) || item.kind === 'lake' ? Infinity : order(item);
+        const under = (item) => (item.kind === 'place' && item.place.flat) || item.kind === 'lake' || item.kind === 'floor' ? Infinity : order(item);
         shown.sort((a, b) => under(b) - under(a));
         for (const item of shown) {
             const s = view.scaleAt(item.d), x = view.x0 + (item.x - view.cam) * s;
@@ -1915,8 +2344,14 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             c.save(); c.translate(x, view.groundAt(item.d)); c.scale(s, s);
             // (what lies flat reaches item.place.deep back from its foot, however the floor is seen on this screen)
             // (and a lake is as deep on the screen as the floor from its front to its back)
+            // (a point of the floor round it, [across, back], where it is drawn here: each at its own depth; null past the
+            // horizon, where it is not seen)
+            if (item.kind === 'floor' || item.ring != null) {
+                const y0 = view.groundAt(item.d);
+                item.project = (dx, dd, up = 0) => { if (item.d + dd > view.far - 30) return null; const d2 = item.d + dd, s2 = view.scaleAt(d2); return [(view.x0 + (item.x + dx - view.cam) * s2 - x) / s, (view.groundAt(d2) - y0 - up * s2) / s]; };
+            }
             if (item.kind === 'lake') { item.front = (view.groundAt(item.d - item.rd) - view.groundAt(item.d)) / s; item.back = (view.groundAt(item.d) - view.groundAt(item.d + item.rd)) / s; }
-            if (item.kind === 'place' && item.place.flat) item.flatK = (view.groundAt(item.d) - view.groundAt(item.d + item.place.deep)) / s / boxOf(item.place.kind)[3];
+            if (item.kind === 'place' && item.place.flat) item.flatK = (view.groundAt(item.d) - view.groundAt(Math.min(item.d + item.place.deep, view.far))) / s / (item.place.flatH ?? boxOf(item.place.kind)[3]);   // (never past the horizon, into the sky)
             const tall = item.kind === 'piece' && TALL.has(item.name);
             if (him && tall && item.d < him.d && him.d - item.d < 220 && Math.abs(item.x - him.x) < 150) c.globalAlpha = 0.22;
             // (what comes over the horizon fades in, so nothing pops up there)
@@ -1935,6 +2370,8 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     // The sky: Ciclos's yellow by day, clearing as night comes so the cards' starry night behind it shows (the page draws
     // it, useStarField.js); the sun by day and the moon by night, each rising from under the horizon, crossing the sky
     // and setting under it (the ground, drawn after, hides them); and its clouds, solid white as in the card
+    // (where the sun is in the sky, or the moon by night, as last drawn: Pañña's thread comes down from it)
+    let skyLight = null;
     function drawSky(c, view, top, bottom) {
         lastCam = view.cam;
         lastD = view.d ?? lastD;
@@ -1950,13 +2387,14 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             const m = ciclos.moon, [bx, by, bw, bh] = ciclos.boxes.moon, p = along(t, m.r * scale * 1.1);
             c.globalAlpha = alpha;
             c.drawImage(moon, p.x + (bx - m.x) * scale, p.y + (by - m.y) * scale, bw * scale, bh * scale);
+            if (alpha > 0.5) skyLight = { x: p.x, y: p.y };
             c.fillStyle = css(screen.ink); c.globalAlpha = 0.55 * alpha;
             for (const [x, y, r] of m.dots) { c.beginPath(); c.arc(p.x + (x - m.x) * scale, p.y + (y - m.y) * scale, r * scale, 0, Math.PI * 2); c.fill(); }
             c.globalAlpha = 1;
         };
         // (where it is always night, a zone with `dark`, the moon takes the sun's way across the sky too)
         if (sunT != null) {
-            if (screen.dark < 0.99) { c.globalAlpha = 1 - screen.dark; drawSun(c, along(sunT, ciclos.sun.r * scale * 1.6), scale); c.globalAlpha = 1; }
+            if (screen.dark < 0.99) { const p = along(sunT, ciclos.sun.r * scale * 1.6); c.globalAlpha = 1 - screen.dark; drawSun(c, p, scale); c.globalAlpha = 1; skyLight = { x: p.x, y: p.y }; }
             drawMoon(sunT, screen.dark);
         }
         if (moonT != null) drawMoon(moonT, 1);
@@ -2036,7 +2474,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         let best = null, bestD = Infinity;
         for (const { P, x: px, d: pd } of placesNear(x - range - 2000, x + range + 2000, d - range, d + range)) {
             const dist = Math.hypot(px - x, (pd - d) * 1.6);
-            if (dist < bestD) { bestD = dist; best = { id: P.id, x: px, d: pd, reach: P.reach ?? 700, dist }; }
+            if (dist < bestD) { bestD = dist; best = { id: P.id, x: px, d: pd, reach: P.reach ?? 700, dist, top: P.top ?? 0 }; }
         }
         return best && bestD < range + best.reach ? best : null;
     }
@@ -2097,7 +2535,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 } else if (item.kind === 'lake') out.push({ x: item.x, d: item.d, r: item.rx * 0.85, rd: item.rd * 0.8 });
                 else if (item.kind === 'place' && item.place.block) {
                     const b = item.place.block;
-                    out.push({ x: item.x, d: item.d + (b.dd ?? 0), r: b.r, ...(b.rd ? { rd: b.rd } : {}) });
+                    out.push({ x: item.x + (b.dx ?? 0), d: item.d + (b.dd ?? 0), r: b.r, ...(b.rd ? { rd: b.rd } : {}) });
                 } else if (item.kind === 'piece' && BLOCKS.has(item.name)) out.push({ x: item.x, d: item.d, r: boxOf(item.name)[2] * item.scale * 0.36 });
             }
         }
@@ -2145,7 +2583,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     // It sings: it sways once and glows (unless it is dancing)
     const singPlant = (key) => { if (!dancing.get(key)?.long) dancing.set(key, { at: performance.now(), sing: true }); };
     // (the id of a card by its name, for the page to find its chord)
-    const cardIdOf = (card) => ZONES.find((z) => z.card === card)?.id;
+    const cardIdOf = (card) => ALL_ZONES.find((z) => z.card === card)?.id;
     const touchPlant = (key) => { if (!dancing.get(key)?.long) dancing.set(key, { at: performance.now(), long: false }); };
     // He meditates by it: it grows a step ('grow'), once a visit; after that, or grown all it grows, it dances ('dance')
     function tend(key) {
@@ -2162,5 +2600,5 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     }
     // (seedLight: the light of a card's seeds, for the page to fly one from the button to where it is planted)
     const seedLight = (card) => { if (card === STAR_SEED) return STAR_LIGHT; const z = ZONES.find((q) => q.card === card); return z ? colourOf([{ z, w: 1 }], 'bead', 0.5).light : [255, 244, 214]; };
-    return { update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, samasNear, speakerNear, drive, hopSamas, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, setClock: (v) => { clock = ((v % 1) + 1) % 1; } };
+    return { order: () => zoneOrder.map((z) => z.card), update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, samasNear, speakerNear, drive, hopSamas, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, skyLight: () => skyLight, setClock: (v) => { clock = ((v % 1) + 1) % 1; } };
 }

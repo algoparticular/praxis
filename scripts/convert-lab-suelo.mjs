@@ -27,6 +27,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const assets = path.join(root, 'public', 'assets');
 const target = path.join(root, 'src', 'lab', 'suelo');
 const ciclos = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(root, 'src', 'composables', 'ciclosScene.json'), 'utf8'));
+const SACCA = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(root, 'src', 'composables', 'saccaScene.json'), 'utf8'));
 const atlas = (i) => { const [, , w, h, ax, ay] = ciclos.plants[i]; return [ax, ay, w, h]; };
 
 const GAP = 3;          // px the line is thickened by before finding what is inside (so small gaps do not let the outside in)
@@ -145,6 +146,55 @@ const PIECES = {
     trStone: { from: 'transformacion/ground', crop: [290, 150, 260, 110], drop: '#69B8E2', unit: 1, inside: 'colour', dark: 110, keep: 0.2 },
     trCairn: { from: 'transformacion/ground', crop: [120, 320, 380, 170], drop: '#69B8E2', unit: 1, inside: 'colour', dark: 110, keep: 0.2 },
     trRocks: { from: 'transformacion/ground', crop: [1840, 0, 320, 250], drop: '#69B8E2', unit: 1, inside: 'colour', dark: 110, keep: 0.2 },
+
+    // --- The places of the worlds of the scale (December 2026) ---
+    // Hogar: what floats inside its cell (the disc drawn in code, hogarScene.json's `cell`), and its larva
+    hgInside: { compose: [['hogar/golgi', 972, 1164], ['hogar/bucle', 753, 887], ['hogar/mitocondria', 1332, 987], ['hogar/vesiculas', 822, 1158],
+        ['hogar/garabato', 1297, 851], ['hogar/rulo', 1001, 1141]], canvas: [555, 528, 1022, 1050], unit: 0.95, inside: 'none' },
+    hgLarva: { card: ['hogar', 'larva'], unit: 0.95, inside: 'colour', dark: 80 },
+    // (its ring of mushrooms: loose mushrooms of other cards, painted in the colours of its crown (its pink-red caps,
+    // its plum line, its mauve stems, the peach under its caps): Celebración's, Upekkha's by its pond, Desafío's)
+    hgShroomA: { from: 'celebracion/mushrooms', unit: 1.2, inside: 'colour', dark: 75, palette: [[[72, 72, 120], [92, 36, 64]], [[72, 72, 96], [92, 36, 64]],
+        [[96, 72, 96], [110, 50, 80]], [[216, 120, 168], [236, 74, 122]], [[240, 216, 240], [150, 118, 146]], [[216, 168, 192], [255, 176, 105]]] },
+    hgShroomB: { compose: [['upekkha/land', 48, 1020], ['upekkha/crystals', 1202, 1237]], canvas: [1258, 1676, 342, 264], unit: 0.9, inside: 'colour', dark: 75,
+        palette: [[[96, 72, 144], [92, 36, 64]], [[96, 96, 144], [92, 36, 64]], [[96, 72, 168], [92, 36, 64]], [[240, 240, 96], [236, 74, 122]], [[240, 240, 120], [236, 74, 122]],
+            [[255, 240, 192], [255, 186, 128]], [[255, 240, 216], [160, 126, 154]]] },
+    hgShroomC: { from: 'desafio/mushrooms', unit: 1, inside: 'colour', dark: 75, palette: [[[0, 120, 144], [92, 36, 64]], [[24, 96, 144], [92, 36, 64]], [[48, 96, 144], [92, 36, 64]],
+        [[0, 96, 144], [92, 36, 64]], [[240, 120, 168], [236, 74, 122]], [[216, 144, 192], [255, 176, 105]]] },
+    // Khanti: the chakana of its middle sign, alone, with its stipple of light (khantiLayers.json; its picture was made
+    // smaller than the card has it, so it is drawn back at the card's size); its flasks and tubes lie on the ground,
+    // drawn in code
+    khChakana: { compose: [['khanti/k33', 888, 882, false, 384, 397]], canvas: [888, 882, 384, 397], unit: 1.5, inside: 'colour', dark: 90 },
+    // Viriya: the walker's staff with its spiral (the walker is Particular, Sid himself: he is the one who walks; its
+    // path is drawn in code), its cacti and its dark plants with their yellow flower
+    viStaff: { card: ['viriya', 'staff'], unit: 0.6, erase: [[0, 385, 84, 150]], inside: 'colour', dark: 60 },
+    ...Object.fromEntries([0, 1, 2].map((i) => [`viCactus${i}`, { from: `viriya/cactus${i}`, unit: 0.75, inside: 'colour', dark: 60 }])),
+    ...Object.fromEntries([0, 1, 2].map((i) => [`viPlant${i}`, { from: `viriya/plant${i}`, unit: 0.7, inside: 'colour', dark: 60 }])),
+    // Sacca: its boat (the hull, its curling line, the mast with the lookout's cup and the lookout; Sid, resting in it in
+    // the card, is the one who walks), its two dunes, and a few of its little clouds (cut from its atlas, saccaScene.json)
+    saHull: { card: ['sacca', 'hull'], unit: 0.65, inside: 'colour', dark: 90 },
+    saLine: { card: ['sacca', 'line'], unit: 0.65, inside: 'none' },
+    saMast: { card: ['sacca', 'mast'], unit: 0.65, inside: 'colour', dark: 90 },
+    saLookout: { card: ['sacca', 'lookout'], unit: 0.65, inside: 'colour', dark: 90 },
+    saDunes: { card: ['sacca', 'mountains'], fade: 0.06, unit: 0.75, inside: 'colour', dark: 90 },
+    ...Object.fromEntries([2, 18, 34, 44, 10, 26].map((i) => SACCA.clouds[i]).map(([, , , w, h, ax, ay], i) =>
+        [`saCloud${i}`, { from: 'sacca/clouds', crop: [ax, ay, w, h], unit: 1.1, inside: 'colour', dark: 90 }])),
+    // Pañña: the green being meditating (on its stool), the bed of mushrooms in front of it, its two lamps (the stems
+    // with a light at their end, rising from its lower corners) and its fan-like leaves, stood up (its own pieces)
+    // (the two stalks hanging from its top corners turned upside down, `flipV`, so they rise from the ground as the
+    // others do)
+    // Vipassana's cells, as its scene has them (the hero's pictures, public/assets/hero): no line, only their colours
+    // (made smaller, as small as they are drawn in the world, and only in their colours, `colourOnly`: they have no line)
+    ...Object.fromEntries([['one', 594, 826], ['two', 610, 777], ['three', 713, 559]].map(([n, w, h], i) => [`vpCell${i}`,
+        { compose: [[`hero/cell-${n}`, 0, 0, false, Math.round(w * 0.55), Math.round(h * 0.55)]], canvas: [0, 0, Math.round(w * 0.55), Math.round(h * 0.55)],
+            unit: 0.5 / 0.55, inside: 'none', colourOnly: true }])),
+    pnLampTL: { compose: [['panna/stem-tl', 0, 0, false, 643, 496]], canvas: [0, 0, 643, 496], flipV: true, unit: 0.8, inside: 'none' },
+    pnLampTR: { compose: [['panna/stem-tr', 1633, 0, false, 527, 576]], canvas: [1633, 0, 527, 576], flipV: true, unit: 0.8, inside: 'none' },
+    pnBed: { compose: [['panna/mush-stems', 243, 2014, false, 1652, 146], ['panna/mush-caps', 240, 1887, false, 1668, 261], ['panna/mush-shade', 279, 1984, false, 1478, 167],
+        ['panna/mush-outline', 184, 1880, false, 1740, 280]], canvas: [184, 1880, 1740, 280], fade: 0.05, unit: 0.8, inside: 'colour', dark: 70 },
+    pnLampL: { compose: [['panna/stem-bl', 0, 1490, false, 604, 670]], canvas: [0, 1490, 604, 670], unit: 0.8, inside: 'none' },
+    pnLampR: { compose: [['panna/stem-br', 1513, 1637, false, 647, 523]], canvas: [1513, 1637, 647, 523], unit: 0.8, inside: 'none' },
+    ...Object.fromEntries([1, 2, 3, 4].map((i) => [`pnLeaf${i}`, { compose: [[`panna/leaf-l${i}`, 0, 0, false, 298, 386]], canvas: [0, 0, 298, 386], rotate: 270, unit: 0.75, inside: 'colour', dark: 70 }])),
 };
 
 await mkdir(target, { recursive: true });
@@ -184,9 +234,11 @@ for (const [name, piece] of Object.entries(PIECES)) {
     } else if (piece.compose) {
         piece.at = piece.canvas.slice(0, 2);
         const [cx, cy, cw, ch] = piece.canvas, layers = [];
-        for (const [from, x, y, flop] of piece.compose) {
-            // (a layer can be mirrored, `flop`, as a scene mirrors a strip past its frame)
-            const file = flop ? await sharp(path.join(assets, `${from}.webp`)).flop().png().toBuffer() : path.join(assets, `${from}.webp`);
+        for (const [from, x, y, flop, rw, rh] of piece.compose) {
+            // (a layer can be mirrored, `flop`, as a scene mirrors a strip past its frame, and drawn at the size the card
+            // has it, `rw` x `rh`, when its picture was made smaller: Khanti's and Pañña's)
+            let file = flop ? await sharp(path.join(assets, `${from}.webp`)).flop().png().toBuffer() : path.join(assets, `${from}.webp`);
+            if (rw) file = await sharp(file).resize(rw, rh, { fit: 'fill' }).png().toBuffer();
             const m = await sharp(file).metadata();
             // (only what falls on the canvas)
             const left = Math.max(0, cx - x), top = Math.max(0, cy - y);
@@ -196,14 +248,59 @@ for (const [name, piece] of Object.entries(PIECES)) {
         }
         img = sharp(await sharp({ create: { width: cw, height: ch, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(layers).png().toBuffer());
     } else img = sharp(path.join(assets, `${piece.from}.webp`)).ensureAlpha();
+    // (one of the things round a ring, stood upright: Hogar's mushrooms and antennae grow out of its crown on every side;
+    // `straighten`: [the ring's middle, the angle it grows out at, from how far out, to how far, how wide either side]
+    // (px of the picture), each pixel of an upright window taken from along that way out)
+    if (piece.straighten) {
+        const [[cx, cy], angle, r0, r1, half, round] = piece.straighten;
+        const { data: src, info: si } = await img.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+        const W = Math.round(half * 2), H = Math.round(r1 - r0), out = Buffer.alloc(W * H * 4);
+        const ox = Math.cos(angle), oy = Math.sin(angle);
+        for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) {
+            // (`round`: along the ring itself, unrolled, rather than straight across)
+            const r = r1 - v, a = u - half, t = round ? angle + a / round : 0;
+            const x = round ? cx + Math.cos(t) * r : cx + ox * r - oy * a, y = round ? cy + Math.sin(t) * r : cy + oy * r + ox * a;
+            const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+            for (let ch = 0; ch < 4; ch++) {
+                const at = (X, Y) => (X < 0 || Y < 0 || X >= si.width || Y >= si.height ? 0 : src[(Y * si.width + X) * 4 + ch]);
+                out[(v * W + u) * 4 + ch] = Math.round(at(x0, y0) * (1 - fx) * (1 - fy) + at(x0 + 1, y0) * fx * (1 - fy) + at(x0, y0 + 1) * (1 - fx) * fy + at(x0 + 1, y0 + 1) * fx * fy);
+            }
+        }
+        // (only what is drawn: the faint stipple of the crown's halo round it goes)
+        if (piece.solid) for (let k = 3; k < out.length; k += 4) out[k] = out[k] < piece.solid ? 0 : Math.min(255, Math.round((out[k] - piece.solid) * 255 / (255 - piece.solid) * 1.3));
+        // (its sides fading, so the arcs stand side by side with no edge)
+        if (piece.fadeSides) for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) {
+            const e = Math.min(u, W - 1 - u) / (W * piece.fadeSides);
+            if (e < 1) out[(v * W + u) * 4 + 3] = Math.round(out[(v * W + u) * 4 + 3] * e * e * (3 - 2 * e));
+        }
+        img = sharp(await sharp(out, { raw: { width: W, height: H, channels: 4 } }).png().toBuffer());
+    }
     if (piece.mirror) {
         const half = await img.png().toBuffer(), m = await sharp(half).metadata();
         img = sharp(await sharp({ create: { width: m.width * 2, height: m.height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
             .composite([{ input: await sharp(half).flop().toBuffer(), left: 0, top: 0 }, { input: half, left: m.width, top: 0 }]).png().toBuffer());
     }
+    if (piece.flipV) img = sharp(await img.flip().png().toBuffer());
     if (piece.crop) img = img.extract({ left: piece.crop[0], top: piece.crop[1], width: piece.crop[2], height: piece.crop[3] });
+    // (turned, so a piece drawn lying along a side of its card stands on the ground: Pañña's leaves)
+    if (piece.rotate) img = sharp(await img.rotate(piece.rotate).png().toBuffer());
     const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
+    // (painted again in another card's colours, `palette`: each pixel takes the colours of the nearest of its own,
+    // blended softly, so its shading and its edges stay: Hogar's ring of mushrooms, in its crown's pink, plum and peach)
+    if (piece.palette) {
+        for (let i = 0; i < data.length; i += 4) {
+            if (!data[i + 3]) continue;
+            let sum = 0; const acc = [0, 0, 0];
+            for (const [from, to] of piece.palette) {
+                const d2 = (data[i] - from[0]) ** 2 + (data[i + 1] - from[1]) ** 2 + (data[i + 2] - from[2]) ** 2, w = Math.exp(-d2 / 1800);
+                sum += w; for (let c = 0; c < 3; c++) acc[c] += to[c] * w;
+            }
+            if (sum > 1e-6) for (let c = 0; c < 3; c++) data[i + c] = Math.round(acc[c] / sum);
+        }
+    }
     const W = info.width, H = info.height, N = W * H;
+    // (what is taken out of it, `erase`: rectangles [x, y, w, h] of its picture, as the walker's arm on Viriya's staff)
+    for (const [ex, ey, ew, eh] of piece.erase ?? []) for (let v = ey; v < Math.min(H, ey + eh); v++) for (let u = ex; u < Math.min(W, ex + ew); u++) data[(v * W + u) * 4 + 3] = 0;
     // (fading away towards its left and right ends, over `fade` of its width)
     if (piece.fade) {
         for (let i = 0; i < N; i++) {
@@ -355,7 +452,7 @@ for (const [name, piece] of Object.entries(PIECES)) {
         }
         await sharp(px, { raw: { width: bw, height: bh, channels: 4 } }).webp({ quality: 90, alphaQuality: 90 }).toFile(path.join(target, file));
     };
-    await save(line, `${name}.webp`, false);
+    if (!piece.colourOnly) await save(line, `${name}.webp`, false);
     const hasInside = piece.inside !== 'none';
     if (hasInside) await save(inside, `${name}-fill.webp`, true);
     // in its own colours: the layer itself (only the marks that belong to it), or its line over its inside painted

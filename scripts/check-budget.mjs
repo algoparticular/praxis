@@ -28,12 +28,12 @@ for (const { file, rel } of scripts) {
     const name = path.basename(rel);
     // Only the parts of three.js listed in src/three.js
     if (/^three-/.test(name)) check(`JS ${name} (three.js)`, gzipKb(file), 150);
-    // (166: the fingerprints of public/'s folders, src/assetUrl.js, 26/11/2026)
-    else if (/^index-/.test(name)) check(`JS ${name} (the app)`, gzipKb(file), 167);
+    // (166: the fingerprints of public/'s folders, src/assetUrl.js, 26/11/2026; 168: the world's overture and beings met, in analytics.js, 03/12/2026)
+    else if (/^index-/.test(name)) check(`JS ${name} (the app)`, gzipKb(file), 168);
     // PostHog's SDK: fetched after the app is idle, and only when a key is configured (src/analytics.js)
     else if (/^module-/.test(name)) check(`JS ${name} (PostHog)`, gzipKb(file), 115);
-    // Sid's world: the puppet, the world drawn in code and its seeds and plants, in one chunk loaded only at /sid (58: the Bitácora's labyrinths and the frases kept apart, 22/11/2026; 62: Juan's Samas and kitten walking the world, 29/11/2026; 64: playing the Samas while he meditates, 29/11/2026; 65: their legs and arms in code, 30/11/2026; 68: Vulpes and Aura and what the kitten, the fox and Aura say, 30/11/2026; 70: the cards they are drawn in, 30/11/2026)
-    else if (/^LabSid-/.test(name)) check(`JS ${name} (Sid's world)`, gzipKb(file), 70);
+    // Sid's world: the puppet, the world drawn in code and its seeds and plants, in one chunk loaded only at /sid (58: the Bitácora's labyrinths and the frases kept apart, 22/11/2026; 62: Juan's Samas and kitten walking the world, 29/11/2026; 64: playing the Samas while he meditates, 29/11/2026; 65: their legs and arms in code, 30/11/2026; 68: Vulpes and Aura and what the kitten, the fox and Aura say, 30/11/2026; 70: the cards they are drawn in, 30/11/2026; 74: the overture and the notebook's score, 03/12/2026; 76: the overture in particles, with Motion, 03/12/2026; 78: its atoms and Sid whole, 03/12/2026; 80: the worlds of the scale, 04/12/2026; 86: their places and their pieces, 04/12/2026; 90: the places remade one by one, Sid floating at Vipassana and his new body, 04/12/2026)
+    else if (/^LabSid-/.test(name)) check(`JS ${name} (Sid's world)`, gzipKb(file), 90);
     else check(`JS ${name}`, gzipKb(file), 40);
 }
 

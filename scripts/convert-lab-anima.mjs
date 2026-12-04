@@ -98,7 +98,10 @@ const PIECES = {
         lids: { 5: [[270, 476, 396, 468]], 4: [[283, 438, 390, 438], [230, 830, 480, 834]] } },   // (its crown closed over the trunk, its trunk at both ends)
     anSunFan: { from: 'anima 3', layers: [6, 7], fill: '#F6B9A4', gap: 1, smallest: 10 },
     anLightFlower: { from: 'anima 3', layers: [8, 9], fill: '#FCE49C', gap: 1, smallest: 8, only: [[183, 31]] },   // (only its light)
-    anPalm: { from: 'anima 3', layers: [10, 11, 12], fill: '#FCE49C', gap: 1, smallest: 8, only: [[269, 57]] },   // (only its little light)
+    // (its trunk, closed at both ends where her line leaves it open, under the crown and over the grass, and its little
+    // light; the crown's leaves stay line)
+    anPalm: { from: 'anima 3', layers: [10, 11, 12], fills: { 10: '#EBD3AE', 12: '#FCE49C' }, fill: '#FCE49C', gap: 1, smallest: 8,
+        only: [[269, 57], [330, 800]], lids: { 10: [[278, 566, 356, 566], [212, 1036, 393, 1036]] } },
     anFrond: { layers: [1, 2, 3, 4, 5], fill: '#F5B1AC', gap: 1, smallest: 10 },
 };
 

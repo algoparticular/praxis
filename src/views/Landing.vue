@@ -335,6 +335,7 @@
         margin: -48px 0 0 -48px;
         border-radius: 50%;
         border: 1.5px solid rgba(255, 246, 192, 0.85);
+        box-sizing: border-box;      /* (its border inside its 96 px, so it rings round the labyrinth's very middle) */
         opacity: 0;
         transform: scale(0.3);
         pointer-events: none;
