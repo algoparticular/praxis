@@ -57,8 +57,8 @@
 
 <template>
     <nav id="menu">
-        <a v-if="props.hasHome" @click="navigate('/')">{{ $t("nav.home") }}</a>
-        <a v-if="props.hasFullDeck" @click="navigate('/deck')">{{ $t("nav.deck") }}</a>
+        <a v-if="props.hasHome" href="/" @click.prevent="navigate('/')">{{ $t("nav.home") }}</a>
+        <a v-if="props.hasFullDeck" href="/deck" @click.prevent="navigate('/deck')">{{ $t("nav.deck") }}</a>
 
         <div v-if="props.hasAudio" id="audioMixer">
             <label>
@@ -77,9 +77,9 @@
 
         <!-- the language: its two letters, the chosen one bright and the other faint -->
         <div id="languageSelect" role="radiogroup" aria-label="Idioma / Language">
-            <input type="radio" id="lang-es" value="es" v-model="$i18n.locale" @change="langChanged($i18n.locale)"/>
+            <input type="radio" id="lang-es" name="lang" value="es" v-model="$i18n.locale" @change="langChanged($i18n.locale)"/>
             <label for="lang-es" lang="es" title="Español" aria-label="Español" :class="{active: $i18n.locale == 'es'}">ES</label>
-            <input type="radio" id="lang-en" value="en" v-model="$i18n.locale" @change="langChanged($i18n.locale)"/>
+            <input type="radio" id="lang-en" name="lang" value="en" v-model="$i18n.locale" @change="langChanged($i18n.locale)"/>
             <label for="lang-en" lang="en" title="English" aria-label="English" :class="{active: $i18n.locale == 'en'}">EN</label>
         </div>
 
@@ -265,12 +265,29 @@
 
     /* Language */
     #languageSelect {
+        position: relative;
         display: flex;
         flex-direction: row;
     }
 
+    /* the radios are hidden from sight only, so the keyboard still reaches them (Tab, then the arrows) and a screen
+       reader reads them; the focused one shows on its letters */
     #languageSelect input {
-        display: none;
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    #languageSelect input:focus-visible + label {
+        outline: 2px solid #F7F8F1;
+        outline-offset: 6px;
+        border-radius: 6px;
     }
 
     #languageSelect label {

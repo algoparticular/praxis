@@ -234,15 +234,15 @@ a {
         text-decoration: none;
     }
    
+    // the keyboard's focus only, a ring of two tones (navy inside, cream outside) that reads over any card
     &:focus {
-        // border-radius: 4px;
-        box-shadow: rgba(12, 151, 139, .3) 0px 0px 0px 4px;
-        outline: 0px;
+        outline: 0;
+    }
 
-        -webkit-transition: all 300ms ease-out;
-        -moz-transition: all 300ms ease-out;
-        -o-transition: all 300ms ease-out;
-        transition: all 300ms ease-out;
+    &:focus-visible {
+        outline: 2px solid #F7F8F1;
+        outline-offset: 2px;
+        box-shadow: 0 0 0 2px #143246;
     }
     
     .underline {
@@ -285,13 +285,13 @@ button,
     }
     
     &:focus {
-        box-shadow: rgba(12, 151, 139, .3) 0px 0px 0px 4px;
-        outline: 0px;
+        outline: 0;
+    }
 
-        -webkit-transition: all 300ms ease-out;
-        -moz-transition: all 300ms ease-out;
-        -o-transition: all 300ms ease-out;
-        transition: all 300ms ease-out;
+    &:focus-visible {
+        outline: 2px solid #F7F8F1;
+        outline-offset: 2px;
+        box-shadow: 0 0 0 2px #143246;
     }
 
     @media screen and (min-width: 769px) {
@@ -493,10 +493,6 @@ button.secondary {
 
     &:hover {
         filter: drop-shadow(0px -2px 3px rgb(199, 190, 142));
-    }
-    
-    &:focus {
-        box-shadow: none;
     }
 
     &.home {
