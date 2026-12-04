@@ -694,6 +694,7 @@ function newPlants(seed, kinds) {
     return names.length ? names : null;
 }
 const canvas = ref(null);
+let nightShown = true;   // (the starry night can be seen: by day it is faded out and does not draw, useStarField's `shown`)
 const nightSky = ref(null), starBox = ref(null), starCanvas = ref(null);   // the cards' starry night, behind the drawing (useStarField.js)
 let stars = null;
 // Sitting in lotus at a zone's special place (under the crown of her tree, by the two embracing, the pond, the
@@ -1923,6 +1924,7 @@ function draw() {
     INK = world.ink(); FILL = world.white();
     const dark = world.night(), under = world.nightColour();
     nightSky.value.style.opacity = dark.toFixed(3);
+    nightShown = dark > 0.005;
     if (nightSky.value.style.backgroundColor !== under) nightSky.value.style.backgroundColor = under;
     document.body.classList.toggle('lab-night', dark > 0.55);
     // (the page under the drawing in the sky's colour at the top: the browser's bar takes it from there, topColour.js)
@@ -2232,9 +2234,15 @@ function drawSowing(c, w, to) {
     c.restore();
 }
 
+// While he meditates the world's time all but stops (state.pace), the screen is kept on (keepAwake) and a sitting can
+// last minutes: half the frames are enough then (30 a second), and the phone's battery feels it. Not while something
+// moves at its own speed: a seed going into the ground, a rulito being born, the zoom into a card, the Samas walking
+let halfFrame = false;
+const calm = () => ui.sitting && state.pace < 0.2 && !playingSamas() && !state.sowing && !(state.rul && !state.rul.full) && !zoom.on;
 function loop(now) {
     raf = requestAnimationFrame(loop);
     if (paused) return;           // (under a card's scene)
+    if (calm()) { halfFrame = !halfFrame; if (halfFrame) return; } else halfFrame = false;
     const dt = Math.min(0.05, (now - (last || now)) / 1000);
     last = now;
     update(dt, now);
@@ -2257,7 +2265,7 @@ onMounted(() => {
     for (const ms of [400, 1500]) setTimeout(() => { if (!gone && safeTop() !== Math.round(view.top)) resize(); }, ms);
     window.addEventListener('resize', resize);
     // (a shooting star that passes near sounds, as in the app's other night skies; only when the night is out)
-    stars = createStarField(starCanvas.value, starBox.value, { pace: () => state.pace, onShoot: () => { if (world.night() > 0.5 && !ui.guide) play('star'); starFell(); } });
+    stars = createStarField(starCanvas.value, starBox.value, { pace: () => state.pace, shown: () => nightShown, half: calm, onShoot: () => { if (world.night() > 0.5 && !ui.guide) play('star'); starFell(); } });
     raf = requestAnimationFrame(loop);
     if (!overture.on) { scheduleHint(); tell('intro', 1400); }
     // (where he is, every few seconds)

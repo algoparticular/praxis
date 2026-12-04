@@ -58,20 +58,50 @@ const UNIT = 0.4 / arbol.scale;
 // every piece, hers and the scenes' (each of these with its own unit: how many units of the world a pixel of it is)
 const PIECES = { ...arbol.pieces, ...suelo.pieces, ...anima.pieces };
 const boxOf = (name) => PIECES[name].box.map((v) => v * (PIECES[name].unit ?? UNIT));
-// A picture in one colour (its transparency kept), made once per colour
+// A picture in one colour (its transparency kept), made once per colour and per size (colour null: the picture as it
+// is, only made smaller). Far away a piece shows many times smaller than its picture, and reading the whole of it every
+// frame was most of what the world cost a phone (measured December 2026, walking on a phone-sized screen: 19 to 25
+// megapixels of pictures read a frame to paint 1.2 of the screen); so each is also kept at a half, a quarter... of its
+// size, and the smallest still sharper than it shows (LEVEL_ROOM) is drawn. Its colour is rounded (TINT_STEP): crossing
+// from one zone to the next the ink blends, and a new picture for each little step of it made some 50 canvases a second.
+// What is kept is held to a budget of pixels (TINT_BUDGET, some 100 MB), not to a count of pictures.
 const TINTS = new Map();
-function tint(name, colour) {
-    const key = `${name}|${colour}`, img = PICTURES[name];
-    if (TINTS.has(key)) return TINTS.get(key);
+const TINT_STEP = 24;
+const LEVEL_ROOM = 1.3;
+const LEVELS = 4;
+const TINT_BUDGET = 24e6;
+let tintPx = 0;
+const roundColour = (colour) => colour.replace(/\d+/g, (v) => Math.min(255, Math.round(v / TINT_STEP) * TINT_STEP));
+// (px: how wide it shows on the screen, in the canvas's own pixels)
+function tint(name, colour, px = Infinity) {
+    const img = PICTURES[name];
     if (!ready(img)) return null;
-    if (TINTS.size > 600) TINTS.clear();      // (the colours blend between zones: old ones are not kept for ever)
+    let level = 0;
+    while (level < LEVELS && img.naturalWidth / 2 ** (level + 1) >= px * LEVEL_ROOM) level += 1;
+    return tintAt(name, colour && roundColour(colour), level);
+}
+function tintAt(name, colour, level) {
+    const key = `${name}|${colour}|${level}`;
+    const kept = TINTS.get(key);
+    if (kept) return kept;
+    if (!colour && level === 0) return PICTURES[name];   // (the picture itself, as it is)
+    if (tintPx > TINT_BUDGET) { TINTS.clear(); tintPx = 0; }
+    const img = PICTURES[name];
+    // (the sizes are made once, without colour, each from the one twice as big, so a small one keeps its fine line
+    // instead of breaking it up; a colour is then laid only on the size that is drawn)
+    const from = colour ? tintAt(name, null, level) : tintAt(name, null, level - 1);
     const c = document.createElement('canvas');
-    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.width = Math.max(1, Math.round(img.naturalWidth / 2 ** level));
+    c.height = Math.max(1, Math.round(img.naturalHeight / 2 ** level));
     const g = c.getContext('2d');
-    g.drawImage(img, 0, 0);
-    g.globalCompositeOperation = 'source-in';
-    g.fillStyle = colour; g.fillRect(0, 0, c.width, c.height);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(from, 0, 0, c.width, c.height);
+    if (colour) {
+        g.globalCompositeOperation = 'source-in';
+        g.fillStyle = colour; g.fillRect(0, 0, c.width, c.height);
+    }
     TINTS.set(key, c);
+    tintPx += c.width * c.height;
     return c;
 }
 // Her tree: where it stands in his world (x, depth), how big, and where its foot is in her drawing (scaled): the foot of
@@ -1323,39 +1353,41 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     // (layer: 'fill' or 'line' draws only that part, so the tree can put its crown's colour behind its trunk)
     function piece(c, name, left, top, k, P, col, tintLine = false, layer = 'both') {
         const box = boxOf(name), w = box[2] * k, h = box[3] * k, white = css(screen.white), inkCss = css(screen.ink);
+        // (how wide it shows, in the canvas's pixels: each picture is drawn from its size nearest to that, tint())
+        const m = c.getTransform(), px = w * Math.hypot(m.a, m.b);
         // one of Juan's pieces: cream inside at first and, as it is coloured, its own colours inside; its line always in
         // the ink (Sid's line in this zone), never coloured
-        const paint = PIECES[name].paint && PICTURES[`${name}-paint`];
-        if (paint) {
-            const base = tint(`${name}-fill`, white), ink = tint(name, inkCss);
+        const paint = PIECES[name].paint && tint(`${name}-paint`, null, px);
+        if (PIECES[name].paint) {
+            const base = tint(`${name}-fill`, white, px), ink = tint(name, inkCss, px);
             if (base) c.drawImage(base, left, top, w, h);
-            if (col > 0.01 && ready(paint)) { c.globalAlpha *= col; c.drawImage(paint, left, top, w, h); c.globalAlpha /= col; }
+            if (col > 0.01 && paint) { c.globalAlpha *= col; c.drawImage(paint, left, top, w, h); c.globalAlpha /= col; }
             if (ink) c.drawImage(ink, left, top, w, h);
             return;
         }
         // a piece of a card's scene: cream and ink at first, and as it is coloured, itself in its card's colours
-        const own = PIECES[name].colour && PICTURES[`${name}-colour`];
-        if (own) {
-            const base = PIECES[name].fill && tint(`${name}-fill`, white), ink = tint(name, inkCss);
+        if (PIECES[name].colour && PICTURES[`${name}-colour`]) {
+            const own = col > 0.01 && tint(`${name}-colour`, null, px);
+            const base = PIECES[name].fill && tint(`${name}-fill`, white, px), ink = col < 0.99 && tint(name, inkCss, px);
             if (base) c.drawImage(base, left, top, w, h);
-            if (ink && col < 0.99) { c.globalAlpha *= 1 - col; c.drawImage(ink, left, top, w, h); c.globalAlpha /= 1 - col; }
-            if (col > 0.01 && ready(own)) { c.globalAlpha *= col; c.drawImage(own, left, top, w, h); c.globalAlpha /= col; }
+            if (ink) { c.globalAlpha *= 1 - col; c.drawImage(ink, left, top, w, h); c.globalAlpha /= 1 - col; }
+            if (own) { c.globalAlpha *= col; c.drawImage(own, left, top, w, h); c.globalAlpha /= col; }
             return;
         }
         if (PIECES[name].fill && layer !== 'line') {
-            const base = tint(`${name}-fill`, white), coloured = col > 0.01 && tint(`${name}-fill`, css(P.light));
+            const base = tint(`${name}-fill`, white, px), coloured = col > 0.01 && tint(`${name}-fill`, css(P.light), px);
             if (base) c.drawImage(base, left, top, w, h);
             if (coloured) { c.globalAlpha *= col; c.drawImage(coloured, left, top, w, h); c.globalAlpha /= col; }
             // its parts with a colour of their own (the mushrooms at the foot of the trunk), or none (cream)
             for (const part of PIECES[name].parts ?? []) {
                 const Q = PALETTE[PART_COLOUR[part]], file = `${name}-${part}-fill`;
-                const cream = tint(file, white), mine = Q && col > 0.01 && tint(file, css(Q.light));
+                const cream = tint(file, white, px), mine = Q && col > 0.01 && tint(file, css(Q.light), px);
                 if (cream) c.drawImage(cream, left, top, w, h);
                 if (mine) { c.globalAlpha *= col; c.drawImage(mine, left, top, w, h); c.globalAlpha /= col; }
             }
         }
         if (layer === 'fill') return;
-        const ink = tint(name, inkCss), coloured = tintLine && col > 0.01 && tint(name, css(P.line ?? P.ink));
+        const ink = tint(name, inkCss, px), coloured = tintLine && col > 0.01 && tint(name, css(P.line ?? P.ink), px);
         if (ink) c.drawImage(ink, left, top, w, h);
         if (coloured) { c.globalAlpha *= col * 0.85; c.drawImage(coloured, left, top, w, h); c.globalAlpha /= col * 0.85; }
     }
