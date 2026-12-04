@@ -515,21 +515,31 @@ const zoneOfCell = (i, j) => zoneOrder[mod(i + SHIFT * j, zoneOrder.length)];
 // flat: it lies on the ground (the pond), so it is drawn under everything that stands, never over him, reaching deep
 // back from its foot whatever the screen; water: where it is in his way instead of its block (which then only says
 // where sitting by it counts): its picture's water from top to bottom (card px) every 50 px across, from x = 50
+// Hogar's ring of mushrooms round its lagoon, in clumps as on its card's crown: each clump a big one with smaller ones
+// at its side, a little in or out of the ring, those in front smaller (seen from his side the lagoon shows over them)
+const HOGAR_RING = (() => {
+    const out = [], rnd = random(2501);
+    for (let n = 0; n < 9; n++) {
+        const a = (n / 9) * Math.PI * 2 + 0.35 + (rnd() - 0.5) * 0.3, front = Math.sin(a) < -0.2 ? 0.6 : 1;
+        const clump = [[0, 0, 1.25], [-0.13, 25, 0.65], [0.12, -20, 0.8]].slice(0, 2 + (n % 2));
+        for (const [da, dr, k] of clump) {
+            const b = a + da, rr = 1 + (dr + (rnd() - 0.5) * 50) / 600, size = k * front * (0.85 + rnd() * 0.3);
+            out.push([`hgShroom${'BAC'[Math.floor(rnd() * 3)]}`, Math.cos(b) * 610 * rr, 330 + Math.sin(b) * 320 * rr, rnd() < 0.5 ? size : -size, 0.12]);
+        }
+    }
+    out.push(['hgLarva', 300, 150, 1.4, 0.15]);
+    return out;
+})();
 const PLACES = [
     // --- The places of the worlds of the scale (December 2026), each its card's scene set on the ground of the world ---
-    // Do, Hogar: its cell as a lagoon lying on the ground (its disc in code, `cell`, hogarScene.json, what floats in it
-    // drifting) inside a ring of mushrooms standing round it, with its antennae (drawn in code) rising among them, and
-    // its larva standing at its edge (anchor: the middle of the cell, card px; flat, as
-    // Upekkha's pond: `deep` how far back it lies, `flatH` as much of the flat picture, so it lies round, `mid` how far
-    // behind its foot its middle is, `ring` how far out the mushrooms stand)
-    { card: 'hogar', kind: 'cell', id: 25, dd: 0, reach: 900, anchor: [1086.5, 1085.6], cell: { r: 376, rgb: [126, 94, 118] },
-        flat: true, deep: 980, flatH: 980, mid: 490, ring: 440,
-        // (its ring: loose mushrooms of other cards painted in its crown's colours, hgShroomA..C, each its own size and way)
-        garden: [...Array.from({ length: 16 }, (_, i) => {
-            const a = (i / 16) * Math.PI * 2 + 0.15, k = [1.25, 0.8, 1.05, 0.7, 1.15, 0.9][i % 6];
-            return [`hgShroom${'BAC'[i % 3]}`, Math.cos(a) * 440, 490 + Math.sin(a) * 440, i % 2 ? k : -k, 0.12];
-        }), ['hgLarva', 250, 330, 1.5, 0.15]],
-        block: { dd: 490, r: 480, rd: 480 }, sit: 320, clear: { w: 640, front: 120, back: 980 } },
+    // Do, Hogar: its cell as a lagoon lying on the ground (a `lake`, as Gratitud's, in the colours of its cell, with what
+    // floats in a cell drifting on it: `inside`), its antennae rising round it (drawn in code), a ring of mushrooms
+    // round it in clumps of big and small (loose mushrooms of other cards painted in its crown's colours, hgShroomA..C;
+    // lower in front, so the lagoon is seen), and its larva standing at its edge
+    { card: 'hogar', kind: 'cell', id: 25, dd: 0, reach: 900,
+        lake: [0, 330, 540, 250], lakeColours: { water: [126, 94, 118], shore: [158, 124, 152], deep: [112, 82, 106], waves: [[92, 36, 64], [255, 196, 160]] },
+        inside: 'hgInside', antennae: 9,
+        garden: HOGAR_RING, block: { dd: 330, r: 580, rd: 300 }, sit: 300, clear: { w: 760, front: 100, back: 720 } },
     // Re, Khanti: the sign in its great flask, floating in the middle, and the nine corked flasks round it, each with what
     // lives in it, where the card has them (its top far back, its bottom in front: the card is the network seen from
     // above); anchor: the foot of the great flask
@@ -1763,35 +1773,8 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                     }
                 }
             } else if (P.kind === 'cell') {
-                // Hogar's cell as a lagoon lying on the ground (seen from his height, squashed as the floor is): its disc
-                // in code in the orange light of its crown, what floats in it drifting slowly round, and rings going out
-                // over it as he meditates by it. Its ring of mushrooms and its larva stand round it (its garden)
-                const R = P.cell.r * PIECES.hgInside.unit, live = col, flat = item.flatK ?? 0.5;
-                const turn = time * (0.03 + 0.08 * g) * (0.3 + 0.7 * live);
-                c.save(); c.scale(1, flat); c.translate(0, -P.mid);
-                halo(0, 0, P.ring * (1.3 + 0.3 * g), [255, 176, 105], 0.22 * live + 0.4 * g);
-                c.fillStyle = mixRgb(screen.white, P.cell.rgb.map((v) => v + 26), col);
-                c.beginPath(); c.arc(0, 0, R, 0, Math.PI * 2); c.fill();
-                c.strokeStyle = line; c.lineWidth = LINE * 1.4; c.stroke();
-                c.save(); c.rotate(-turn); at('hgInside', ...part('hgInside')); c.restore();
-                c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 6;
-                for (let n = 0; n < 3; n++) {
-                    const ph = (time * 0.25 + n / 3) % 1, a = (0.1 + 0.5 * g) * (1 - ph);
-                    if (a < 0.02) continue;
-                    c.globalAlpha *= a; c.beginPath(); c.arc(0, 0, R * (0.15 + 0.8 * ph), 0, Math.PI * 2); c.stroke(); c.globalAlpha /= a;
-                }
-                c.restore();
-                // its eight antennae rising among the mushrooms of its ring, each a thin stalk bending as it sways, with
-                // its ring at the top and its blue tip (as its card draws them), behind what stands in front of them
-                for (let n = 0; n < 8; n++) {
-                    const a = (n / 8) * Math.PI * 2 + 0.5, fx = Math.cos(a) * (P.ring + 30), fy = -(P.mid + Math.sin(a) * (P.ring + 30)) * flat;
-                    const hgt = 190 + 45 * Math.sin(n * 2.7), sw = (wind(item.x + n * 200) * 0.5 + 0.12 * Math.sin(time * 0.9 + n)) * (0.3 + 0.7 * live);
-                    const tx = fx + sw * hgt + 30 * Math.sin(n * 1.9), ty = fy - hgt;
-                    c.strokeStyle = line; c.lineWidth = LINE * 1.5; c.lineCap = 'round';
-                    c.beginPath(); c.moveTo(fx, fy); c.quadraticCurveTo(fx - sw * hgt * 0.3 + 40 * Math.cos(n * 3.1), fy - hgt * 0.6, tx, ty); c.stroke();
-                    c.fillStyle = mixRgb(screen.white, [65, 165, 187], col);
-                    c.beginPath(); c.arc(tx, ty - 22, 22, 0, Math.PI * 2); c.fill(); c.lineWidth = LINE * 1.3; c.stroke();
-                }
+                // (Hogar's: all of it is its lagoon, its ring and its larva, round it; it glows as he meditates by it)
+                halo(0, -330 * 0.3, 700, [255, 176, 105], 0.35 * g);
             } else if (P.kind === 'sign') {
                 // Khanti's sign in its great flask, floating in the middle of its corked flasks, its light breathing, and
                 // growing as he meditates by it
@@ -1926,17 +1909,38 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 for (let i = 0; i < 40; i++) { const m = mid(i); c.quadraticCurveTo(pts[i][0], pts[i][1], m[0], m[1]); }
                 c.closePath();
             };
-            c.fillStyle = mixRgb(screen.white, [115, 203, 207], col); shape(1); c.fill();
-            c.fillStyle = mixRgb(screen.white, [168, 226, 228], col); shape(0.86); c.fill();
-            c.fillStyle = mixRgb(screen.white, [92, 190, 198], col); shape(0.78); c.fill();
+            // (its colours: Gratitud's turquoise, or those of its place's, `lakeColours`: Hogar's cell)
+            const LC = item.garden.P.lakeColours ?? { water: [115, 203, 207], shore: [168, 226, 228], deep: [92, 190, 198], waves: [[20, 60, 120], [210, 245, 245]] };
+            c.fillStyle = mixRgb(screen.white, LC.water, col); shape(1); c.fill();
+            c.fillStyle = mixRgb(screen.white, LC.shore, col); shape(0.86); c.fill();
+            c.fillStyle = mixRgb(screen.white, LC.deep, col); shape(0.78); c.fill();
             c.strokeStyle = line; c.lineWidth = LINE * 1.3; shape(1); c.stroke();
+            // (what floats in it, lying on it as the floor is seen there, turning slowly: Hogar's, what is in a cell)
+            const inside = item.garden.P.inside;
+            if (inside) {
+                const [, , iw, ih] = boxOf(inside), k = rx * 1.25 / iw, flat = (fr + bk) / (2 * rx * 0.9);
+                c.save(); c.translate(0, (fr - bk) * 0.3); c.scale(1, flat); c.rotate(time * 0.03 * (0.3 + 0.7 * col));
+                piece(c, inside, -iw * k / 2, -ih * k / 2, k, item.P, col, true);
+                c.restore();
+            }
             for (let n = 0; n < 9; n++) {
                 const a = n * 2.39996 + item.phase, rr = 0.25 + 0.5 * ((n * 0.618 + 0.3) % 1), drift = Math.sin(time * 0.35 + n) * rx * 0.06;
                 const sin = Math.sin(a), wx = Math.cos(a) * rx * 0.62 * rr + drift, wy = sin * (sin > 0 ? fr : bk) * 0.62 * rr;
                 const k = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * 0.7 + n * 1.3)), len = 26 + (n % 3) * 10;
                 c.globalAlpha *= k;
-                pen(c, [[wx - len, wy], [wx - len / 3, wy - 8], [wx + len / 3, wy], [wx + len, wy - 8]], LINE * 1.1, mixRgb(screen.ink, n % 2 ? [20, 60, 120] : [210, 245, 245], col));
+                pen(c, [[wx - len, wy], [wx - len / 3, wy - 8], [wx + len / 3, wy], [wx + len, wy - 8]], LINE * 1.1, mixRgb(screen.ink, LC.waves[n % 2], col));
                 c.globalAlpha /= k;
+            }
+            // (its antennae, Hogar's, rising round it from its shore, each a thin stalk bending as it sways with its ring
+            // and blue tip at the top, as its card draws them)
+            for (let n = 0; n < (item.garden.P.antennae ?? 0); n++) {
+                const a = (n / item.garden.P.antennae) * Math.PI * 2 + 0.6, sn = Math.sin(a), fx = Math.cos(a) * rx * 1.12, fy = sn * (sn > 0 ? fr : bk) * 1.12;
+                const hgt = (150 + 40 * Math.sin(n * 2.7)) * (sn > 0 ? 0.8 : 1), sw = (wind(item.x + n * 200) * 0.5 + 0.12 * Math.sin(time * 0.9 + n)) * (0.3 + 0.7 * col);
+                const tx = fx + sw * hgt + 25 * Math.sin(n * 1.9), ty = fy - hgt;
+                c.strokeStyle = line; c.lineWidth = LINE * 1.4; c.lineCap = 'round';
+                c.beginPath(); c.moveTo(fx, fy); c.quadraticCurveTo(fx - sw * hgt * 0.3 + 30 * Math.cos(n * 3.1), fy - hgt * 0.6, tx, ty); c.stroke();
+                c.fillStyle = mixRgb(screen.white, [65, 165, 187], col);
+                c.beginPath(); c.arc(tx, ty - 18, 18, 0, Math.PI * 2); c.fill(); c.lineWidth = LINE * 1.2; c.stroke();
             }
             break;
         }
