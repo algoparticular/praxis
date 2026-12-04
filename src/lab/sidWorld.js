@@ -531,8 +531,9 @@ const HOGAR_RING = (() => {
 })();
 // (how many plants of Viriya's ring a second its staff lights: a flame flies to each and it catches)
 const KINDLE_PACE = 0.55;
-// (where a piece has a little light, as Pañña's stalks: across and down its box, 0..1)
-const LIGHTS = { pnLampL: [0.955, 0.045], pnLampR: [0.04, 0.045], pnLampTL: [0.91, 0.09], pnLampTR: [0.09, 0.07] };
+// (where a piece has a little light, as Pañña's stalks: the middle of the ring at its tip, across and down its box,
+// 0..1, and how big the hole of the ring is, as a part of its width: measured off the pieces, so the light fills it)
+const LIGHTS = { pnLampL: [0.92, 0.07, 0.043], pnLampR: [0.083, 0.101, 0.0486], pnLampTL: [0.911, 0.108, 0.0507], pnLampTR: [0.095, 0.085, 0.0505] };
 // (how much bigger than its piece the staff stands in the middle of the clearing: its spiral over his head as he sits)
 const STAFF_K = 1.4;
 // Viriya's clearing: its three pink cacti and its three dark plants in a ring round the staff, open in front (where he
@@ -591,8 +592,9 @@ const PLACES = [
             ['pnLampTR', 360, 460, 1, 0.12], ['pnLeaf1', -560, -60, 1, 0.4], ['pnLeaf2', 590, -30, 1, 0.4],
             // (and her ferns round them, as the jungle of its frame: big ones at the sides, low ones among the stalks;
             // dark, in its ink, as its frame is, `inked`: they never take colour)
-            ['fern', -840, 220, 1.15, 0.5], ['fernLow', -980, 60, 1, 0.5], ['fernSmall', -470, 380, 0.95, 0.6], ['fernLow', -180, 520, -0.9, 0.5],
-            ['fern', 880, 260, -1.05, 0.5], ['fernSmall', 1000, 80, -1, 0.6], ['fernLow', 520, 400, 1, 0.5], ['fernSmall', 160, 540, 0.85, 0.6]],
+            // (each stalk comes out from behind a fern in front of its foot, at the end of the stalk that touches the ground)
+            ['fern', -900, 100, 1.1, 0.5], ['fern', 940, 140, -1.05, 0.5], ['fernSmall', -580, 405, 1, 0.6], ['fernSmall', 570, 425, -1, 0.6],
+            ['fernLow', -1080, 260, 1, 0.5], ['fernLow', -180, 520, -0.9, 0.5], ['fernLow', 1100, 300, -1, 0.5], ['fernSmall', 160, 540, 0.85, 0.6]],
         inked: ['fern', 'fernLow', 'fernSmall'], block: { r: 1, rd: 1 }, sit: 480, clear: { w: 1500, front: 600, back: 700 } },
     // Si, Vipassana: its card has no pictures (its scene draws its cells in code, useVipassanaField.js): a few of its
     // cells floating over the ground, each with its nucleus and what floats in it, slowly turning about a helix of pink
@@ -1634,10 +1636,12 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             // (a stalk's little light at its tip, Pañña's: it glows, more by night and as he meditates by its place)
             const tip = LIGHTS[item.name];
             if (tip) {
-                const lx = (tip[0] - 0.5) * box[2] * k, ly = (tip[1] - 1) * box[3] * k, on = 0.5 + 0.5 * night();
+                const lx = (tip[0] - 0.5) * box[2] * k, ly = (tip[1] - 1) * box[3] * k, r = tip[2] * box[2] * k, on = 0.5 + 0.5 * night();
                 const breath = 0.85 + 0.15 * Math.sin(time * 1.3 + item.x * 0.01);
-                halo(c, lx, ly, 70 * k, [255, 228, 125], (0.25 + 0.4 * on) * breath * (0.4 + 0.6 * col));
-                c.fillStyle = mixRgb(screen.white, [255, 228, 125], col); c.beginPath(); c.arc(lx, ly, 13 * k, 0, Math.PI * 2); c.fill();
+                halo(c, lx, ly, r * 4, [255, 228, 125], (0.25 + 0.4 * on) * breath * (0.4 + 0.6 * col));
+                // (the light fills the hole of its ring, under the ring's line, which is drawn again over it)
+                c.fillStyle = mixRgb(screen.white, [255, 228, 125], col); c.beginPath(); c.arc(lx, ly, r * 1.1, 0, Math.PI * 2); c.fill();
+                piece(c, item.name, -box[2] * k / 2, -box[3] * k, k, P, col, !PIECES[item.name].fill);
             }
             // by night the mushrooms and the glowing plants let go of spores, which rise from them and fade
             const dark = night();
