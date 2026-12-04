@@ -22,6 +22,7 @@ import suelo from './suelo/suelo.json';
 import anima from './anima/anima.json';
 import { walkPose, bend, DEG } from './sid/rig.js';
 import { SEED_OUTLINE, SEED_SEAM, SEED_GERM } from './seedShape.js';
+import { HERBARIUM } from './herbarium.js';
 import labIcon from '../assets/icon/Lab.svg?raw';
 
 // Her pieces, and the plants, stones and mushrooms cut out of the cards' scenes (src/lab/suelo, made by
@@ -1018,8 +1019,10 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     }
     // Where something planted is (it is kept by the zone it was planted in, its row of the grid and where in its cell, so
     // it is found again in its world however the worlds were shuffled), between x0 and x1 and the depths d0 and d1
+    // (what was planted in a world now resting, December 2026, comes up in the world its kind now belongs to, in the
+    // herbarium, where it was in its cell: `homeOf`)
     function plantedAt(g, x0, x1, d0, d1) {
-        const n = zoneOrder.length, k = zoneOrder.findIndex((z) => z.card === g.zone), out = [];
+        const n = zoneOrder.length, k = zoneOrder.findIndex((z) => z.card === homeOf(g)), out = [];
         if (k < 0) return out;
         const PD = ZONE_D * n, d = D_START + ZONE_D * g.j + g.dd;
         for (let dd = d + PD * Math.ceil((d0 - d) / PD); dd < d1; dd += PD) {
@@ -1027,6 +1030,16 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             for (let xx = x + CYCLE_W * Math.ceil((x0 - x) / CYCLE_W); xx < x1; xx += CYCLE_W) out.push({ x: xx, d: dd });
         }
         return out;
+    }
+    // The world something planted is in: the one it was planted in or, that one resting, the world its kind belongs to in
+    // the herbarium (any of them, always the same, for what is of no kind)
+    function homeOf(g) {
+        if (zoneOrder.some((z) => z.card === g.zone)) return g.zone;
+        const card = HERBARIUM.find((h) => h.pictures.includes(g.name))?.card;
+        if (zoneOrder.some((z) => z.card === card)) return card;
+        let hash = 0;
+        for (const ch of String(g.key ?? g.name)) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+        return zoneOrder[hash % zoneOrder.length].card;
     }
     // It is one of its card's plants, in its card's own colours from the start, as big as the times he came back to it
     // say (and, planted now, sprouting out of the ground)
