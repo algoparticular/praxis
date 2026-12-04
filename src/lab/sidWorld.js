@@ -93,7 +93,7 @@ const WAYS = {
     fire_samaLeft: 'sway', fire_samaRight: 'sway', fire_seated: 'clap', fire_foxLeft: 'jump', fire_foxRight: 'bounce',
     fire_catBack: 'jump', fire_catFront: 'bounce', fire_trio: 'bounce', fire_hairy: 'jump', fire_pink: 'bounce',
     trSmall: 'nod', trElder: 'rock',
-    ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`khFlask${n}`, 'float'])), pnBeing: 'float',
+    pnBeing: 'float',
 };
 // the characters whose eyes are their own pieces (the rest have them in their picture)
 const EYES = {
@@ -541,12 +541,15 @@ const PLACES = [
         lake: [0, 160, 640, 115], lakeColours: { water: [126, 94, 118], shore: [158, 124, 152], deep: [112, 82, 106], waves: null },
         inside: 'hgInside', antennae: 9,
         garden: HOGAR_RING, block: { dd: 160, r: 680, rd: 150 }, sit: 300, clear: { w: 860, front: 80, back: 440 } },
-    // Re, Khanti: the sign in its great flask, floating in the middle, and the nine corked flasks round it, each with what
-    // lives in it, where the card has them (its top far back, its bottom in front: the card is the network seen from
-    // above); anchor: the foot of the great flask
-    { card: 'khanti', kind: 'sign', id: 5, dd: 0, reach: 950, anchor: [1080, 1400], depthK: 0.6,
-        crowd: ['khFlask1', 'khFlask2', 'khFlask3', 'khFlask4', 'khFlask5', 'khFlask6', 'khFlask7', 'khFlask8', 'khFlask9'],
-        block: { r: 330, rd: 140 }, sit: 340, clear: { w: 1500, front: 650, back: 950 } },
+    // Re, Khanti: the chakana of its sign floating alone in the middle, turning slowly, and on the ground round it its
+    // nine corked flasks, empty, joined to the middle by its lavender tubes, where the card has them (the card is its
+    // network seen from above: across as in the card, its top far back and its bottom in front, shallow in depth so it
+    // lies as flat as the floor's streaks); all lying on the ground is its `floor` ([across, back, how big] a flask),
+    // drawn in code under everything that stands
+    { card: 'khanti', kind: 'sign', id: 5, dd: 0, reach: 900,
+        floor: [[567, 442, 237], [1776, 429, 215], [1812, 1807, 200], [446, 1778, 178], [1749, 944, 146], [1362, 1686, 138], [258, 945, 139], [1083, 420, 129], [722, 1358, 111]]
+            .map(([x, y, r]) => [(x - 1080) * 0.8, (1080 - y) * 0.32, r * 0.55]), hub: 210,
+        block: { r: 150, rd: 70 }, sit: 320, clear: { w: 1000, front: 300, back: 330 } },
     // Mi, Viriya: its cliff, made whole as a mesa, with its rocks on top, and the walker's staff stuck in the ground in
     // front of it, its spiral catching light as he meditates by it (the walker is Particular: Sid himself)
     { card: 'viriya', kind: 'cliff', id: 4, dd: 160, reach: 1000,
@@ -798,6 +801,12 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             const [dx, dd, rx, rd] = P.lake, lx = x + dx, ld = d + dd;
             if (lx < index * STRETCH || lx >= (index + 1) * STRETCH || row !== Math.floor((ld - PATCH_OFF) / PATCH)) continue;
             add({ kind: 'lake', x: lx, d: ld, rx, rd, reach: rx, phase: r() * 10, garden: { x, d, P } });
+        }
+        // what of a place lies on the ground all round it (Khanti's flasks and tubes: its `floor`), in the stretch and the row
+        // the place itself falls in, drawn under everything that stands
+        for (const { P, x, d } of near) {
+            if (!P.floor || x < index * STRETCH || x >= (index + 1) * STRETCH || row !== Math.floor((d - PATCH_OFF) / PATCH)) continue;
+            add({ kind: 'floor', x, d, reach: 1200, garden: { x, d, P } });
         }
         // the characters round the places, each where it stands (in the stretch and the row its own place falls in)
         for (const { P, x, d } of near) {
@@ -1777,14 +1786,14 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 // (Hogar's: all of it is its lagoon, its ring and its larva, round it; it glows as he meditates by it)
                 halo(0, -60, 700, [255, 176, 105], 0.35 * g);
             } else if (P.kind === 'sign') {
-                // Khanti's sign in its great flask, floating in the middle of its corked flasks, its light breathing, and
-                // growing as he meditates by it
-                const [, , w, h] = B('khSign'), live = col, lift = 40 + 16 * Math.sin(time * 0.7) * live;
-                c.fillStyle = `rgba(0,0,0,${0.1 * (0.4 + 0.6 * live)})`;
-                c.beginPath(); c.ellipse(0, 0, w * 0.35, w * 0.06, 0, 0, Math.PI * 2); c.fill();
-                halo(0, -lift - h / 2, w * (0.7 + 0.4 * g), [255, 236, 242], 0.2 * live + 0.5 * g);
-                at('khSign', -w / 2, -lift - h);
-                halo(0, -lift - h / 2, w * 0.2 * (1 + 0.1 * Math.sin(time * 1.6)), [255, 255, 255], 0.15 * live + 0.4 * g);
+                // Khanti's chakana floating alone over the middle of its network, turning slowly about itself as a coin
+                // does, its shadow on the ground, its light breathing and growing as he meditates by it
+                const [, , w, h] = B('khChakana'), live = col, lift = 150 + 22 * Math.sin(time * 0.7) * live;
+                const spin = Math.cos(time * 0.35 * (0.3 + 0.7 * live)), face = 0.2 + 0.8 * Math.abs(spin);
+                c.fillStyle = `rgba(30,60,70,${0.14 * (0.5 + 0.5 * live)})`;
+                c.beginPath(); c.ellipse(0, 0, w * 0.32 * face, w * 0.06, 0, 0, Math.PI * 2); c.fill();
+                halo(0, -lift - h / 2, w * (0.6 + 0.4 * g), [255, 236, 242], 0.25 * live + 0.5 * g);
+                c.save(); c.translate(0, -lift - h / 2); c.scale(face, 1); at('khChakana', -w / 2, -h / 2); c.restore();
             } else if (P.kind === 'cliff') {
                 // Viriya's cliff, a mesa, and the staff stuck in the ground in front of it; as he meditates by it the
                 // spiral of the staff catches, as it does when the walker rubs it in its scene
@@ -1885,6 +1894,39 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                         c.beginPath(); c.arc(ex, ey, 4 * (1 - tt) + 1.5, 0, Math.PI * 2); c.fill();
                     }
                 }
+            }
+            break;
+        }
+        case 'floor': {
+            // Khanti's network lying on the ground (`floor` of its place): its lavender tubes from the middle out to each
+            // corked flask, curving, and its flasks, round and empty, with their rim and their cork; in the world's ink
+            // and white at first, its card's colours once coloured
+            const P = item.garden.P, pr = item.project;
+            if (!pr) break;
+            const teal = mixRgb(screen.ink, [43, 122, 146], col), lav = mixRgb(screen.white, [171, 183, 205], col);
+            P.floor.forEach(([fx, fd], n) => {
+                const bend = (n % 2 ? 1 : -1) * 0.22, mx = fx / 2 - fd * bend * 2.5, md = fd / 2 + fx * bend * 0.12, pts = [];
+                for (let k = 0; k <= 18; k++) {
+                    const t = k / 18, u = 1 - t;
+                    pts.push(pr(2 * u * t * mx + t * t * fx, 2 * u * t * md + t * t * fd));
+                }
+                const tube = (wd, colour) => { c.strokeStyle = colour; c.lineWidth = wd; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); };
+                tube(LINE * 3.2, teal); tube(LINE * 1.6, lav);
+            });
+            // (the great flask of the middle, lying under the chakana, its tubes going out of it, and the nine round it)
+            for (const [fx, fd, r] of [[0, 0, P.hub], ...P.floor]) {
+                const [cx] = pr(fx, fd), [lx] = pr(fx - r, fd), [, fy] = pr(fx, fd - r * 0.4), [, by] = pr(fx, fd + r * 0.4);
+                const rx = cx - lx, ry = Math.max(4, (fy - by) / 2), my = (fy + by) / 2;
+                c.fillStyle = mixRgb(screen.white, [247, 197, 202], col);
+                c.beginPath(); c.ellipse(cx, my, rx, ry, 0, 0, Math.PI * 2); c.fill();
+                c.strokeStyle = teal; c.lineWidth = LINE * 1.8; c.stroke();
+                c.strokeStyle = mixRgb(screen.white, [255, 228, 232], col); c.lineWidth = LINE * 0.8;
+                c.beginPath(); c.ellipse(cx, my - ry * 0.12, rx * 0.72, ry * 0.6, 0, Math.PI * 1.1, Math.PI * 1.7); c.stroke();
+                if (!fx && !fd) continue;
+                // (its cork, on the rim away from the middle)
+                const a = Math.atan2(fd, fx), kx = cx + Math.cos(a) * rx, ky = my - Math.sin(a) * ry;
+                c.fillStyle = mixRgb(screen.white, [244, 200, 150], col); c.strokeStyle = teal; c.lineWidth = LINE * 1.2;
+                c.beginPath(); c.roundRect(kx - 16, ky - 14, 32, 22, 6); c.fill(); c.stroke();
             }
             break;
         }
@@ -2138,12 +2180,12 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         for (const item of patches(view.cam - half, view.cam + half, view.near - 400, view.far + 200)) {
             if (item === driven) continue;
             // (what lies flat on the ground goes with what is behind him, first)
-            const flat = (item.kind === 'place' && item.place.flat) || item.kind === 'lake';
+            const flat = (item.kind === 'place' && item.place.flat) || item.kind === 'lake' || item.kind === 'floor';
             if (item.kind !== 'streak' && order(item) <= view.far + (item.kind === 'tree' ? 200 : 0) && item.d > view.near - 400 && keep(flat ? Infinity : order(item))) shown.push(item);
         }
         if (spore && spore.d < view.far && spore.d > view.near - 400 && keep(spore.d)) shown.push(spore);
         if (driven && driven.d < view.far && driven.d > view.near - 400 && keep(order(driven))) shown.push(driven);
-        const under = (item) => (item.kind === 'place' && item.place.flat) || item.kind === 'lake' ? Infinity : order(item);
+        const under = (item) => (item.kind === 'place' && item.place.flat) || item.kind === 'lake' || item.kind === 'floor' ? Infinity : order(item);
         shown.sort((a, b) => under(b) - under(a));
         for (const item of shown) {
             const s = view.scaleAt(item.d), x = view.x0 + (item.x - view.cam) * s;
@@ -2152,6 +2194,12 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             c.save(); c.translate(x, view.groundAt(item.d)); c.scale(s, s);
             // (what lies flat reaches item.place.deep back from its foot, however the floor is seen on this screen)
             // (and a lake is as deep on the screen as the floor from its front to its back)
+            // (a point of the floor round it, [across, back], where it is drawn here: each at its own depth, never past the
+            // horizon)
+            if (item.kind === 'floor') {
+                const y0 = view.groundAt(item.d);
+                item.project = (dx, dd) => { const d2 = Math.min(item.d + dd, view.far), s2 = view.scaleAt(d2); return [(view.x0 + (item.x + dx - view.cam) * s2 - x) / s, (view.groundAt(d2) - y0) / s]; };
+            }
             if (item.kind === 'lake') { item.front = (view.groundAt(item.d - item.rd) - view.groundAt(item.d)) / s; item.back = (view.groundAt(item.d) - view.groundAt(item.d + item.rd)) / s; }
             if (item.kind === 'place' && item.place.flat) item.flatK = (view.groundAt(item.d) - view.groundAt(Math.min(item.d + item.place.deep, view.far))) / s / (item.place.flatH ?? boxOf(item.place.kind)[3]);   // (never past the horizon, into the sky)
             const tall = item.kind === 'piece' && TALL.has(item.name);

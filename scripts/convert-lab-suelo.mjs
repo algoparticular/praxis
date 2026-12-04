@@ -27,11 +27,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const assets = path.join(root, 'public', 'assets');
 const target = path.join(root, 'src', 'lab', 'suelo');
 const ciclos = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(root, 'src', 'composables', 'ciclosScene.json'), 'utf8'));
-const KHANTI = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(root, 'src', 'composables', 'khantiLayers.json'), 'utf8'));
 const SACCA = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(root, 'src', 'composables', 'saccaScene.json'), 'utf8'));
-// (Hogar's crown with its antennae, as one picture, for its mushrooms and antennae stood upright)
-const HOGAR_RING = { compose: [['hogar/crown', 564, 533], ...[[560, 955], [735, 659], [1182, 540], [1384, 750], [1437, 1226], [1226, 1434], [750, 1384], [566, 1229]]
-    .map(([x, y], i) => [`hogar/antenna${i}`, x, y])], canvas: [555, 528, 1022, 1050] };
 const atlas = (i) => { const [, , w, h, ax, ay] = ciclos.plants[i]; return [ax, ay, w, h]; };
 
 const GAP = 3;          // px the line is thickened by before finding what is inside (so small gaps do not let the outside in)
@@ -165,16 +161,10 @@ const PIECES = {
             [[255, 240, 192], [255, 186, 128]], [[255, 240, 216], [160, 126, 154]]] },
     hgShroomC: { from: 'desafio/mushrooms', unit: 1, inside: 'colour', dark: 75, palette: [[[0, 120, 144], [92, 36, 64]], [[24, 96, 144], [92, 36, 64]], [[48, 96, 144], [92, 36, 64]],
         [[0, 96, 144], [92, 36, 64]], [[240, 120, 168], [236, 74, 122]], [[216, 144, 192], [255, 176, 105]]] },
-    // Khanti: the sign in the middle, in its great flask (its picture a corked flask's, drawn as big as the card's middle
-    // one), and the nine corked flasks round it, each with what lives in it (khantiFlasks.json, khantiLayers.json; their
-    // pictures were made smaller than the card has them, so each is drawn back at the card's size)
-    khSign: { compose: [['khanti/f2', 760, 760, false, 640, 640], ['khanti/k33', 888, 882, false, 384, 397]], canvas: [760, 760, 640, 640], unit: 0.9, inside: 'colour', dark: 90 },
-    ...Object.fromEntries([[1, 330, 203, 474, 478, 29], [2, 1561, 214, 430, 430, 30], [3, 1614, 1604, 396, 406, 31], [4, 269, 1600, 355, 357, 32],
-        [5, 1602, 800, 295, 288, 22], [6, 1226, 1547, 272, 279, 27], [7, 120, 805, 277, 281, 26], [8, 955, 290, 256, 260, 28], [9, 613, 1246, 219, 225, 25]]
-        .map(([n, x, y, w, h, k]) => {
-            const L = KHANTI[k], at = L.slice(0, 4).map((v) => Math.round(v * 21.6));
-            return [`khFlask${n}`, { compose: [[`khanti/f${n}`, x, y, false, w, h], [`khanti/k${k}`, ...at.slice(0, 2), false, ...at.slice(2)]], canvas: [x, y, w, h], unit: 0.9, inside: 'colour', dark: 90 }];
-        })),
+    // Khanti: the chakana of its middle sign, alone, with its stipple of light (khantiLayers.json; its picture was made
+    // smaller than the card has it, so it is drawn back at the card's size); its flasks and tubes lie on the ground,
+    // drawn in code
+    khChakana: { compose: [['khanti/k33', 888, 882, false, 384, 397]], canvas: [888, 882, 384, 397], unit: 1.5, inside: 'colour', dark: 90 },
     // Viriya: its cliff (cut by the card at its left: made whole with its mirror there, a mesa) and the walker's staff
     // with its spiral (the walker is Particular, Sid himself: he is the one who walks); its cacti and its dark plants
     // with their yellow flower, its own pieces
