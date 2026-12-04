@@ -1090,6 +1090,13 @@ function compassTap() {
     state.mark = { ...samas.target, t: 0 };
 }
 
+// How he floats at Vipassana's place, measured on its card (its Sid from the top of his head to his bottom is 405 px
+// there, 512 here; from his bottom middle, the root): the knee, the end of the shin, the toe and the hand of his limbs
+// on the left of the screen and on the right; his hands on his belly, not alike, the elbows out
+const FLOAT_POSE = {
+    left: { knee: [-88, 95], foot: [6, 82], toe: [15, 139], hand: [-44, -57] },
+    right: { knee: [82, 63], foot: [44, 183], toe: [107, 209], hand: [82, -51] },
+};
 // How high he floats over the ground at Vipassana's place, breathing up and down a little
 const FLOAT_UP = 120;
 const floatLift = () => {
@@ -2012,15 +2019,12 @@ function draw() {
         if (state.float > 0.001) {
             // floating, as in Vipassana's card: his legs hang loose under him, one bent with its knee out and its foot
             // tucked back under him, the other hanging further down
-            const side = Math.sign(h.x - f.root.x) || (i ? face : -face), m = state.float * state.float * (3 - 2 * state.float);
-            const sway = 6 * Math.sin(performance.now() / 1000 * 0.9 + i * 2);
-            // (as its card draws him: one knee well out to its side, its foot coming back in under him; the other leg
-            // hanging down a little to the other side, its foot further down)
-            const knee = i ? { x: f.root.x + side * 22 + sway, y: f.root.y + 125 } : { x: f.root.x + side * 120, y: f.root.y + 88 + sway };
-            const foot = i ? { x: f.root.x + side * 62 + sway * 1.5, y: f.root.y + 240 } : { x: f.root.x + side * 8, y: f.root.y + 150 + sway };
-            joint = { x: joint.x + (knee.x - joint.x) * m, y: joint.y + (knee.y - joint.y) * m };
-            end = { x: end.x + (foot.x - end.x) * m, y: end.y + (foot.y - end.y) * m };
-            if (m > 0.5) return { h, joint, end, toe: { x: end.x + side * LEG.foot * 0.6, y: end.y + 8 } };
+            // (as its card draws him, measured on it: FLOAT_POSE, the leg on the left of the screen and the one on the right)
+            const pose = FLOAT_POSE[(Math.sign(h.x - f.root.x) || (i ? 1 : -1)) < 0 ? 'left' : 'right'], m = state.float * state.float * (3 - 2 * state.float);
+            const sway = 5 * Math.sin(performance.now() / 1000 * 0.9 + i * 2), at = ([x, y], k = 1) => ({ x: f.root.x + x + sway * k, y: f.root.y + y });
+            joint = { x: joint.x + (at(pose.knee).x - joint.x) * m, y: joint.y + (at(pose.knee).y - joint.y) * m };
+            end = { x: end.x + (at(pose.foot, 1.5).x - end.x) * m, y: end.y + (at(pose.foot, 1.5).y - end.y) * m };
+            if (m > 0.5) return { h, joint, end, toe: at(pose.toe, 1.5) };
         }
         // his toes: ahead in profile; turned to us, each a little out to its own side (crossed, along the leg)
         // (along the way he faces: pointing into the distance a foot shows a little up, towards us a little down)
@@ -2042,7 +2046,9 @@ function draw() {
         if (knees > 0.001) {
             const k = knees * knees * (3 - 2 * knees), fl = state.float * state.float * (3 - 2 * state.float);
             // (floating, as Vipassana's card draws him: his hands on his belly, each on its own side, the elbows out)
-            const rest = { x: f.root.x + own * mix(LOTUS.hands, 52, fl), y: f.root.y + mix(LOTUS.low, -70, fl) };
+            // (not alike, as in the card: FLOAT_POSE)
+            const fh = FLOAT_POSE[own < 0 ? 'left' : 'right'].hand;
+            const rest = { x: f.root.x + mix(own * LOTUS.hands, fh[0], fl), y: f.root.y + mix(LOTUS.low, fh[1], fl) };
             hand = { x: hand.x + (rest.x - hand.x) * k, y: hand.y + (rest.y - hand.y) * k };
         }
         const raised = hand.y < s.y;
