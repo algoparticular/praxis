@@ -233,12 +233,16 @@
         gap: 56px;
     }
 
-    /* over the veil the navy cannot mark things: a hovered word with a fine line, the language chosen bright in cream
-       (glowing a little, as the sliders' thumbs) and the other faint, and the sliders fill in cream */
+    /* over the veil the navy cannot mark things: a hovered word lights up (no line under it), the language chosen bright
+       in cream (glowing a little, as the sliders' thumbs) and the other faint, and the sliders fill in cream */
+    #menuOverlay nav a {
+        transition: text-shadow 250ms ease-out;
+    }
+
     #menuOverlay nav a:hover {
         color: #F7F8F1;
-        text-decoration: underline 1px;
-        text-underline-offset: 6px;
+        text-decoration: none;
+        text-shadow: 0 0 12px rgba(247, 248, 241, 0.75);
     }
 
     #menuOverlay #languageSelect label:hover {
