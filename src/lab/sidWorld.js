@@ -581,15 +581,14 @@ const PLACES = [
             ['saCloud3', 980, -160, 0.8, 0, 430], ['saCloud5', -1100, 720, 0.9, 0, 380], ['saCloud0', 260, 1350, 1.2, 0, 900]],
         block: { r: 600, rd: 160 }, sit: 360, clear: { w: 1400, front: 480, back: 700 } },
     // La, Pañña: only its plants (the green being meditating in its card is Sid himself, who walks): its bed of pink
-    // mushrooms at the back, its four stalks with their little lights (`LIGHTS`), its dark branches as two bushes and
-    // its green leaves, round an open middle where he sits; as he meditates there a thread of golden dots comes down
-    // from the sun (by night the moon) to his third eye, as in its card (drawn by LabSid.vue: `drawWisdom`)
+    // mushrooms at the back, its four stalks with their little lights (`LIGHTS`) and its green leaves, round an open
+    // middle where he sits; as he meditates there a thread of golden dots comes down from the sun (by night the
+    // moon) to his third eye, as in its card (drawn by LabSid.vue: `drawWisdom`)
     { card: 'panna', kind: 'grove', id: 3, dd: 0, reach: 1000,
         // (each as the card draws it, none mirrored: the stalks of its bottom corners and of its top ones, turned up,
-        // all bending in towards the middle, its branches of the corners at the sides)
+        // all bending in towards the middle)
         garden: [['pnBed', 0, 330, 1.25, 0], ['pnLampL', -620, 140, 1.2, 0.12], ['pnLampR', 640, 180, 1.2, 0.12], ['pnLampTL', -330, 440, 1, 0.12],
-            ['pnLampTR', 360, 460, 1, 0.12], ['pnSpruceL', -820, 260, 1.15, 0.1], ['pnSpruceR', 840, 290, 1.15, 0.1],
-            ['pnLeaf1', -560, -60, 1, 0.4], ['pnLeaf2', 590, -30, 1, 0.4]],
+            ['pnLampTR', 360, 460, 1, 0.12], ['pnLeaf1', -560, -60, 1, 0.4], ['pnLeaf2', 590, -30, 1, 0.4]],
         block: { r: 1, rd: 1 }, sit: 480, clear: { w: 1500, front: 600, back: 700 } },
     // Si, Vipassana: its card has no pictures (its scene draws its cells in code, useVipassanaField.js): a few of its
     // cells floating over the ground, each with its nucleus and what floats in it, slowly turning about a helix of pink

@@ -181,10 +181,8 @@ const PIECES = {
         [`saCloud${i}`, { from: 'sacca/clouds', crop: [ax, ay, w, h], unit: 1.1, inside: 'colour', dark: 90 }])),
     // Pañña: the green being meditating (on its stool), the bed of mushrooms in front of it, its two lamps (the stems
     // with a light at their end, rising from its lower corners) and its fan-like leaves, stood up (its own pieces)
-    // (its dark branches, the bottom corners of its frame, each standing as it grows from its corner; and the two
-    // stalks hanging from its top corners turned upside down, `flipV`, so they rise from the ground as the others do)
-    pnSpruceL: { compose: [['panna/corner-bl', 0, 1454, false, 760, 706]], canvas: [0, 1454, 760, 706], fade: 0.12, unit: 0.8, inside: 'none' },
-    pnSpruceR: { compose: [['panna/corner-br', 1522, 1576, false, 638, 584]], canvas: [1522, 1576, 638, 584], fade: 0.12, unit: 0.8, inside: 'none' },
+    // (the two stalks hanging from its top corners turned upside down, `flipV`, so they rise from the ground as the
+    // others do)
     pnLampTL: { compose: [['panna/stem-tl', 0, 0, false, 643, 496]], canvas: [0, 0, 643, 496], flipV: true, unit: 0.8, inside: 'none' },
     pnLampTR: { compose: [['panna/stem-tr', 1633, 0, false, 527, 576]], canvas: [1633, 0, 527, 576], flipV: true, unit: 0.8, inside: 'none' },
     pnBed: { compose: [['panna/mush-stems', 243, 2014, false, 1652, 146], ['panna/mush-caps', 240, 1887, false, 1668, 261], ['panna/mush-shade', 279, 1984, false, 1478, 167],
