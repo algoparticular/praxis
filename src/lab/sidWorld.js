@@ -532,13 +532,15 @@ const HOGAR_RING = (() => {
 })();
 // (how many plants of Viriya's ring a second its staff lights: a flame flies to each and it catches)
 const KINDLE_PACE = 0.55;
+// (how much bigger than its piece the staff stands in the middle of the clearing: its spiral over his head as he sits)
+const STAFF_K = 1.4;
 // Viriya's clearing: its three pink cacti and its three dark plants in a ring round the staff, open in front (where he
 // sits), shallow in depth as Hogar's (the world's floor is seen stretched in depth), the plants a little smaller; in the
 // order the flame of the staff lights them, left to right round the back ([name, across, back, size, sway])
 const VIRIYA_RING = [[200, 'viCactus2', 1], [150, 'viPlant1', 0.9], [108, 'viCactus1', 1.25], [72, 'viPlant0', 0.95], [30, 'viCactus0', 1.05], [-15, 'viPlant2', 0.85]]
     .map(([deg, name, k]) => {
         const a = (deg * Math.PI) / 180, plant = name.startsWith('viPlant');
-        return [name, Math.cos(a) * 680, 40 + Math.sin(a) * 170, (Math.cos(a) > 0.1 ? -k : k) * 1.7, plant ? 0.35 : 0.08];
+        return [name, Math.cos(a) * 680, -60 + Math.sin(a) * 170, (Math.cos(a) > 0.1 ? -k : k) * 1.7, plant ? 0.35 : 0.08];
     });
 const PLACES = [
     // --- The places of the worlds of the scale (December 2026), each its card's scene set on the ground of the world ---
@@ -564,8 +566,10 @@ const PLACES = [
     // ground in the middle (the walker is Particular: Sid himself) on a round of paler earth (its `floor`); as he
     // meditates by it its spiral catches, as when the walker rubs it in its scene, and a flame flies from it to each
     // plant of the ring in turn, lighting it (`kindle`)
-    { card: 'viriya', kind: 'clearing', id: 4, dd: 0, reach: 900, garden: VIRIYA_RING, kindle: true,
-        floor: { clearing: [580, 140, 50] }, block: { r: 60, rd: 30 }, sit: 300, clear: { w: 1600, front: 160, back: 300 } },
+    // (the staff stands at the back of the clearing, `dd`, so sitting in front of it he does not hide it; and nothing of
+    // the world grows near the clearing, so its ring reads as one)
+    { card: 'viriya', kind: 'clearing', id: 4, dd: 100, reach: 900, garden: VIRIYA_RING, kindle: true,
+        floor: { clearing: [600, 150, 170, -60] }, block: { r: 60, rd: 30 }, sit: 360, clear: { w: 1900, front: 600, back: 650 } },
     // Sol, Sacca: its boat floating over its two dunes, rocking, with the lookout in the cup of its mast (Sid, who rests
     // in it in the card, is the one who walks), and its little clouds drifting round it (anchor: the foot of the hull)
     // (its little clouds are its garden, each high over the ground at its own depth, so they part as he walks: [name,
@@ -1590,7 +1594,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                     }
                     if (f > 0 && f < 0.6) {
                         // (the flame on its way, along an arc from the spiral, with a few sparks behind it)
-                        const [sw, sh] = [boxOf('viStaff')[2], boxOf('viStaff')[3]], from = item.project(item.garden.x - item.x + sw * 0.33, item.garden.d - item.d, sh * 0.94);
+                        const [sw, sh] = [boxOf('viStaff')[2] * STAFF_K, boxOf('viStaff')[3] * STAFF_K], from = item.project(item.garden.x - item.x + sw * 0.33, item.garden.d - item.d, sh * 0.94);
                         if (from) for (let n = 4; n >= 0; n--) {
                             const t = Math.max(0, f / 0.6 - n * 0.04), x2 = from[0] + (0 - from[0]) * t, y2 = from[1] + (topY - from[1]) * t - 260 * Math.sin(Math.PI * t);
                             halo(c, x2, y2, n ? 14 - n * 2 : 50, n ? [255, 190, 90] : [255, 200, 90], n ? 0.6 - n * 0.1 : 0.85);
@@ -1844,7 +1848,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 // the walker's staff stuck in the ground in the middle of Viriya's clearing; as he meditates by it its
                 // spiral catches, as it does when the walker rubs it in its scene (the ring lights from it: `kindle`)
                 const [, , sw, sh] = B('viStaff'), live = col;
-                c.save(); c.rotate(-0.06 + 0.02 * wind(item.x) * live);
+                c.save(); c.rotate(-0.06 + 0.02 * wind(item.x) * live); c.scale(STAFF_K, STAFF_K);
                 const spiral = [-sw * 0.5 + sw * 0.83, -sh + sh * 0.06], fire = Math.max(g, 0.15 * live) * (0.85 + 0.15 * Math.sin(time * 9));
                 halo(...spiral, 30 + 120 * fire, [250, 207, 39], 0.25 * live + 0.6 * g);
                 at('viStaff', -sw / 2, -sh);
@@ -1947,24 +1951,28 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             // and white at first, its card's colours once coloured
             const P = item.garden.P, pr = item.project;
             if (!pr) break;
-            // (Viriya's clearing: a round of paler earth lying round its staff, [across, back, how far it reaches in
-            // front], its edge soft, with a few strokes of the ground on it)
+            // (Viriya's clearing: a round of the peach of its card's cliff lying on the ground, [across, back, front, where
+            // its middle is back from the staff], with a rim of the cliff's salmon round it and a few strokes on it)
             if (P.floor.clearing) {
-                const [rx, rb, rf] = P.floor.clearing, pts = [];
-                for (let n = 0; n < 48; n++) {
-                    const a = (n / 48) * Math.PI * 2, sn = Math.sin(a), wob = 1 + 0.06 * Math.sin(a * 5 + 1) + 0.04 * Math.sin(a * 3);
-                    const p = pr(Math.cos(a) * rx * wob, 40 + sn * (sn > 0 ? rb : rf + 40) * wob);
-                    if (p) pts.push(p);
-                }
-                if (pts.length < 3) break;
-                c.save();
-                c.fillStyle = mixRgb(screen.white, [250, 199, 160], col); c.globalAlpha *= 0.55 + 0.25 * col;
-                c.filter = 'blur(6px)';
-                c.beginPath(); pts.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill();
-                c.restore();
-                for (const [sx, sd, w] of [[-260, 90, 70], [180, 120, 55], [320, 30, 60], [-120, -10, 50], [60, 150, 45]]) {
-                    const a = pr(sx, sd), b2 = pr(sx + w, sd + 6);
-                    if (a && b2) pen(c, [a, b2], LINE * 0.9, line);
+                const [rx, rb, rf, mid] = P.floor.clearing;
+                const ring = (grow) => {
+                    const pts = [];
+                    for (let n = 0; n < 48; n++) {
+                        const a = (n / 48) * Math.PI * 2, sn = Math.sin(a), wob = grow * (1 + 0.05 * Math.sin(a * 5 + 1) + 0.03 * Math.sin(a * 3));
+                        const p = pr(Math.cos(a) * rx * wob, mid + sn * (sn > 0 ? rb : rf) * wob);
+                        if (p) pts.push(p);
+                    }
+                    if (pts.length < 3) return false;
+                    c.beginPath(); pts.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath();
+                    return true;
+                };
+                c.fillStyle = 'rgb(249,159,123)';
+                if (!ring(1.05)) break;
+                c.fill();
+                c.fillStyle = 'rgb(253,198,146)'; ring(1); c.fill();
+                for (const [sx, sd, w] of [[-260, 50, 70], [180, 80, 55], [320, -10, 60], [-120, -50, 50], [60, 110, 45], [-380, -100, 55]]) {
+                    const a = pr(sx, mid + sd), b2 = pr(sx + w, mid + sd + 6);
+                    if (a && b2) pen(c, [a, b2], LINE * 0.9, 'rgb(150,70,60)');
                 }
                 break;
             }
