@@ -40,6 +40,19 @@ if (typeof Image !== 'undefined') {
     }
 }
 const ready = (img) => img?.complete && img.naturalWidth > 0;
+// A picture out of focus, made once (Vipassana's far cells): blurred where the browser can, else as it is
+const BLURRED = new Map();
+function blurred(name) {
+    if (BLURRED.has(name)) return BLURRED.get(name);
+    const img = PICTURES[`${name}-colour`];
+    if (!ready(img)) return null;
+    const pad = 24, c = document.createElement('canvas');
+    c.width = img.naturalWidth + pad * 2; c.height = img.naturalHeight + pad * 2;
+    const g = c.getContext('2d');
+    g.filter = 'blur(10px)'; g.drawImage(img, pad, pad);
+    BLURRED.set(name, c);
+    return c;
+}
 // Sizes and places are in units of 0.4 of her drawing, whatever size the pictures were made at (arbol.scale)
 const UNIT = 0.4 / arbol.scale;
 // every piece, hers and the scenes' (each of these with its own unit: how many units of the world a pixel of it is)
@@ -600,8 +613,8 @@ const PLACES = [
     // the pictures its scene uses, vpCell0..2, always in their colours, `vivid`), and specks of the liquid round them;
     // as he meditates there a helix of pink dots rises from his head, as in its card (LabSid.vue: `drawWisdom`)
     { card: 'vipassana', kind: 'cells', id: 31, dd: 0, reach: 1000,
-        garden: [['vpCell0', -560, 80, 1.5, 0, 200], ['vpCell1', 600, 160, 1.35, 0, 140], ['vpCell2', -260, 460, 1.2, 0, 520],
-            ['vpCell0', 420, 540, -1, 0, 620], ['vpCell2', 900, -60, -1.1, 0, 90], ['vpCell1', -920, 320, -1, 0, 120]],
+        garden: [['vpCell0', -540, 80, 1.2, 0.05, 200], ['vpCell1', 580, 160, 1.1, 0.05, 140], ['vpCell2', -260, 460, 1, 0.05, 520],
+            ['vpCell0', 420, 540, -0.8, 0.05, 620], ['vpCell2', 860, -60, -0.9, 0.05, 90], ['vpCell1', -880, 320, -0.8, 0.05, 120]],
         vivid: ['vpCell0', 'vpCell1', 'vpCell2'], block: { r: 1, rd: 1 }, sit: 480, clear: { w: 1300, front: 500, back: 650 } },
     // (her tree, Ciclos's place, rests with Ciclos for now)
     { card: 'ciclos', kind: 'tree', id: 15, dd: 0 },
@@ -1905,9 +1918,36 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 // (Pañña's: all of it is its plants round him; the middle glows softly as he meditates there)
                 halo(0, -200, 520, [255, 228, 125], 0.25 * g);
             } else if (P.kind === 'cells') {
-                // (Vipassana's: its cells float round him, its garden; here only the specks of its liquid, drifting and
-                // rising slowly round the middle, out of focus, and a soft pink light as he meditates there)
+                // (Vipassana's: its cells float round him, its garden; here what floats in its liquid as in its card: far
+                // cells out of focus behind, its threads waving slowly, little pink rings and specks drifting and rising,
+                // and a soft pink light as he meditates there)
                 halo(0, -400, 700, [255, 140, 190], 0.25 * g);
+                for (const [name, x, y, k, ph] of [['vpCell1', -380, -900, 1.5, 0], ['vpCell2', 520, -1050, 1.3, 2], ['vpCell0', 80, -1250, 1.1, 4]]) {
+                    const far = blurred(name);
+                    if (!far) continue;
+                    const [, , w, h] = B(name), dx = 40 * Math.sin(time * 0.07 + ph), dy = 30 * Math.sin(time * 0.11 + ph);
+                    c.save(); c.globalAlpha *= 0.45; c.translate(x + dx, y + dy); c.rotate(0.2 * Math.sin(time * 0.05 + ph));
+                    c.drawImage(far, -w * k / 2, -h * k / 2, w * k, h * k); c.restore();
+                }
+                for (const [x0, y0, len, rgb, ph] of [[-720, -620, 420, [120, 205, 225], 0], [560, -380, 360, [230, 130, 200], 1.7], [-160, -1100, 380, [120, 205, 225], 3.1],
+                    [820, -900, 300, [200, 170, 235], 4.4], [-900, -260, 300, [230, 130, 200], 5.2]]) {
+                    const pts = [];
+                    for (let n = 0; n <= 16; n++) {
+                        const t = n / 16;
+                        pts.push([x0 + (t - 0.5) * len * Math.cos(ph) + 30 * Math.sin(time * 0.2 + ph), y0 + (t - 0.5) * len * Math.sin(ph) * 0.6 + 34 * Math.sin(t * 9 + time * 0.8 + ph)]);
+                    }
+                    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+                    for (const [wd, a] of [[26, 0.08], [10, 0.22]]) {
+                        c.strokeStyle = `rgba(${rgb.join(',')},${a})`; c.lineWidth = wd;
+                        c.beginPath(); pts.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke();
+                    }
+                    c.restore();
+                }
+                for (let n = 0; n < 5; n++) {
+                    const x = Math.sin(n * 1.9 + time * 0.06) * 760, y = -300 - ((n * 260 + time * 12) % 1200), r = 18 + (n % 3) * 10;
+                    c.strokeStyle = `rgba(214,70,140,${0.3 + 0.2 * Math.sin(time + n)})`; c.lineWidth = 7;
+                    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke();
+                }
                 for (let n = 0; n < 26; n++) {
                     const t = (time * (0.02 + 0.01 * (n % 3)) + n * 0.137) % 1, x = Math.sin(n * 2.4 + time * 0.1) * (500 + (n % 5) * 140);
                     const y = -80 - t * 1300, a = Math.sin(Math.PI * t) * (0.25 + 0.35 * col), r = 6 + (n % 4) * 5;

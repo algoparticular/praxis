@@ -184,7 +184,10 @@ const PIECES = {
     // (the two stalks hanging from its top corners turned upside down, `flipV`, so they rise from the ground as the
     // others do)
     // Vipassana's cells, as its scene has them (the hero's pictures, public/assets/hero): no line, only their colours
-    ...Object.fromEntries(['one', 'two', 'three'].map((n, i) => [`vpCell${i}`, { from: `hero/cell-${n}`, unit: 0.5, inside: 'none' }])),
+    // (made smaller, as small as they are drawn in the world, and only in their colours, `colourOnly`: they have no line)
+    ...Object.fromEntries([['one', 594, 826], ['two', 610, 777], ['three', 713, 559]].map(([n, w, h], i) => [`vpCell${i}`,
+        { compose: [[`hero/cell-${n}`, 0, 0, false, Math.round(w * 0.55), Math.round(h * 0.55)]], canvas: [0, 0, Math.round(w * 0.55), Math.round(h * 0.55)],
+            unit: 0.5 / 0.55, inside: 'none', colourOnly: true }])),
     pnLampTL: { compose: [['panna/stem-tl', 0, 0, false, 643, 496]], canvas: [0, 0, 643, 496], flipV: true, unit: 0.8, inside: 'none' },
     pnLampTR: { compose: [['panna/stem-tr', 1633, 0, false, 527, 576]], canvas: [1633, 0, 527, 576], flipV: true, unit: 0.8, inside: 'none' },
     pnBed: { compose: [['panna/mush-stems', 243, 2014, false, 1652, 146], ['panna/mush-caps', 240, 1887, false, 1668, 261], ['panna/mush-shade', 279, 1984, false, 1478, 167],
@@ -449,7 +452,7 @@ for (const [name, piece] of Object.entries(PIECES)) {
         }
         await sharp(px, { raw: { width: bw, height: bh, channels: 4 } }).webp({ quality: 90, alphaQuality: 90 }).toFile(path.join(target, file));
     };
-    await save(line, `${name}.webp`, false);
+    if (!piece.colourOnly) await save(line, `${name}.webp`, false);
     const hasInside = piece.inside !== 'none';
     if (hasInside) await save(inside, `${name}-fill.webp`, true);
     // in its own colours: the layer itself (only the marks that belong to it), or its line over its inside painted
