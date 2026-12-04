@@ -725,7 +725,7 @@ const portal = reactive({ card: null, won: false });
 // where he is on the screen (in CSS px, drawn each frame) and the zoom of the world's canvases towards it
 const sidOnScreen = { x: 0, y: 0 }, sidCrown = { x: 0, y: 0 };
 // (his third eye, between his eyes and a little above, in px of the canvas: Pañña's thread comes down to it)
-const thirdEye = { x: 0, y: 0 }, THIRD_EYE = 215;
+const thirdEye = { x: 0, y: 0 }, THIRD_EYE = 185;
 const zoom = reactive({ on: false, x: 0, y: 0 });
 const zoomStyle = computed(() => ({
     transformOrigin: `${zoom.x}px ${zoom.y}px`,

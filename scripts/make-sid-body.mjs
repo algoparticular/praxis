@@ -3,7 +3,7 @@
 // the light of his body on the card (public/cards/1440/31.webp) row by row, from the top of his head to his bottom, and
 // writes it over his silhouette in his own units (the same rows, the same height), with his eyes and his hatching where
 // the card has them. His line, his limbs and the rest of sid.json are kept (scripts/make-sid-lab.mjs made them).
-// Usage: node scripts/make-sid-body.mjs
+// Usage: node scripts/make-sid-body.mjs (over sid.json as scripts/make-sid-lab.mjs makes it: run that first)
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -70,11 +70,14 @@ for (let i = 0; i < ci; i++) {
 // (smoothed a little, so the steps of the picture's pixels do not show)
 const smooth = (a) => a.map((_, i) => { let s = 0, n = 0; for (let j = i - 2; j <= i + 2; j++) if (a[j] != null) { s += a[j]; n++; } return s / n; });
 const round = (a) => a.map((x) => Math.round(x * 10) / 10);
-rig.silhouette = { ...S0, left: round(smooth(left)), right: round(smooth(right)),
+// (and not all the way: BLEND of the card's shape over his first one, so he is less of an alien than the card's)
+const BLEND = 0.5, toward = (a, b) => a.map((x, i) => b[i] + (x - b[i]) * BLEND);
+rig.silhouette = { ...S0, left: round(toward(smooth(left), S0.left)), right: round(toward(smooth(right), S0.right)),
     crown: [Math.round(uOf((grown[TOP + 2][0] + grown[TOP + 2][1]) / 2) * 10) / 10, v0] };
 // his eyes, where the card has them (a little arc each, closed), and his hatching down the left of his belly
-rig.eyes = [[Math.round(uOf(185)), Math.round(v0 + (215 - TOP) * k), rig.eyes[0][2]], [Math.round(uOf(229)), Math.round(v0 + (215 - TOP) * k), rig.eyes[1][2]]];
-const [h0, h1] = [rig.hatching[0][0], rig.hatching.at(-1)[0]], [n0, n1] = [v0 + (292 - TOP) * k, v0 + (405 - TOP) * k];
+const by = (a, b) => Math.round(b + (a - b) * BLEND);
+rig.eyes = [[by(uOf(185), rig.eyes[0][0]), by(v0 + (215 - TOP) * k, rig.eyes[0][1]), rig.eyes[0][2]], [by(uOf(229), rig.eyes[1][0]), by(v0 + (215 - TOP) * k, rig.eyes[1][1]), rig.eyes[1][2]]];
+const [h0, h1] = [rig.hatching[0][0], rig.hatching.at(-1)[0]], [n0, n1] = [by(v0 + (292 - TOP) * k, h0), by(v0 + (405 - TOP) * k, h1)];
 rig.hatching = rig.hatching.map(([v, len]) => [Math.round(n0 + (v - h0) / (h1 - h0) * (n1 - n0)), len]);
 await writeFile(file, JSON.stringify(rig, null, 1) + '\n');
 console.log('eyes', rig.eyes, 'neck', Math.min(...rig.silhouette.right.map((r, i) => (i > 100 && i < 200 ? r - rig.silhouette.left[i] : 999))));
