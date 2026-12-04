@@ -517,11 +517,13 @@ const zoneOfCell = (i, j) => zoneOrder[mod(i + SHIFT * j, zoneOrder.length)];
 // where sitting by it counts): its picture's water from top to bottom (card px) every 50 px across, from x = 50
 const PLACES = [
     // --- The places of the worlds of the scale (December 2026), each its card's scene set on the ground of the world ---
-    // Do, Hogar: its cell, a little planet floating over the ground and turning slowly with its crown of mushrooms and
-    // its antennae, what floats inside it and its larva swimming in it (anchor: the middle of the cell, card px; its
-    // disc drawn in code, `cell`, hogarScene.json)
-    { card: 'hogar', kind: 'cell', id: 25, dd: 0, reach: 800, anchor: [1086.5, 1085.6], cell: { r: 376, rgb: [126, 94, 118] },
-        block: { r: 420, rd: 160 }, sit: 360, clear: { w: 1100, front: 480, back: 620 } },
+    // Do, Hogar: its cell lying on the ground as a pond, its crown of mushrooms and its antennae round it turning slowly
+    // on the ground, what floats inside it drifting and its larva swimming in it, upright (anchor: the middle of the
+    // cell, card px; its disc drawn in code, `cell`, hogarScene.json; flat, as Upekkha's pond: `flatPiece` is the
+    // picture it lies as, `deep` how far back it reaches)
+    { card: 'hogar', kind: 'cell', id: 25, dd: 0, reach: 900, anchor: [1086.5, 1085.6], cell: { r: 376, rgb: [126, 94, 118] },
+        flat: true, flatPiece: 'hgCrown', deep: 720,
+        block: { dd: 360, r: 470, rd: 330 }, sit: 380, clear: { w: 1150, front: 480, back: 1150 } },
     // Re, Khanti: the sign in its great flask, floating in the middle, and the nine corked flasks round it, each with what
     // lives in it, where the card has them (its top far back, its bottom in front: the card is the network seen from
     // above); anchor: the foot of the great flask
@@ -535,8 +537,12 @@ const PLACES = [
         block: { dd: 40, r: 640, rd: 150 }, sit: 330, clear: { w: 1100, front: 420, back: 600 } },
     // Sol, Sacca: its boat floating over its two dunes, rocking, with the lookout in the cup of its mast (Sid, who rests
     // in it in the card, is the one who walks), and its little clouds drifting round it (anchor: the foot of the hull)
+    // (its little clouds are its garden, each high over the ground at its own depth, so they part as he walks: [name,
+    // across, back, size, sway, how high])
     { card: 'sacca', kind: 'ship', id: 6, dd: 0, reach: 1000, anchor: [1147, 1773],
-        block: { r: 760, rd: 170 }, sit: 360, clear: { w: 1550, front: 480, back: 700 } },
+        garden: [['saCloud1', -760, 320, 1, 0, 520], ['saCloud2', 700, 520, 1, 0, 680], ['saCloud4', -260, 950, 0.9, 0, 820],
+            ['saCloud3', 980, -160, 0.8, 0, 430], ['saCloud5', -1100, 720, 0.9, 0, 380], ['saCloud0', 260, 1350, 1.2, 0, 900]],
+        block: { r: 600, rd: 160 }, sit: 360, clear: { w: 1400, front: 480, back: 700 } },
     // La, Pañña: the green being meditating on its stool, the bed of mushrooms in front of it, its two lamps rising
     // from the ground at its sides, and the thread of light that comes down to it from above as he meditates by it
     // (anchor: its foot)
@@ -761,11 +767,11 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         // mirrored), sway]; in the stretch and the row it falls in itself). It is part of the place: it takes its colour
         // with it, and goes back to ink with it
         for (const { P, x, d } of near) {
-            for (const [name, dx, dd, scale, sway = 0] of P.garden ?? []) {
+            for (const [name, dx, dd, scale, sway = 0, high = 0] of P.garden ?? []) {
                 const bx = x + dx, bd = d + dd;
                 if (bx < index * STRETCH || bx >= (index + 1) * STRETCH || row !== Math.floor((bd - PATCH_OFF) / PATCH)) continue;
                 add({ kind: 'piece', name, x: bx, d: bd, scale: Math.abs(scale), flip: Math.sign(scale), sway, role: sway ? 'plant' : 'stone', pick: r(),
-                    garden: { x, d, P } });
+                    garden: { x, d, P }, high });
             }
         }
         // a lake by a place, lying on the ground (in the stretch and the row its middle falls in), part of it as its garden is
@@ -1522,6 +1528,8 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                     halo(c, 0, -box[3] * k * 0.5, box[3] * k * 0.6, [255, 244, 200], 0.3 * fade);
                 }
             }
+            // (what floats over the ground at its own depth, as Sacca's little clouds: high up, drifting slowly to and fro)
+            if (item.high) c.translate(60 * Math.sin(time * 0.05 + item.x * 0.001), -item.high + 10 * Math.sin(time * 0.4 + item.x * 0.003));
             c.rotate(lean); c.scale(item.flip, 1);
             // what grows out of it (the big fern's sprouts), behind its fronds, from where she drew it, bending a little more
             // (each round the foot of its stem, the second the other way and a little out of step)
@@ -1748,24 +1756,30 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                     }
                 }
             } else if (P.kind === 'cell') {
-                // Hogar's cell: a little planet floating over the ground (its shadow under it), its disc in code, what
-                // floats inside it drifting, its larva swimming in it and its crown of mushrooms and antennae turning
-                // slowly about it, in the orange halo of its crown; as he meditates by it the halo grows and it turns faster
-                const u = PIECES.hgCrown.unit, R = P.cell.r * u, live = col, bob = 14 * Math.sin(time * 0.8) * live;
-                const cy = -(R + 95 * u + 50) - bob;
-                c.fillStyle = `rgba(0,0,0,${0.12 * (0.4 + 0.6 * live)})`;
-                c.beginPath(); c.ellipse(0, 0, R * 0.8, R * 0.12, 0, 0, Math.PI * 2); c.fill();
-                halo(0, cy, R * (1.5 + 0.4 * g), [255, 176, 105], 0.18 * live + 0.4 * g);
-                c.save(); c.translate(0, cy);
+                // Hogar's cell lying on the ground as a pond (seen from his height, squashed as the floor is): its disc in
+                // code, what floats in it drifting, its crown of mushrooms and antennae turning slowly round it on the
+                // ground, rings going out over it as he meditates by it, and its larva swimming in it, upright
+                const u = PIECES.hgCrown.unit, R = P.cell.r * u, live = col, flat = item.flatK ?? 0.5;
+                const [cx0, cy0] = part('hgCrown'), [, , cw, ch] = B('hgCrown'), front = cy0 + ch;
+                const turn = time * (0.03 + 0.08 * g) * (0.3 + 0.7 * live);
+                c.save(); c.scale(1, flat); c.translate(0, -front);
+                halo(0, 0, R * (1.5 + 0.4 * g), [255, 176, 105], 0.22 * live + 0.4 * g);
                 c.fillStyle = mixRgb(screen.white, P.cell.rgb, col);
-                c.beginPath(); c.arc(0, 0, R, 0, Math.PI * 2); c.fill();
-                const turn = time * (0.04 + 0.1 * g) * live;
-                c.save(); c.rotate(-turn * 0.6); at('hgInside', ...part('hgInside')); c.restore();
-                const [lx, ly] = part('hgLarva'), [, , lw, lh] = B('hgLarva'), swim = time * 0.3;
-                c.save(); c.translate(lx + lw / 2 + 30 * Math.sin(swim) * live, ly + lh / 2 + 20 * Math.sin(swim * 1.7) * live); c.rotate(0.2 * Math.sin(swim) * live);
-                at('hgLarva', -lw / 2, -lh / 2); c.restore();
-                c.save(); c.rotate(turn); at('hgCrown', ...part('hgCrown')); c.restore();
+                c.beginPath(); c.arc(0, 0, R * 1.02, 0, Math.PI * 2); c.fill();
+                c.save(); c.rotate(-turn * 0.5); at('hgInside', ...part('hgInside')); c.restore();
+                c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 6;
+                for (let n = 0; n < 3; n++) {
+                    const ph = (time * 0.25 + n / 3) % 1, a = (0.1 + 0.5 * g) * (1 - ph);
+                    if (a < 0.02) continue;
+                    c.globalAlpha *= a; c.beginPath(); c.arc(0, 0, R * (0.15 + 0.8 * ph), 0, Math.PI * 2); c.stroke(); c.globalAlpha /= a;
+                }
+                c.save(); c.rotate(turn); at('hgCrown', cx0, cy0); c.restore();
                 c.restore();
+                // (the larva, upright in the water, swimming slowly round in it and bobbing)
+                const [lx, ly] = part('hgLarva'), [, , lw, lh] = B('hgLarva'), swim = time * 0.25 * (0.3 + 0.7 * live);
+                const sx = (lx + lw / 2) * Math.cos(swim) - 120 * Math.sin(swim), sy = ((ly + lh / 2) * 0.5 + 120 * Math.sin(swim * 0.8)) - front;
+                c.save(); c.translate(sx, sy * flat - 10 * Math.sin(time * 1.3) * live); c.rotate(0.15 * Math.sin(swim * 2) * live);
+                at('hgLarva', -lw / 2, -lh * 0.8); c.restore();
             } else if (P.kind === 'sign') {
                 // Khanti's sign in its great flask, floating in the middle of its corked flasks, its light breathing, and
                 // growing as he meditates by it
@@ -1788,27 +1802,29 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 halo(...spiral, 12 + 30 * fire, [255, 240, 180], 0.6 * g);
                 c.restore();
             } else if (P.kind === 'ship') {
-                // Sacca's boat floating over its dunes, rocking and bobbing, the lookout in the cup of its mast, and its
-                // little clouds drifting round it at their heights; as he meditates by it, it rises in the cream light
-                // of its moon
-                const [, , dw, dh] = B('saDunes'), live = col;
-                at('saDunes', -dw / 2, -dh);
-                const hover = 380 + 40 * Math.sin(time * 0.8) * live + 160 * g;
-                halo(0, -hover - 240, 760 + 260 * g, [253, 243, 179], 0.15 * live + 0.45 * g);
+                // Sacca's boat floating high over its two dunes, rocking and bobbing, the lookout in the cup of its mast,
+                // its shadow on the sand under it (smaller and fainter the higher it goes); as he meditates by it, it
+                // rises in the cream light of its moon. Its little clouds are its garden, each at its own depth
+                const [, , dw, dh] = B('saDunes'), live = col, white = css(screen.white);
+                // (the dunes a deeper peach than the sand they stand on, so they read: in the card they stand on the sky)
+                const dFill = tint('saDunes-fill', white), dSand = tint('saDunes-fill', 'rgb(232,160,130)'), dLine = tint('saDunes', line);
+                if (dFill) c.drawImage(dFill, -dw / 2, -dh, dw, dh);
+                if (dSand && col > 0.01) { c.globalAlpha *= col; c.drawImage(dSand, -dw / 2, -dh, dw, dh); c.globalAlpha /= col; }
+                if (dLine) c.drawImage(dLine, -dw / 2, -dh, dw, dh);
+                const hover = 560 + 40 * Math.sin(time * 0.8) * live + 180 * g;
+                const shade = 1 - (hover - 520) / 900;
+                c.fillStyle = `rgba(40,30,40,${0.16 * shade * (0.5 + 0.5 * live)})`;
+                c.beginPath(); c.ellipse(0, 10, 380 * shade, 46 * shade, 0, 0, Math.PI * 2); c.fill();
+                halo(0, -hover - 200, 620 + 240 * g, [253, 243, 179], 0.15 * live + 0.45 * g);
                 c.save(); c.translate(0, -hover); c.rotate(0.03 * Math.sin(time * 0.6) * live);
-                const [mx, my] = part('saMast'), [, , mw, mh] = B('saMast'), [kx, ky] = part('saLookout');
+                const [mx, my] = part('saMast'), [, , , mh] = B('saMast'), [kx, ky] = part('saLookout'), kw = B('saLookout')[2];
                 at('saMast', mx, my);
                 const peer = 0.04 * Math.sin(time * 0.5) * live;
-                c.save(); c.translate(kx + B('saLookout')[2] / 2, my + mh * 0.18); c.rotate(peer); c.translate(-kx - B('saLookout')[2] / 2, -my - mh * 0.18);
+                c.save(); c.translate(kx + kw / 2, my + mh * 0.18); c.rotate(peer); c.translate(-kx - kw / 2, -my - mh * 0.18);
                 at('saLookout', kx, ky); c.restore();
                 at('saHull', ...part('saHull'));
                 at('saLine', ...part('saLine'));
                 c.restore();
-                [[-1050, 780, 'saCloud1', 0], [840, 960, 'saCloud2', 1], [-390, 1290, 'saCloud4', 2], [1320, 570, 'saCloud3', 3], [-1470, 450, 'saCloud5', 4], [240, 1530, 'saCloud0', 5]]
-                    .forEach(([x0, y0, name, n]) => {
-                        const [, , cw, ch] = B(name), dx = 60 * Math.sin(time * 0.05 + n * 1.9);
-                        at(name, x0 + dx - cw / 2, -y0 - ch / 2 + 6 * Math.sin(time * 0.4 + n));
-                    });
             } else if (P.kind === 'lamps') {
                 // Pañña's two lamps rising from the ground at the sides of the green being (it is one of the crowd), their
                 // lights glowing, and, as he meditates by it, a thread of golden dots coming down to it from above
@@ -2113,7 +2129,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             // (what lies flat reaches item.place.deep back from its foot, however the floor is seen on this screen)
             // (and a lake is as deep on the screen as the floor from its front to its back)
             if (item.kind === 'lake') { item.front = (view.groundAt(item.d - item.rd) - view.groundAt(item.d)) / s; item.back = (view.groundAt(item.d) - view.groundAt(item.d + item.rd)) / s; }
-            if (item.kind === 'place' && item.place.flat) item.flatK = (view.groundAt(item.d) - view.groundAt(item.d + item.place.deep)) / s / boxOf(item.place.kind)[3];
+            if (item.kind === 'place' && item.place.flat) item.flatK = (view.groundAt(item.d) - view.groundAt(Math.min(item.d + item.place.deep, view.far))) / s / boxOf(item.place.flatPiece ?? item.place.kind)[3];   // (never past the horizon, into the sky)
             const tall = item.kind === 'piece' && TALL.has(item.name);
             if (him && tall && item.d < him.d && him.d - item.d < 220 && Math.abs(item.x - him.x) < 150) c.globalAlpha = 0.22;
             // (what comes over the horizon fades in, so nothing pops up there)

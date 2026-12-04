@@ -175,11 +175,11 @@ const PIECES = {
     ...Object.fromEntries([0, 1, 2].map((i) => [`viPlant${i}`, { from: `viriya/plant${i}`, unit: 0.7, inside: 'colour', dark: 60 }])),
     // Sacca: its boat (the hull, its curling line, the mast with the lookout's cup and the lookout; Sid, resting in it in
     // the card, is the one who walks), its two dunes, and a few of its little clouds (cut from its atlas, saccaScene.json)
-    saHull: { card: ['sacca', 'hull'], unit: 0.9, inside: 'colour', dark: 90 },
-    saLine: { card: ['sacca', 'line'], unit: 0.9, inside: 'none' },
-    saMast: { card: ['sacca', 'mast'], unit: 0.9, inside: 'colour', dark: 90 },
-    saLookout: { card: ['sacca', 'lookout'], unit: 0.9, inside: 'colour', dark: 90 },
-    saDunes: { card: ['sacca', 'mountains'], fade: 0.06, unit: 0.9, inside: 'colour', dark: 90 },
+    saHull: { card: ['sacca', 'hull'], unit: 0.65, inside: 'colour', dark: 90 },
+    saLine: { card: ['sacca', 'line'], unit: 0.65, inside: 'none' },
+    saMast: { card: ['sacca', 'mast'], unit: 0.65, inside: 'colour', dark: 90 },
+    saLookout: { card: ['sacca', 'lookout'], unit: 0.65, inside: 'colour', dark: 90 },
+    saDunes: { card: ['sacca', 'mountains'], fade: 0.06, unit: 0.75, inside: 'colour', dark: 90 },
     ...Object.fromEntries([2, 18, 34, 44, 10, 26].map((i) => SACCA.clouds[i]).map(([, , , w, h, ax, ay], i) =>
         [`saCloud${i}`, { from: 'sacca/clouds', crop: [ax, ay, w, h], unit: 1.1, inside: 'colour', dark: 90 }])),
     // Pañña: the green being meditating (on its stool), the bed of mushrooms in front of it, its two lamps (the stems
