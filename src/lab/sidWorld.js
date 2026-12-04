@@ -530,6 +530,11 @@ const HOGAR_RING = (() => {
     out.push(['hgLarva', 380, 60, 1.4, 0.15]);
     return out;
 })();
+// Viriya's path, where it goes on the ground from its start (t 0) to as far as it is seen (t 1): [across, back, how wide],
+// winding as the card's does towards its sun and narrowing a little
+// (more across than back: the world's floor is seen stretched in depth, so it lies flat winding from side to side, and
+// it narrows to nothing at its far end)
+const VIRIYA_PATH = (t) => [650 * Math.sin(t * Math.PI * 1.8 - 0.4) * (1 - 0.25 * t), -40 + t * 900, 170 * (1 - 0.75 * t ** 1.5)];
 const PLACES = [
     // --- The places of the worlds of the scale (December 2026), each its card's scene set on the ground of the world ---
     // Do, Hogar: its cell as a lagoon lying on the ground (a `lake`, as Gratitud's, in the colours of its cell, with what
@@ -550,11 +555,16 @@ const PLACES = [
         floor: [[567, 442, 237], [1776, 429, 215], [1812, 1807, 200], [446, 1778, 178], [1749, 944, 146], [1362, 1686, 138], [258, 945, 139], [1083, 420, 129], [722, 1358, 111]]
             .map(([x, y, r]) => [(x - 1080) * 0.8, (1080 - y) * 0.32, r * 0.55]), hub: 210,
         block: { r: 150, rd: 70 }, sit: 320, clear: { w: 1000, front: 300, back: 330 } },
-    // Mi, Viriya: its cliff, made whole as a mesa, with its rocks on top, and the walker's staff stuck in the ground in
-    // front of it, its spiral catching light as he meditates by it (the walker is Particular: Sid himself)
-    { card: 'viriya', kind: 'cliff', id: 4, dd: 160, reach: 1000,
-        garden: [['viCactus0', -820, 120, 1, 0.1], ['viPlant2', 760, 60, 1, 0.35], ['viCactus2', 980, 260, -0.9, 0.1], ['viPlant1', -560, -140, 0.9, 0.35]],
-        block: { dd: 40, r: 640, rd: 150 }, sit: 330, clear: { w: 1100, front: 420, back: 600 } },
+    // Mi, Viriya: its path winding away into the distance, towards its sun, lying on the ground (its `floor`, drawn in
+    // code: `path`), the walker's staff stuck in the ground at its start, its spiral catching light as he meditates by
+    // it (the walker is Particular: Sid himself), and its cacti and dark plants with their yellow flower along it
+    { card: 'viriya', kind: 'path', id: 4, dd: 0, reach: 900, path: VIRIYA_PATH,
+        garden: [[0.1, -1, 'viCactus0', 1], [0.17, 1, 'viPlant2', 0.9], [0.3, -1, 'viPlant0', 1], [0.4, 1, 'viCactus2', 1], [0.55, -1, 'viCactus1', 1.2],
+            [0.66, 1, 'viPlant1', 1], [0.8, -1, 'viPlant0', 0.8], [0.9, 1, 'viCactus0', 0.8]].map(([t, side, name, k]) => {
+            const [x, d, w] = VIRIYA_PATH(t);
+            return [name, x + side * (w / 2 + 110), d + side * 40, side > 0 ? k : -k, name.startsWith('viPlant') ? 0.35 : 0.08];
+        }),
+        floor: true, block: { dx: -190, r: 70, rd: 40 }, sit: 300, clear: { w: 900, front: 120, back: 950 } },
     // Sol, Sacca: its boat floating over its two dunes, rocking, with the lookout in the cup of its mast (Sid, who rests
     // in it in the card, is the one who walks), and its little clouds drifting round it (anchor: the foot of the hull)
     // (its little clouds are its garden, each high over the ground at its own depth, so they part as he walks: [name,
@@ -1794,13 +1804,11 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 c.beginPath(); c.ellipse(0, 0, w * 0.32 * face, w * 0.06, 0, 0, Math.PI * 2); c.fill();
                 halo(0, -lift - h / 2, w * (0.6 + 0.4 * g), [255, 236, 242], 0.25 * live + 0.5 * g);
                 c.save(); c.translate(0, -lift - h / 2); c.scale(face, 1); at('khChakana', -w / 2, -h / 2); c.restore();
-            } else if (P.kind === 'cliff') {
-                // Viriya's cliff, a mesa, and the staff stuck in the ground in front of it; as he meditates by it the
-                // spiral of the staff catches, as it does when the walker rubs it in its scene
-                const [, , w, h] = B('viCliff');
-                at('viCliff', -w / 2, -h);
-                const [, , sw, sh] = B('viStaff'), sx = w * 0.18, live = col;
-                c.save(); c.translate(sx, 30); c.rotate(-0.08 + 0.02 * wind(item.x) * live);
+            } else if (P.kind === 'path') {
+                // the walker's staff stuck in the ground at the start of Viriya's path (the path lies on the ground: its
+                // `floor`); as he meditates by it its spiral catches, as it does when the walker rubs it in its scene
+                const [, , sw, sh] = B('viStaff'), live = col;
+                c.save(); c.translate(-190, 0); c.rotate(-0.06 + 0.02 * wind(item.x) * live);
                 const spiral = [-sw * 0.5 + sw * 0.83, -sh + sh * 0.06], fire = Math.max(g, 0.15 * live) * (0.85 + 0.15 * Math.sin(time * 9));
                 halo(...spiral, 30 + 120 * fire, [250, 207, 39], 0.25 * live + 0.6 * g);
                 at('viStaff', -sw / 2, -sh);
@@ -1903,18 +1911,41 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             // and white at first, its card's colours once coloured
             const P = item.garden.P, pr = item.project;
             if (!pr) break;
+            // (Viriya's path: a band of its peach winding away, its edges in ink, a lighter middle and a few strokes on it)
+            if (P.path) {
+                const N = 60, left = [], right = [], mid = [];
+                for (let n = 0; n <= N; n++) {
+                    const t = n / N, [x, d, w] = P.path(t), [x2, d2] = P.path(Math.min(1, t + 0.01));
+                    const len = Math.hypot(x2 - x, d2 - d) || 1, nx = -(d2 - d) / len, nd = (x2 - x) / len;
+                    if (!pr(x + nx * w / 2, d + nd * w / 2) || !pr(x - nx * w / 2, d - nd * w / 2)) break;
+                    left.push(pr(x + nx * w / 2, d + nd * w / 2)); right.push(pr(x - nx * w / 2, d - nd * w / 2)); mid.push([pr(x + nx * w / 6, d + nd * w / 6), pr(x - nx * w / 6, d - nd * w / 6)]);
+                }
+                if (left.length < 2) break;
+                const band = (a, b) => { c.beginPath(); a.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); [...b].reverse().forEach(([x, y]) => c.lineTo(x, y)); c.closePath(); };
+                c.fillStyle = mixRgb(screen.white, [239, 158, 129], col); band(left, right); c.fill();
+                c.fillStyle = mixRgb(screen.white, [250, 195, 148], col); band(mid.map((m) => m[0]), mid.map((m) => m[1])); c.fill();
+                c.strokeStyle = line; c.lineWidth = LINE * 1.3; c.lineJoin = 'round';
+                for (const edge of [left, right]) { c.beginPath(); edge.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); }
+                for (let n = 1; n < 9; n++) {
+                    const [x, d, w] = P.path(n / 10 + 0.03), a = pr(x - w * 0.15, d), b2 = pr(x + w * 0.1, d + 8);
+                    if (a && b2) pen(c, [a, b2], LINE * 0.9, line);
+                }
+                break;
+            }
             const teal = mixRgb(screen.ink, [43, 122, 146], col), lav = mixRgb(screen.white, [171, 183, 205], col);
             P.floor.forEach(([fx, fd], n) => {
                 const bend = (n % 2 ? 1 : -1) * 0.22, mx = fx / 2 - fd * bend * 2.5, md = fd / 2 + fx * bend * 0.12, pts = [];
                 for (let k = 0; k <= 18; k++) {
-                    const t = k / 18, u = 1 - t;
-                    pts.push(pr(2 * u * t * mx + t * t * fx, 2 * u * t * md + t * t * fd));
+                    const t = k / 18, u = 1 - t, p = pr(2 * u * t * mx + t * t * fx, 2 * u * t * md + t * t * fd);
+                    if (!p) break;
+                    pts.push(p);
                 }
                 const tube = (wd, colour) => { c.strokeStyle = colour; c.lineWidth = wd; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); };
                 tube(LINE * 3.2, teal); tube(LINE * 1.6, lav);
             });
             // (the great flask of the middle, lying under the chakana, its tubes going out of it, and the nine round it)
             for (const [fx, fd, r] of [[0, 0, P.hub], ...P.floor]) {
+                if (!pr(fx, fd + r * 0.4)) continue;
                 const [cx] = pr(fx, fd), [lx] = pr(fx - r, fd), [, fy] = pr(fx, fd - r * 0.4), [, by] = pr(fx, fd + r * 0.4);
                 const rx = cx - lx, ry = Math.max(4, (fy - by) / 2), my = (fy + by) / 2;
                 c.fillStyle = mixRgb(screen.white, [247, 197, 202], col);
@@ -2168,7 +2199,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             } else if (P.sit && P.block) {
                 // (within sit of its block, an ellipse grown by sit all round: in front of it, at its sides or behind it)
                 const b = P.block, rx = b.r + P.sit, rd = (b.rd ?? b.r) + P.sit;
-                if (((x - near.x) / rx) ** 2 + ((d - near.d - (b.dd ?? 0)) / rd) ** 2 < 1) return near;
+                if (((x - near.x - (b.dx ?? 0)) / rx) ** 2 + ((d - near.d - (b.dd ?? 0)) / rd) ** 2 < 1) return near;
             }
         }
         return null;
@@ -2194,11 +2225,11 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             c.save(); c.translate(x, view.groundAt(item.d)); c.scale(s, s);
             // (what lies flat reaches item.place.deep back from its foot, however the floor is seen on this screen)
             // (and a lake is as deep on the screen as the floor from its front to its back)
-            // (a point of the floor round it, [across, back], where it is drawn here: each at its own depth, never past the
-            // horizon)
+            // (a point of the floor round it, [across, back], where it is drawn here: each at its own depth; null past the
+            // horizon, where it is not seen)
             if (item.kind === 'floor') {
                 const y0 = view.groundAt(item.d);
-                item.project = (dx, dd) => { const d2 = Math.min(item.d + dd, view.far), s2 = view.scaleAt(d2); return [(view.x0 + (item.x + dx - view.cam) * s2 - x) / s, (view.groundAt(d2) - y0) / s]; };
+                item.project = (dx, dd) => { if (item.d + dd > view.far - 30) return null; const d2 = item.d + dd, s2 = view.scaleAt(d2); return [(view.x0 + (item.x + dx - view.cam) * s2 - x) / s, (view.groundAt(d2) - y0) / s]; };
             }
             if (item.kind === 'lake') { item.front = (view.groundAt(item.d - item.rd) - view.groundAt(item.d)) / s; item.back = (view.groundAt(item.d) - view.groundAt(item.d + item.rd)) / s; }
             if (item.kind === 'place' && item.place.flat) item.flatK = (view.groundAt(item.d) - view.groundAt(Math.min(item.d + item.place.deep, view.far))) / s / (item.place.flatH ?? boxOf(item.place.kind)[3]);   // (never past the horizon, into the sky)
@@ -2382,7 +2413,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 } else if (item.kind === 'lake') out.push({ x: item.x, d: item.d, r: item.rx * 0.85, rd: item.rd * 0.8 });
                 else if (item.kind === 'place' && item.place.block) {
                     const b = item.place.block;
-                    out.push({ x: item.x, d: item.d + (b.dd ?? 0), r: b.r, ...(b.rd ? { rd: b.rd } : {}) });
+                    out.push({ x: item.x + (b.dx ?? 0), d: item.d + (b.dd ?? 0), r: b.r, ...(b.rd ? { rd: b.rd } : {}) });
                 } else if (item.kind === 'piece' && BLOCKS.has(item.name)) out.push({ x: item.x, d: item.d, r: boxOf(item.name)[2] * item.scale * 0.36 });
             }
         }

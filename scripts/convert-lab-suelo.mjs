@@ -165,10 +165,8 @@ const PIECES = {
     // smaller than the card has it, so it is drawn back at the card's size); its flasks and tubes lie on the ground,
     // drawn in code
     khChakana: { compose: [['khanti/k33', 888, 882, false, 384, 397]], canvas: [888, 882, 384, 397], unit: 1.5, inside: 'colour', dark: 90 },
-    // Viriya: its cliff (cut by the card at its left: made whole with its mirror there, a mesa) and the walker's staff
-    // with its spiral (the walker is Particular, Sid himself: he is the one who walks); its cacti and its dark plants
-    // with their yellow flower, its own pieces
-    viCliff: { from: 'viriya/cliff', mirror: true, unit: 0.6, inside: 'colour', dark: 60 },
+    // Viriya: the walker's staff with its spiral (the walker is Particular, Sid himself: he is the one who walks; its
+    // path is drawn in code), its cacti and its dark plants with their yellow flower
     viStaff: { card: ['viriya', 'staff'], unit: 0.6, inside: 'colour', dark: 60 },
     ...Object.fromEntries([0, 1, 2].map((i) => [`viCactus${i}`, { from: `viriya/cactus${i}`, unit: 0.75, inside: 'colour', dark: 60 }])),
     ...Object.fromEntries([0, 1, 2].map((i) => [`viPlant${i}`, { from: `viriya/plant${i}`, unit: 0.7, inside: 'colour', dark: 60 }])),
