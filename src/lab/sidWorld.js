@@ -524,10 +524,10 @@ const HOGAR_RING = (() => {
         const clump = [[0, 0, 1.25], [-0.13, 25, 0.65], [0.12, -20, 0.8]].slice(0, 2 + (n % 2));
         for (const [da, dr, k] of clump) {
             const b = a + da, rr = 1 + (dr + (rnd() - 0.5) * 50) / 600, size = k * front * (0.85 + rnd() * 0.3);
-            out.push([`hgShroom${'BAC'[Math.floor(rnd() * 3)]}`, Math.cos(b) * 610 * rr, 330 + Math.sin(b) * 320 * rr, rnd() < 0.5 ? size : -size, 0.12]);
+            out.push([`hgShroom${'BAC'[Math.floor(rnd() * 3)]}`, Math.cos(b) * 640 * rr, 160 + Math.sin(b) * 150 * rr, rnd() < 0.5 ? size : -size, 0.12]);
         }
     }
-    out.push(['hgLarva', 300, 150, 1.4, 0.15]);
+    out.push(['hgLarva', 330, 70, 1.4, 0.15]);
     return out;
 })();
 const PLACES = [
@@ -535,11 +535,12 @@ const PLACES = [
     // Do, Hogar: its cell as a lagoon lying on the ground (a `lake`, as Gratitud's, in the colours of its cell, with what
     // floats in a cell drifting on it: `inside`), its antennae rising round it (drawn in code), a ring of mushrooms
     // round it in clumps of big and small (loose mushrooms of other cards painted in its crown's colours, hgShroomA..C;
-    // lower in front, so the lagoon is seen), and its larva standing at its edge
+    // lower in front, so the lagoon is seen), and its larva standing at its edge (shallow in depth: the world's floor
+    // is seen stretched in depth, so lying round it would look stood up; as flat as its streaks, it lies)
     { card: 'hogar', kind: 'cell', id: 25, dd: 0, reach: 900,
-        lake: [0, 330, 540, 250], lakeColours: { water: [126, 94, 118], shore: [158, 124, 152], deep: [112, 82, 106], waves: [[92, 36, 64], [255, 196, 160]] },
+        lake: [0, 160, 560, 95], lakeColours: { water: [126, 94, 118], shore: [158, 124, 152], deep: [112, 82, 106], waves: [[92, 36, 64], [255, 196, 160]] },
         inside: 'hgInside', antennae: 9,
-        garden: HOGAR_RING, block: { dd: 330, r: 580, rd: 300 }, sit: 300, clear: { w: 760, front: 100, back: 720 } },
+        garden: HOGAR_RING, block: { dd: 160, r: 600, rd: 130 }, sit: 300, clear: { w: 780, front: 80, back: 420 } },
     // Re, Khanti: the sign in its great flask, floating in the middle, and the nine corked flasks round it, each with what
     // lives in it, where the card has them (its top far back, its bottom in front: the card is the network seen from
     // above); anchor: the foot of the great flask
@@ -1774,7 +1775,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 }
             } else if (P.kind === 'cell') {
                 // (Hogar's: all of it is its lagoon, its ring and its larva, round it; it glows as he meditates by it)
-                halo(0, -330 * 0.3, 700, [255, 176, 105], 0.35 * g);
+                halo(0, -60, 700, [255, 176, 105], 0.35 * g);
             } else if (P.kind === 'sign') {
                 // Khanti's sign in its great flask, floating in the middle of its corked flasks, its light breathing, and
                 // growing as he meditates by it
