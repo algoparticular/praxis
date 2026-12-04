@@ -2014,11 +2014,13 @@ function draw() {
             // tucked back under him, the other hanging further down
             const side = Math.sign(h.x - f.root.x) || (i ? face : -face), m = state.float * state.float * (3 - 2 * state.float);
             const sway = 6 * Math.sin(performance.now() / 1000 * 0.9 + i * 2);
-            const knee = i ? { x: f.root.x + side * 55 + sway, y: f.root.y + 118 } : { x: f.root.x + side * 100, y: f.root.y + 80 + sway };
-            const foot = i ? { x: f.root.x + side * 38 + sway * 1.5, y: f.root.y + 228 } : { x: f.root.x - side * 18, y: f.root.y + 172 + sway };
+            // (as its card draws him: one knee well out to its side, its foot coming back in under him; the other leg
+            // hanging down a little to the other side, its foot further down)
+            const knee = i ? { x: f.root.x + side * 22 + sway, y: f.root.y + 125 } : { x: f.root.x + side * 120, y: f.root.y + 88 + sway };
+            const foot = i ? { x: f.root.x + side * 62 + sway * 1.5, y: f.root.y + 240 } : { x: f.root.x + side * 8, y: f.root.y + 150 + sway };
             joint = { x: joint.x + (knee.x - joint.x) * m, y: joint.y + (knee.y - joint.y) * m };
             end = { x: end.x + (foot.x - end.x) * m, y: end.y + (foot.y - end.y) * m };
-            if (m > 0.5) return { h, joint, end, toe: { x: end.x + (i ? side : -side) * LEG.foot * 0.35, y: end.y + 12 } };
+            if (m > 0.5) return { h, joint, end, toe: { x: end.x + side * LEG.foot * 0.6, y: end.y + 8 } };
         }
         // his toes: ahead in profile; turned to us, each a little out to its own side (crossed, along the leg)
         // (along the way he faces: pointing into the distance a foot shows a little up, towards us a little down)
@@ -2038,7 +2040,9 @@ function draw() {
         // low, so the two hands meet in his lap, showing a little under his pelvis, over his crossed legs
         const knees = Math.min(...state.legSit), own = Math.sign(s.x - f.root.x) || (i ? 1 : -1);
         if (knees > 0.001) {
-            const k = knees * knees * (3 - 2 * knees), rest = { x: f.root.x + own * LOTUS.hands, y: f.root.y + LOTUS.low };
+            const k = knees * knees * (3 - 2 * knees), fl = state.float * state.float * (3 - 2 * state.float);
+            // (floating, as Vipassana's card draws him: his hands on his belly, each on its own side, the elbows out)
+            const rest = { x: f.root.x + own * mix(LOTUS.hands, 52, fl), y: f.root.y + mix(LOTUS.low, -70, fl) };
             hand = { x: hand.x + (rest.x - hand.x) * k, y: hand.y + (rest.y - hand.y) * k };
         }
         const raised = hand.y < s.y;
@@ -2053,6 +2057,22 @@ function draw() {
 
     const drawArm = (a) => limb([a.s, a.joint, a.end], ARM.width);
     const seated = Math.min(...state.legSit) > 0.5 && f.front > 0.5;   // (sitting turned to us both arms are in front of him)
+    // floating at Vipassana's place, as in its card: its colours slipped, as a picture's whose channels have moved a
+    // little apart (chromatic aberration): all of him again, softly blurred, in cyan up and to one side and in red and
+    // yellow down and to the other, under the drawing, so only their edges show
+    if (state.float > 0.01) {
+        const own = INK;
+        for (const [dx, dy, colour] of [[-9, -5, '70,220,255'], [9, 2, '255,60,90'], [4, 8, '255,220,90']]) {
+            c.save(); c.globalAlpha *= state.float * 0.9; c.filter = `blur(${2.5 * view.dpr}px)`; c.translate(dx, dy);
+            INK = `rgb(${colour})`;
+            legs.forEach((l) => limb([l.h, l.joint, l.end, l.toe], LEG.width));
+            arms.forEach((a) => limb([a.s, a.joint, a.end], ARM.width));
+            c.translate(f.root.x, f.root.y); c.rotate(f.rot); c.scale(f.face, 1);
+            codeBody(c, f, INK, INK);
+            c.restore();
+        }
+        INK = own;
+    }
     if (!seated) drawArm(arms[0]);
     // Legs: behind his body, or in front of it when he sits with them crossed (as in Upekkha)
     const drawLegs = () => legs.forEach((l) => limb([l.h, l.joint, l.end, l.toe], LEG.width));
@@ -2062,17 +2082,6 @@ function draw() {
     // His body
     c.save();
     c.translate(f.root.x, f.root.y); c.rotate(f.rot); c.scale(f.face, 1);
-    if (state.float > 0.01) {
-        // floating, he shines as in Vipassana's card: a soft light round him, and his body edged in cyan on one side
-        // and red on the other, as a picture whose colours have slipped
-        const a = state.float, mid = local(f, PIVOT.x, PIVOT.y - TALL * 0.45);
-        const glow = c.createRadialGradient(mid.x, mid.y, 0, mid.x, mid.y, TALL * 0.9);
-        glow.addColorStop(0, `rgba(255,200,235,${0.35 * a})`); glow.addColorStop(1, 'rgba(255,200,235,0)');
-        c.fillStyle = glow; c.beginPath(); c.arc(mid.x, mid.y, TALL * 0.9, 0, Math.PI * 2); c.fill();
-        for (const [dx, colour] of [[-9, `rgba(70,215,255,${0.85 * a})`], [9, `rgba(255,70,110,${0.75 * a})`]]) {
-            c.save(); c.translate(dx, -2); codeBody(c, f, colour, colour); c.restore();
-        }
-    }
     codeBody(c, f, INK, FILL);
     // His eyes: looking, blinking, closed
     const closed = Math.max(springs.closed.x, state.blink > 0 ? 1 : 0);
