@@ -955,6 +955,7 @@ const state = {
     feet: [null, null],            // his feet on the floor: { x, d, y } (y: lifted), each at its own depth
     steps: [null, null], toes: [0, 0], legTuck: [0, 0],
     legSit: [0, 0], sitT: 9, rising: false, settled: true,
+    float: 0,                                                // floating in lotus at Vipassana's place, as in its card (0..1)
     plantT: 0, planted: false,                               // seconds sitting away from the places, and whether he planted this time
     sowing: null,                                            // the seed on its way to where it is born: { t, x, d, light }
     tending: null,                                           // the plant of his he sits by, if any (it grows or dances)
@@ -1089,13 +1090,21 @@ function compassTap() {
     state.mark = { ...samas.target, t: 0 };
 }
 
+// How high he floats over the ground at Vipassana's place, breathing up and down a little
+const FLOAT_UP = 120;
+const floatLift = () => {
+    if (!state.float) return 0;
+    const k = state.float * state.float * (3 - 2 * state.float);
+    return k * (FLOAT_UP + 10 * Math.sin(performance.now() / 1000 * 1.1));
+};
+
 // --- His body as he is now: a point of the drawing (u, v) -> the world ---
 function frame() {
     const breath = state.breath;
     const front = Math.max(0, Math.min(1, springs.front.x));
     return {
         front,
-        root: { x: state.x + state.shift, y: state.ground - STAND + springs.drop.x + state.gaitDrop - state.lift },
+        root: { x: state.x + state.shift, y: state.ground - STAND + springs.drop.x + state.gaitDrop - state.lift - floatLift() },
         rot: springs.rot.x, face: Math.sign(springs.face.x || 1),     // (he turns through the front: never thin)
         sy: springs.sy.x, sx: 1 / Math.sqrt(Math.max(0.5, springs.sy.x)), lean: springs.lean.x, breath,
     };
@@ -1717,7 +1726,13 @@ function update(dt, now) {
         if ((state.legSit[0] + state.legSit[1]) / 2 > 0.6) { near = { u: 248, v: 506 }; far = { u: 12, v: 506 }; }   // hands on his knees
         state.legSit[0] += ((down > 0.15 ? 1 : 0) - state.legSit[0]) * Math.min(1, dt * 4);
         state.legSit[1] += ((state.legSit[0] > 0.45 ? 1 : 0) - state.legSit[1]) * Math.min(1, dt * 4);
-    } else if (state.rising) {
+    }
+    // (at Vipassana's place, once settled, he rises off the ground and floats in its liquid, as in its card; getting
+    // up, he comes down first)
+    const floats = ui.sitting && !ui.guide && Math.min(...state.legSit) > 0.9 && world.placeCard(state.x, state.d) === 31;
+    state.float += ((floats ? 1 : 0) - state.float) * Math.min(1, dt * (floats ? 0.6 : 2.5));
+    if (state.float < 0.002) state.float = 0;
+    if (!ui.sitting && state.rising) {
         const up = ease((T - 0.3) / 0.75);
         drop = DEEP * (1 - up); lean = 0.045 * face * (T < 0.3 ? T / 0.3 : Math.max(0, 1 - (T - 0.3) / 0.6));
         sy = T < 0.3 ? 1 - 0.04 * (T / 0.3) : 1 + 0.03 * Math.sin(Math.PI * up);
@@ -1920,7 +1935,7 @@ function draw() {
     c.translate(x0, groundAt(state.d)); c.scale(depth, depth); c.translate(-state.cam, -state.ground);
     c.fillStyle = 'rgba(20, 50, 70, 0.10)';
     c.beginPath();
-    c.ellipse(f.root.x, state.ground + 4, 70 * (1 - Math.min(0.5, state.lift / 400)), 9, 0, 0, Math.PI * 2);
+    c.ellipse(f.root.x, state.ground + 4, 70 * (1 - Math.min(0.5, (state.lift + floatLift()) / 400)), 9, 0, 0, Math.PI * 2);
     c.fill();
     // at a place, a ring of dots of light round his feet, turning slowly and breathing: sit here (cream dots, each in a
     // halo of its rulito's colour, so it reads over any ground, by day and by night)
@@ -1994,6 +2009,17 @@ function draw() {
             joint = { x: joint.x + (knee.x - joint.x) * m, y: joint.y + (knee.y - joint.y) * m };
             end = { x: end.x + (under.x - end.x) * m, y: end.y + (under.y - end.y) * m };
         }
+        if (state.float > 0.001) {
+            // floating, as in Vipassana's card: his legs hang loose under him, one bent with its knee out and its foot
+            // tucked back under him, the other hanging further down
+            const side = Math.sign(h.x - f.root.x) || (i ? face : -face), m = state.float * state.float * (3 - 2 * state.float);
+            const sway = 6 * Math.sin(performance.now() / 1000 * 0.9 + i * 2);
+            const knee = i ? { x: f.root.x + side * 55 + sway, y: f.root.y + 118 } : { x: f.root.x + side * 100, y: f.root.y + 80 + sway };
+            const foot = i ? { x: f.root.x + side * 38 + sway * 1.5, y: f.root.y + 228 } : { x: f.root.x - side * 18, y: f.root.y + 172 + sway };
+            joint = { x: joint.x + (knee.x - joint.x) * m, y: joint.y + (knee.y - joint.y) * m };
+            end = { x: end.x + (foot.x - end.x) * m, y: end.y + (foot.y - end.y) * m };
+            if (m > 0.5) return { h, joint, end, toe: { x: end.x + (i ? side : -side) * LEG.foot * 0.35, y: end.y + 12 } };
+        }
         // his toes: ahead in profile; turned to us, each a little out to its own side (crossed, along the leg)
         // (along the way he faces: pointing into the distance a foot shows a little up, towards us a little down)
         const toes = crossed > 0.5 ? Math.sign(end.x - joint.x) : hx * (1 - f.front) + outward * 0.75 * f.front;
@@ -2036,6 +2062,17 @@ function draw() {
     // His body
     c.save();
     c.translate(f.root.x, f.root.y); c.rotate(f.rot); c.scale(f.face, 1);
+    if (state.float > 0.01) {
+        // floating, he shines as in Vipassana's card: a soft light round him, and his body edged in cyan on one side
+        // and red on the other, as a picture whose colours have slipped
+        const a = state.float, mid = local(f, PIVOT.x, PIVOT.y - TALL * 0.45);
+        const glow = c.createRadialGradient(mid.x, mid.y, 0, mid.x, mid.y, TALL * 0.9);
+        glow.addColorStop(0, `rgba(255,200,235,${0.35 * a})`); glow.addColorStop(1, 'rgba(255,200,235,0)');
+        c.fillStyle = glow; c.beginPath(); c.arc(mid.x, mid.y, TALL * 0.9, 0, Math.PI * 2); c.fill();
+        for (const [dx, colour] of [[-9, `rgba(70,215,255,${0.85 * a})`], [9, `rgba(255,70,110,${0.75 * a})`]]) {
+            c.save(); c.translate(dx, -2); codeBody(c, f, colour, colour); c.restore();
+        }
+    }
     codeBody(c, f, INK, FILL);
     // His eyes: looking, blinking, closed
     const closed = Math.max(springs.closed.x, state.blink > 0 ? 1 : 0);
