@@ -531,7 +531,7 @@ let figureShown = false;        // (a constellation already seen on this visit)
 // (FIGURE_LEAST), it is over him all the same
 const SKY_CELL = 10, FIGURE_LEAST = 110, FIGURE_MOST = 340;
 function constellationFigure(card) {
-    const strokes = CONSTELLATIONS[card] ?? CONSTELLATIONS[15];
+    const strokes = CONSTELLATIONS[card] ?? CONSTELLATIONS[8];
     const top = 92, bottom = Math.min(horizon() * view.k, sidCrown.y) - 24;
     const fallback = () => {
         const size = Math.max(120, Math.min(bottom - top, view.w - 48, FIGURE_MOST));
@@ -702,7 +702,8 @@ const RULITO_AFTER = 3, RULITO_GROW = 2.2, RULITO_GO = 3.4;
 const teachingEl = ref(null);
 const teaching = reactive({ es: '', en: '', on: false, story: false, light: false, ink: CICLOS.ink });
 // the rulito is born in the colour its card gives it (as in the card's own scene)
-const RULITO_COLOURS = { 15: '#fc747c', 8: '#f595b6', 9: '#b3539a', 14: '#ffe285', 27: '#f37b85', 24: '#fff6c2', 32: '#f5d35a' };
+const RULITO_COLOURS = { 25: '#ffd29a', 5: '#f37b85', 4: '#00b4d7', 8: '#f595b6', 6: '#f4b893', 3: '#ffe47d', 31: '#ffc2de',
+    15: '#fc747c', 9: '#b3539a', 14: '#ffe285', 27: '#f37b85', 24: '#fff6c2', 32: '#f5d35a' };     // (the worlds of the scale; then those resting)
 const rulitoColour = ref(RULITO_COLOURS[15]);
 const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',');
 // A door to the card, at every place (her tree, Metta's nest, Upekkha's pond, Celebración's fire, Paciencia's boat,
@@ -872,7 +873,6 @@ const world = createWorld({
     // found, the next one is written. The first is near where he starts, in sight (FIRST_MARK), until one is found
     marks: { found: memory.marks, open: () => !firstVisit, first: memory.fragments.length ? null : FIRST_MARK },
     firstSeed: firstVisit ? { ...FIRST_SEED } : null,
-    order: memory.order,
     // (each mark gives a fragment still hidden, at random: the story is found out of order)
     onMark: () => {
         const left = FRAGMENTS.map((f, i) => i).filter((i) => !memory.fragments.includes(i));
@@ -2147,8 +2147,7 @@ onMounted(() => {
     stars = createStarField(starCanvas.value, starBox.value, { pace: () => state.pace, onShoot: () => { if (world.night() > 0.5 && !ui.guide) play('star'); starFell(); } });
     raf = requestAnimationFrame(loop);
     if (!overture.on) { scheduleHint(); tell('intro', 1400); }
-    // (the map of the worlds, kept from now on; and where he is, every few seconds)
-    memory.order = world.order(); saveMemory(memory);
+    // (where he is, every few seconds)
     whereTimer = setInterval(keepWhere, 5000);
     if (new URLSearchParams(window.location.search).has('casa')) enterHouse(true);
     // where they came from: the page before this one in the app (the landing's labyrinth), or nothing (a link)

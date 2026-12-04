@@ -236,16 +236,22 @@ const SEED_PATHS = typeof Path2D === 'undefined' ? null : { outline: new Path2D(
 // (Juan's plants, drawn at Sid's own size, grow up to a little more than the size he drew them: scale 0.6 of a most
 // of 2, `mostOf`, as he drew them after some nine steps, so the garden is of one size: 29/11/2026; only Transformación's
 // fern is still cut out of its card, as big as its picture allows)
+// (the thirteen kinds of the first seven worlds, given out to the worlds of the scale in December 2026, by what each card is
+// about: herbarium.js has their names)
 const SEED_PLANTS = {
-    ciclos: [['anSunFan', 0.6, 0.35], ['anTree', 0.6, 0.12]],
+    // Do, Hogar: the little tree and the mushrooms of Sporá
+    hogar: [['anTree', 0.6, 0.12], ['anPondShrooms', 0.6, 0]],
+    // Re, Khanti (patience): the slow ones, the curling grass and the frond
+    khanti: [['anCurls', 0.6, 0.5], ['anFrond', 0.6, 0.45]],
+    // Mi, Viriya: the fan of its dusk and the snake plant, its flame
+    viriya: [['anSunFan', 0.6, 0.35], ['anTongue', 0.6, 0.35]],
     metta: [['anLantern', 0.6, 0.4], ['anFan', 0.6, 0.35]],
-    upekkha: [['anPondShrooms', 0.6, 0], ['anLightFlower', 0.6, 0.5]],
-    paciencia: [['anCurls', 0.6, 0.5], ['anFrond', 0.6, 0.45]],
-    gratitud: [['anTurq', 0.6, 0.4], ['anPalm', 0.6, 0.3]],
-    // (its snake plant and its reddish mushrooms, Juan's, in place of the fire's mushrooms and Desafío's pink caps)
-    celebracion: [['anTongue', 0.6, 0.35], ['anShrooms', 0.6, 0]],
-    // (the young fern that grows out of Transformación's great seed, with its little light: FERN_LIGHT)
-    transformacion: [['trFern', 0.75, 0.3]],
+    // Sol, Sacca: the pale fan and the palm with its little light, the lookout's
+    sacca: [['anTurq', 0.6, 0.4], ['anPalm', 0.6, 0.3]],
+    // La, Pañña: the light flower and the reddish mushrooms of its ground
+    panna: [['anLightFlower', 0.6, 0.5], ['anShrooms', 0.6, 0]],
+    // Si, Vipassana: the young fern with its little light (FERN_LIGHT)
+    vipassana: [['trFern', 0.75, 0.3]],
 };
 const ANY_PLANT = Object.values(SEED_PLANTS).flat();
 // the names of the plants a seed of a card can grow into (any card's, for a seed of light)
@@ -309,7 +315,48 @@ export const CICLOS = {
 // sky and its ground. Measured on the screen with the whole ground coloured (December 2026), what is coloured came to
 // some 60:25:10 in every zone but Upekkha, whose own yellow mushrooms make its accent a quarter; the sky and the ground
 // are some 85% of the screen and stay as the cards have them.
-const ZONES = [
+const ALL_ZONES = [
+    // --- The worlds of the scale (December 2026): one a note, its card's chord standing on that note and its verb that
+    // note's being's (docs/mundo.md). Their colours read off each card; their own pieces and their places still to come ---
+    {
+        // Do, Sporá: Hogar. (its slate field by day a lighter slate, its plum cell the ground, the orange halo of its
+        // crown its sun and the dots on its ground; its pink-red mushrooms lead, the cream of its halo on the stones, the
+        // blue tips of its antennae the accent)
+        roles: { plants: [0, 0, 0, 0, 0, 0, 0, 2, 2, 4], beads: [4], stones: [2] },
+        card: 'hogar', id: 25, ink: '#3A2E3E', white: '#FCEFE6', sky: '#B3C2C9', night: '#4F5F6B', sun: '#FFB069',
+        groundDay: '#7B6478', groundNight: '#5C4558', detailDay: '#F0A880', detailNight: '#B55869',
+        colours: [
+            { light: '#E8687E', ink: '#A83A50' }, { light: '#FFB069', ink: '#B06A2A' }, { light: '#FFD29A', ink: '#A8823E' },
+            { light: '#71838F', ink: '#46555F' }, { light: '#41A5BB', ink: '#1F6E80' }, { light: '#B9A6C9', ink: '#6E5E80' },
+        ],
+        own: [],
+    },
+    {
+        // Re, Samas: Khanti. (its aqua by day, a deep teal by night, its pink flasks its sun; its teal network the
+        // ground with its pink dots; its pink leads, its lavender tubes on the stones, its yellow the accent)
+        roles: { plants: [0, 0, 0, 0, 0, 0, 0, 1, 1, 3], beads: [3], stones: [1] },
+        card: 'khanti', id: 5, ink: '#1F5566', white: '#FFF3F5', sky: '#B2DEDC', night: '#2E6E80', sun: '#F49BB0',
+        groundDay: '#78B5C3', groundNight: '#3F7F90', detailDay: '#F7C5CA', detailNight: '#B2DEDC',
+        colours: [
+            { light: '#F7A8B8', ink: '#B05A6E' }, { light: '#ABB7CD', ink: '#5E6A88' }, { light: '#478BA0', ink: '#245A6E' },
+            { light: '#FFE3A8', ink: '#A88A3E' }, { light: '#FFC470', ink: '#B07A2A' }, { light: '#CFEFF0', ink: '#5E9C9E' },
+        ],
+        own: [],
+    },
+    {
+        // Mi, Kätus: Viriya. (its dusk: its peach by day, its navy by night, its yellow sun; its teal hills the ground
+        // with the peach of its cliff in its streaks; its pink cacti lead, the peach of its cliff on the stones, its
+        // sun's yellow the accent)
+        roles: { plants: [0, 0, 0, 0, 0, 0, 0, 1, 1, 3], beads: [3], stones: [1] },
+        card: 'viriya', id: 4, ink: '#0C1B1B', white: '#E8EED8', sky: '#FAC394', night: '#234B89', sun: '#FACF27',
+        groundDay: '#088080', groundNight: '#0C5151', detailDay: '#FAC394', detailNight: '#088080',
+        colours: [
+            { light: '#D47693', ink: '#94405A' }, { light: '#EF9E81', ink: '#A85A40' }, { light: '#A35F97', ink: '#6A3060' },
+            { light: '#FACF27', ink: '#A88A0E' }, { light: '#AB8569', ink: '#6E5040' }, { light: '#D8DDD2', ink: '#7E8676' },
+        ],
+        own: [],
+    },
+    // --- Resting, until the world comes to the 33 cards (they were its first seven) ---
     // (its dry hills' tan leads, its fans' peach on the stones, the teal of its night the accent)
     { card: 'ciclos', id: 15, ...CICLOS, roles: { plants: [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 0, 0, 0], beads: [0], stones: [5] }, own: [{ names: ['fan0', 'fan1', 'fan2', 'fan3'], weight: 3, sway: 0.35 }], grass: true },
     {
@@ -395,11 +442,51 @@ const ZONES = [
         ],
         own: [{ name: 'mushrooms', weight: 3 }, { name: 'caps', weight: 1 }],
     },
+    {
+        // Sol, Aura: Sacca. (its periwinkle sky, a deeper blue by night, the cream of its moon its sun; its peach dunes
+        // the ground; the teal of its dark clouds leads, its sage clouds on the stones, the pink of its clouds the accent)
+        roles: { plants: [1, 1, 1, 1, 1, 1, 1, 2, 2, 0], beads: [0], stones: [2] },
+        card: 'sacca', id: 6, ink: '#2C4A58', white: '#FFFBE8', sky: '#9CAEE6', night: '#4A5A9C', sun: '#FDF3B3',
+        groundDay: '#F3B89B', groundNight: '#B07E7A', detailDay: '#FCE4DA', detailNight: '#E8A08A',
+        colours: [
+            { light: '#F7AEA5', ink: '#B06A60' }, { light: '#477888', ink: '#244A56' }, { light: '#AAC2AA', ink: '#5E7A5E' },
+            { light: '#BEDFEE', ink: '#5E8EA6' }, { light: '#C2BCD5', ink: '#6E6888' }, { light: '#9CAEE6', ink: '#4E60A0' },
+        ],
+        own: [],
+    },
+    {
+        // La, Huit: Pañña. (its teal by day, its dark green-blue by night, its yellow sun; its dark jungle the ground, so
+        // what is coloured takes its light: its cyan lights lead, its pink mushrooms on the stones, its sun's yellow the accent)
+        roles: { plants: [2, 2, 2, 2, 2, 2, 2, 0, 0, 1], beads: [1], stones: [0] }, lines: 'light',
+        card: 'panna', id: 3, ink: '#0E2A33', white: '#F2FFF8', sky: '#3CBFB2', night: '#0D4A51', sun: '#FFE47D',
+        groundDay: '#0A6A64', groundNight: '#123140', detailDay: '#71B27E', detailNight: '#076060',
+        colours: [
+            { light: '#FF9FCB', ink: '#B0507A' }, { light: '#FFE47D', ink: '#A8901E' }, { light: '#7BE3F5', ink: '#2E8EA0' },
+            { light: '#71B27E', ink: '#3E7A4C' }, { light: '#895A7D', ink: '#5A3050' }, { light: '#FFF3B8', ink: '#A89A5E' },
+        ],
+        own: [],
+    },
+    {
+        // Si, Particular: Vipassana. (its lavender by day, a deep violet by night, the pink of its glow its sun; its
+        // purple the ground, so what is coloured takes its light: the mint of its cells leads, their light blue on the
+        // stones, its hot pink the accent)
+        roles: { plants: [0, 0, 0, 0, 0, 0, 0, 2, 2, 4], beads: [4], stones: [2] }, lines: 'light',
+        card: 'vipassana', id: 31, ink: '#2A1A3E', white: '#F2FAF0', sky: '#A59BD0', night: '#3E2A5C', sun: '#FFC2DE',
+        groundDay: '#6A4390', groundNight: '#483E79', detailDay: '#935CA0', detailNight: '#6C4C93',
+        colours: [
+            { light: '#CDDDD5', ink: '#6E8A7E' }, { light: '#CF69AF', ink: '#8A3A70' }, { light: '#9DD8F0', ink: '#3E7E9E' },
+            { light: '#B8B0E0', ink: '#5E5690' }, { light: '#FF6FA8', ink: '#B03A6A' }, { light: '#7464A3', ink: '#3E3470' },
+        ],
+        own: [],
+    },
 ].map((z) => ({
     ...z, dark: z.dark ?? 0,
     rgb: Object.fromEntries(['ink', 'white', 'sky', 'night', 'sun', 'groundDay', 'groundNight', 'detailDay', 'detailNight'].map((k) => [k, hex(z[k])])),
     palette: z.colours.map((c) => ({ light: hex(c.light), ink: hex(c.ink) })),
 }));
+// The world: the seven of the scale, in its order (to his right, going up a note a stretch; behind, a third: SHIFT), from Do
+const WORLD = ['hogar', 'khanti', 'viriya', 'metta', 'sacca', 'panna', 'vipassana'];
+const ZONES = WORLD.map((card) => ALL_ZONES.find((z) => z.card === card));
 // The zones are a grid, across and in depth: each row of it has the seven cards in the same order, moved on by SHIFT from
 // the row in front, so the zone behind one is never the same as the one beside it, and every card is once in each row
 // and once in each column; seven rows and seven columns on, the grid comes round again (so going on and on, either way,
@@ -411,11 +498,6 @@ const mod = (a, n) => ((a % n) + n) % n;
 // The order of the zones across is drawn again on every visit (`createWorld` shuffles them): he starts just before the
 // place of the first, and every row still has the seven once, so the grid keeps every card once in each row and column
 let zoneOrder = ZONES;
-const shuffled = (list) => {
-    const out = list.slice();
-    for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
-    return out;
-};
 const zoneOfCell = (i, j) => zoneOrder[mod(i + SHIFT * j, zoneOrder.length)];
 // The special place of each zone, in its middle (and again wherever the zones come round): Ciclos's is her tree; then
 // Metta's nest of mushrooms with its beings round it, Upekkha's pond, Paciencia's boat with its crew floating over its
@@ -431,6 +513,7 @@ const zoneOfCell = (i, j) => zoneOrder[mod(i + SHIFT * j, zoneOrder.length)];
 // back from its foot whatever the screen; water: where it is in his way instead of its block (which then only says
 // where sitting by it counts): its picture's water from top to bottom (card px) every 50 px across, from x = 50
 const PLACES = [
+    // (her tree, Ciclos's place, rests with Ciclos for now)
     { card: 'ciclos', kind: 'tree', id: 15, dd: 0 },
     { card: 'metta', kind: 'nest', id: 8, dd: 0, reach: 1100, anchor: [1082, 1729], depthK: 1.1,
         parts: ['nest'], crowd: ['metta0', 'metta1', 'metta2', 'metta3', 'metta4', 'metta5', 'mettaFox', 'mettaKitten'],
@@ -477,7 +560,7 @@ const PLACES = [
     { card: 'transformacion', kind: 'seed', id: 32, dd: 0, reach: 1000, anchor: [1072, 1972], depthK: 1.1,
         parts: ['trPond', 'trTree', 'trSeed'], crowd: ['trSmall', 'trElder'],
         block: { r: 340, rd: 110 }, sit: 380, clear: { w: 1100, front: 450, back: 550 } },
-];
+].filter((P) => ZONES.some((z) => z.card === P.card));     // (the places of the worlds resting wait with them)
 // A flat place's water as ellipses on the floor, round its foot: a column of them every 50 px of its picture, from its
 // top to its bottom there, back from its foot as far as the picture is drawn deep (they overlap, so its edge is
 // scalloped by a few px at most)
@@ -539,15 +622,13 @@ const PART_COLOUR = { cap: 2, stem: null };   // the mushrooms of the tree: thei
 const ROLES = { plant: 'plants', bead: 'beads', stone: 'stones' };
 const mixRgb = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`;
 
-export function createWorld({ clouds = null, moon = null, planted = [], visit = 0, onSeed = null, onGrow = null, onSing = null, marks = null, onMark = null, firstSeed = null, order: keptOrder = null }) {
+export function createWorld({ clouds = null, moon = null, planted = [], visit = 0, onSeed = null, onGrow = null, onSing = null, marks = null, onMark = null, firstSeed = null }) {
     // (firstSeed: { x, d }, on the very first visit: a seed lies there, near him, calling with rings of light on the
     // ground, so the first thing learnt is that seeds are gathered; LabSid.vue)
     // (marks: { found: [keys], open: () => whether they are out, first: { x, d } or null }: the marks of the story,
     // story.js; first: one of its own, near where he starts and in sight, until the first fragment is found)
-    // (the map of the worlds: drawn once, on the first visit, and kept (order: the cards in that order, LabSid.vue keeps it),
-    // so the world is found again as it was left; a map kept that does not hold the same worlds is drawn again)
-    const kept = Array.isArray(keptOrder) && keptOrder.length === ZONES.length ? keptOrder.map((card) => ZONES.find((z) => z.card === card)) : null;
-    zoneOrder = kept && kept.every(Boolean) && new Set(kept).size === ZONES.length ? kept : shuffled(ZONES);
+    // (the worlds of the scale go in its order, not drawn: it is the same map on every visit)
+    zoneOrder = ZONES;
     // The colours on the screen now: those of the zone where the camera is (blended between two), set as the sky is
     // drawn, first thing every frame
     const blend = (zs) => {
@@ -2118,7 +2199,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     // It sings: it sways once and glows (unless it is dancing)
     const singPlant = (key) => { if (!dancing.get(key)?.long) dancing.set(key, { at: performance.now(), sing: true }); };
     // (the id of a card by its name, for the page to find its chord)
-    const cardIdOf = (card) => ZONES.find((z) => z.card === card)?.id;
+    const cardIdOf = (card) => ALL_ZONES.find((z) => z.card === card)?.id;
     const touchPlant = (key) => { if (!dancing.get(key)?.long) dancing.set(key, { at: performance.now(), long: false }); };
     // He meditates by it: it grows a step ('grow'), once a visit; after that, or grown all it grows, it dances ('dance')
     function tend(key) {

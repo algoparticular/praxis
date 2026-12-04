@@ -30,6 +30,8 @@ Está en `/sid` y en la app se llama "Sid" (hasta el 20 de noviembre de 2026 fue
 ## Los sistemas
 
 ### Zonas y lugares
+**Desde diciembre de 2026, un mundo por nota:** Do Hogar (Sporá), Re Khanti (Samas), Mi Viriya (Kätus), Fa Metta (Vulpes), Sol Sacca (Aura), La Pañña (Huit) y Si Vipassana (Particular, que es Sid): en cada uno el acorde de su carta está parado sobre esa nota y su verbo es el de ese personaje. Van en orden de escala hacia la derecha (de Si se vuelve a Do) y hacia el fondo suben de a tercera, como se arma un acorde (Do, Mi, Sol, Si…). La primera visita empieza en Hogar. Las plantas del herbario se repartieron entre ellos con nombres nuevos (`herbarium.js`) y cada uno tiene su constelación nueva. Los siete primeros (Ciclos, Upekkha, Paciencia, Gratitud, Transformación, Celebración) quedan guardados con sus lugares para cuando estén las 33; el árbol de la ilustradora, con Ciclos. Por ahora solo Metta tiene su lugar; los de los demás vienen de a uno.
+
 Siete zonas, una por carta. Cada una cambia todo: la tinta, el cielo de día y de noche, el suelo, el sol, las plantas y la música, que toma el acorde de su carta. Son una grilla a lo ancho y hacia el fondo, cada carta una vez por fila y por columna; siete zonas después, para cualquier lado, se vuelve al mismo lugar. El orden se sortea en la primera visita y después queda (`memory.order`), y cada visita arranca donde quedó Sid la anterior (`memory.where`): el mundo se encuentra como se lo dejó. Cada mundo tiene siempre el mismo paisaje.
 
 En el medio de cada zona hay un lugar armado con las capas de su carta y sus personajes, que están quietos en tinta y, cuando llega Sid, se colorean y se animan cada uno a su manera, lo miran y saltan. Al alejarse vuelven a la tinta.

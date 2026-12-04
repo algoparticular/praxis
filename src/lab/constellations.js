@@ -23,13 +23,55 @@ const spiral = (r0, r1, turns, n) => {
 };
 
 export const CONSTELLATIONS = {
-    // Ciclos: a spiral opening from its middle, the cycle that comes round again and never to the same place
-    15: [{ points: spiral(0.06, 0.92, 2.1, 19), closed: false }],
+    // --- The worlds of the scale (December 2026) ---
+    // Hogar: its cell, a round with its nucleus, and the crown of mushrooms round it as six caps standing out
+    25: [
+        { points: ring(0, 0.04, 0.62, 0.62, 10, -Math.PI / 2), closed: true },
+        { points: [[-0.12, 0.1]], closed: false },
+        ...[0, 1, 2, 3, 4, 5].map((k) => {
+            const a = -Math.PI / 2 + (k / 6) * Math.PI * 2 + 0.3, c = Math.cos(a), s = Math.sin(a);
+            return { points: [[c * 0.62, 0.04 + s * 0.62], [c * 0.86 - s * 0.1, 0.04 + s * 0.86 + c * 0.1], [c * 0.86 + s * 0.1, 0.04 + s * 0.86 - c * 0.1]], closed: true };
+        }),
+    ],
+    // Khanti: one of its corked flasks, its round belly, its neck and its cork, with its little creature inside
+    5: [
+        { points: [[-0.14, -0.5], [-0.14, -0.2], [-0.5, 0.02], [-0.66, 0.36], [-0.5, 0.74], [0, 0.9], [0.5, 0.74],
+            [0.66, 0.36], [0.5, 0.02], [0.14, -0.2], [0.14, -0.5]], closed: false },
+        { points: [[-0.2, -0.52], [-0.2, -0.82], [0.2, -0.82], [0.2, -0.52]], closed: true },
+        { points: [[0, 0.42]], closed: false },
+    ],
+    // Viriya: the walker's staff, standing, with the spiral at its head that catches fire
+    4: [
+        { points: [[0.12, 0.94], [0.08, 0.4], [0.04, -0.14], [0.02, -0.34]], closed: false },
+        { points: spiral(0.05, 0.5, 1.35, 11).map(([x, y]) => [x * 0.9 - 0.08, y * 0.9 - 0.7]).reverse(), closed: false },
+    ],
     // Metta: a heart
     8: [
         { points: [[0, -0.42], [-0.3, -0.82], [-0.72, -0.74], [-0.9, -0.3], [-0.66, 0.2], [-0.32, 0.56], [0, 0.88],
             [0.32, 0.56], [0.66, 0.2], [0.9, -0.3], [0.72, -0.74], [0.3, -0.82]], closed: true },
     ],
+    // Sacca: its boat, a long crescent whose ends rise and curl in, with its mast up the middle and the lookout's cup on it
+    6: [
+        { points: [[-0.66, -0.5], [-0.84, -0.36], [-0.86, -0.08], [-0.62, 0.22], [-0.28, 0.38], [0.1, 0.4], [0.46, 0.3],
+            [0.76, 0.06], [0.9, -0.22], [0.82, -0.46], [0.64, -0.5]], closed: false },
+        { points: [[0.02, 0.36], [0.02, -0.06], [0.02, -0.46]], closed: false },
+        { points: [[-0.14, -0.46], [-0.1, -0.72], [0.14, -0.72], [0.18, -0.46]], closed: true },
+    ],
+    // Pañña: an eye, the one that sees within, open, with its light in the middle
+    3: [
+        { points: [[-0.94, 0], [-0.6, -0.36], [-0.2, -0.5], [0.2, -0.5], [0.6, -0.36], [0.94, 0], [0.6, 0.36], [0.2, 0.5],
+            [-0.2, 0.5], [-0.6, 0.36]], closed: true },
+        { points: ring(0, 0, 0.24, 0.24, 6, -Math.PI / 2), closed: true },
+        { points: [[0, 0]], closed: false },
+    ],
+    // Vipassana: the thread of dots that loops in its sky, as an eight lying down (it comes back to where it started)
+    31: [{ points: Array.from({ length: 18 }, (_, i) => {
+        const t = (i / 18) * Math.PI * 2, d = 1 + Math.sin(t) ** 2;
+        return [(0.92 * Math.cos(t)) / d, (0.92 * Math.sin(t) * Math.cos(t)) / d];
+    }), closed: true }],
+    // --- Resting, with their worlds ---
+    // Ciclos: a spiral opening from its middle, the cycle that comes round again and never to the same place
+    15: [{ points: spiral(0.06, 0.92, 2.1, 19), closed: false }],
     // Upekkha: the yin and the yang, its S and its two eyes
     9: [
         { points: ring(0, 0, 0.86, 0.86, 12, -Math.PI / 2), closed: true },
