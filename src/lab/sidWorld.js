@@ -588,7 +588,10 @@ const PLACES = [
         // (each as the card draws it, none mirrored: the stalks of its bottom corners and of its top ones, turned up,
         // all bending in towards the middle)
         garden: [['pnBed', 0, 330, 1.25, 0], ['pnLampL', -620, 140, 1.2, 0.12], ['pnLampR', 640, 180, 1.2, 0.12], ['pnLampTL', -330, 440, 1, 0.12],
-            ['pnLampTR', 360, 460, 1, 0.12], ['pnLeaf1', -560, -60, 1, 0.4], ['pnLeaf2', 590, -30, 1, 0.4]],
+            ['pnLampTR', 360, 460, 1, 0.12], ['pnLeaf1', -560, -60, 1, 0.4], ['pnLeaf2', 590, -30, 1, 0.4],
+            // (and her ferns round them, as the jungle of its frame: big ones at the sides, low ones among the stalks)
+            ['fern', -840, 220, 1.15, 0.5], ['fernLow', -980, 60, 1, 0.5], ['fernSmall', -470, 380, 0.95, 0.6], ['fernLow', -180, 520, -0.9, 0.5],
+            ['fern', 880, 260, -1.05, 0.5], ['fernSmall', 1000, 80, -1, 0.6], ['fernLow', 520, 400, 1, 0.5], ['fernSmall', 160, 540, 0.85, 0.6]],
         block: { r: 1, rd: 1 }, sit: 480, clear: { w: 1500, front: 600, back: 700 } },
     // Si, Vipassana: its card has no pictures (its scene draws its cells in code, useVipassanaField.js): a few of its
     // cells floating over the ground, each with its nucleus and what floats in it, slowly turning about a helix of pink
