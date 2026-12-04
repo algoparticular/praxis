@@ -1,5 +1,5 @@
 <script setup>
-    import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
+    import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue';
     import { useRoute, useRouter } from 'vue-router';
     import Menu from './Menu.vue';    
     import { soundOn, toggleSound } from '../composables/useSound.js';
@@ -18,6 +18,38 @@
     // (told to the page under it: a game pauses while the menu is open)
     watch(showMenu, (open) => { menuOpen.value = open; });
 
+    // The open menu is a dialog for the keyboard too: the page under it (#app; the header is outside it) is inert, so Tab
+    // stays in the menu and the header's buttons (its X among them), the focus goes into it, Escape closes it and the
+    // focus comes back to the menu button. While it is open the page's own keys (Sid's world, the house) hear nothing.
+    const menuButton = ref(null);
+    const overlay = ref(null);
+    const setInert = (on) => { const app = document.getElementById('app'); if (app) app.inert = on; };
+    const onMenuKey = (event) => {
+        if (!showMenu.value) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if (event.type === 'keydown') { showMenu.value = false; menuButton.value?.focus(); }
+            return;
+        }
+        // keys typed outside the header (the focus left on the page's body) do not reach the page either
+        if (!event.target.closest?.('header')) event.stopImmediatePropagation();
+    };
+    watch(showMenu, async (open) => {
+        setInert(open);
+        if (open) {
+            window.addEventListener('keydown', onMenuKey, true);
+            window.addEventListener('keyup', onMenuKey, true);
+            await nextTick();
+            overlay.value?.querySelector('a[href], button, input:not([disabled])')?.focus({ preventScroll: true });
+        } else {
+            window.removeEventListener('keydown', onMenuKey, true);
+            window.removeEventListener('keyup', onMenuKey, true);
+        }
+    });
+    // keys typed inside the header (the menu, its buttons) never reach the page's own listeners on window
+    const keepKeys = (event) => { if (showMenu.value && event.key !== 'Escape') event.stopPropagation(); };
+
     //The header stays on top while scrolling. Its icons are light, so it steps aside when the cream footer reaches the top.
     const tucked = ref(false);
     let footer = null;
@@ -33,6 +65,9 @@
     });
     onBeforeUnmount(() => {
         menuOpen.value = false;
+        if (showMenu.value) setInert(false);
+        window.removeEventListener('keydown', onMenuKey, true);
+        window.removeEventListener('keyup', onMenuKey, true);
         window.removeEventListener('scroll', checkFooter);
         window.removeEventListener('resize', checkFooter);
     });
@@ -93,7 +128,7 @@
     <!-- Straight into <body>: inside #app, whose overflow-x is hidden, Safari on iOS drew this fixed header in the wrong
          place or not at all while the page scrolled (WebKit clips and misplaces fixed elements under an overflow ancestor) -->
     <Teleport to="body">
-    <header :class="{ tucked }">
+    <header :class="{ tucked }" @keydown="keepKeys" @keyup="keepKeys">
         <div class="navContainer">
             <button v-if="props.hasBack" class="back" :aria-label="$t('nav.back')" @click="handleBack()"></button>
             <button v-if="props.hasWorld" class="world" :aria-label="$t('nav.world')" @click="emit('world')"></button>
@@ -108,7 +143,7 @@
         </div>
 
         <Transition name="fade" mode="out-in">
-            <div id="menuOverlay" class="glass" v-if="showMenu">
+            <div id="menuOverlay" ref="overlay" class="glass" v-if="showMenu" role="dialog" :aria-label="$t('nav.menu')">
                 <Menu  
                     @navigate="handleNavigate"
                     @langChanged="handleLangChanged"
@@ -122,7 +157,8 @@
             <!-- The sound switch lives outside the menu, beside it (it has to be pressed by a finger for iOS to let audio start) -->
             <button v-if="props.hasMenu" id="soundButton" class="secondary sound" :class="{active: showMenu, off: !soundOn}"
                 :aria-label="$t('nav.sound')" :aria-pressed="soundOn" :title="soundOn ? $t('nav.soundOn') : $t('nav.soundOff')" @click="toggleSound()"></button>
-		    <button v-if="props.hasMenu" id="menuButton" class="secondary menu" :class="{active: showMenu}" @click="toggleMenu()"></button>	                         
+		    <button v-if="props.hasMenu" id="menuButton" ref="menuButton" class="secondary menu" :class="{active: showMenu}"
+                :aria-label="$t('nav.menu')" aria-controls="menuOverlay" :aria-expanded="showMenu" @click="toggleMenu()"></button>
         </div>
     </header>
     </Teleport>

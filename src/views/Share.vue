@@ -55,8 +55,8 @@
                 <h4> {{ $t("oracle.share") }} </h4>
                 <div class="buttons">
                     <div class="social">
-                        <button class="shareButton link" @click="copyUrl()">
-                            <i class="fa fa-lg fa-link"></i>
+                        <button class="shareButton link" :aria-label="showTooltip ? $t('oracle.linkCopied') : $t('oracle.link')" @click="copyUrl()">
+                            <i class="fa fa-lg fa-link" aria-hidden="true"></i>
                         </button>
                         <span v-if="showTooltip">{{ $t("oracle.linkCopied") }}</span>
                         <span v-else>{{ $t("oracle.link") }}</span>
@@ -71,8 +71,9 @@
                             :description="card['affirmation_'+$i18n.locale]"
                             hashtags="AnimaApp"
                             class="shareButton"
+                            aria-label="Facebook"
                             :style="{backgroundColor: '#1877F2'}" >
-                                <i class="fab fah fa-lg fa-facebook-f"></i>
+                                <i class="fab fah fa-lg fa-facebook-f" aria-hidden="true"></i>
                         </ShareNetwork>
                         <span>Facebook</span>
                     </div>
@@ -86,8 +87,9 @@
                             twitterUser="algoparticular"
                             hashtags="AnimaApp"
                             class="shareButton"
+                            aria-label="Twitter"
                             :style="{backgroundColor: '#1DA1F2'}" >
-                                <i class="fab fah fa-lg fa-twitter"></i>
+                                <i class="fab fah fa-lg fa-twitter" aria-hidden="true"></i>
                         </ShareNetwork>
                         <span>Twitter</span>
                     </div>
@@ -101,8 +103,9 @@
                             :description="card['affirmation_'+$i18n.locale]"
 
                             class="shareButton"
+                            aria-label="WhatsApp"
                             :style="{backgroundColor: '#25D366'}" >
-                                <i class="fab fah fa-lg fa-whatsapp"></i>
+                                <i class="fab fah fa-lg fa-whatsapp" aria-hidden="true"></i>
                         </ShareNetwork>
                         <span>WhatsApp</span>
                     </div>
