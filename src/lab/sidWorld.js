@@ -589,10 +589,11 @@ const PLACES = [
         // all bending in towards the middle)
         garden: [['pnBed', 0, 330, 1.25, 0], ['pnLampL', -620, 140, 1.2, 0.12], ['pnLampR', 640, 180, 1.2, 0.12], ['pnLampTL', -330, 440, 1, 0.12],
             ['pnLampTR', 360, 460, 1, 0.12], ['pnLeaf1', -560, -60, 1, 0.4], ['pnLeaf2', 590, -30, 1, 0.4],
-            // (and her ferns round them, as the jungle of its frame: big ones at the sides, low ones among the stalks)
+            // (and her ferns round them, as the jungle of its frame: big ones at the sides, low ones among the stalks;
+            // dark, in its ink, as its frame is, `inked`: they never take colour)
             ['fern', -840, 220, 1.15, 0.5], ['fernLow', -980, 60, 1, 0.5], ['fernSmall', -470, 380, 0.95, 0.6], ['fernLow', -180, 520, -0.9, 0.5],
             ['fern', 880, 260, -1.05, 0.5], ['fernSmall', 1000, 80, -1, 0.6], ['fernLow', 520, 400, 1, 0.5], ['fernSmall', 160, 540, 0.85, 0.6]],
-        block: { r: 1, rd: 1 }, sit: 480, clear: { w: 1500, front: 600, back: 700 } },
+        inked: ['fern', 'fernLow', 'fernSmall'], block: { r: 1, rd: 1 }, sit: 480, clear: { w: 1500, front: 600, back: 700 } },
     // Si, Vipassana: its card has no pictures (its scene draws its cells in code, useVipassanaField.js): a few of its
     // cells floating over the ground, each with its nucleus and what floats in it, slowly turning about a helix of pink
     // dots rising to the sky (all drawn in code)
@@ -816,7 +817,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 const bx = x + dx, bd = d + dd;
                 if (bx < index * STRETCH || bx >= (index + 1) * STRETCH || row !== Math.floor((bd - PATCH_OFF) / PATCH)) return;
                 add({ kind: 'piece', name, x: bx, d: bd, scale: Math.abs(scale), flip: Math.sign(scale), sway, role: sway ? 'plant' : 'stone', pick: r(),
-                    garden: { x, d, P }, high, squash, ...(P.kindle ? { ring: n } : {}) });
+                    garden: { x, d, P }, high, squash, ...(P.kindle ? { ring: n } : {}), ...(P.inked?.includes(name) ? { inked: true } : {}) });
             });
         }
         // a lake by a place, lying on the ground (in the stretch and the row its middle falls in), part of it as its garden is
@@ -1507,7 +1508,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         // (the colours it takes are those of the zone where it stands, worked out once)
         item.zone ??= zonesAt(item.x, item.d);
         item.P ??= colourOf(item.zone, item.role, item.pick);
-        const col = colour.get(item.id) ?? 0, P = item.P, line = mixRgb(screen.ink, P.line ?? P.ink, col * 0.8);
+        const col = item.inked ? 0 : colour.get(item.id) ?? 0, P = item.P, line = mixRgb(screen.ink, P.line ?? P.ink, col * 0.8);
         // the marks of the ground (its grass, its stipple) are in its detail colour: yellow by day, mustard by night
         const mark_ = item.kind === 'tick' || item.kind === 'stipple' ? mixRgb(detailRgb(), P.line ?? P.ink, col * 0.8) : line;
         const l = life.get(item.id);
