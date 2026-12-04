@@ -449,7 +449,9 @@ function placeThought() {
     const el = thoughtEl.value;
     if (!el || !thinkPlace) return;
     const half = Math.min(el.offsetWidth / 2, view.w / 2 - 16), x = Math.max(16 + half, Math.min(view.w - 16 - half, toScreen(thinkPlace.x, thinkPlace.d).x));
-    const y = Math.max(84, horizon() * view.k * 0.42);
+    let y = Math.max(84, horizon() * view.k * 0.42);
+    // (a place that reaches high, as Sacca's floating boat: its thought goes higher, over it, as far as the screen lets it)
+    if (thinkPlace.top) y = Math.max(60, Math.min(y, toScreen(thinkPlace.x, thinkPlace.d, thinkPlace.top).y - el.offsetHeight - 10));
     el.style.transform = `translate(${(x - half).toFixed(1)}px, ${y.toFixed(1)}px)`;
 }
 

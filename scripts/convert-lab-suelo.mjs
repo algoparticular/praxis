@@ -29,6 +29,9 @@ const target = path.join(root, 'src', 'lab', 'suelo');
 const ciclos = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(root, 'src', 'composables', 'ciclosScene.json'), 'utf8'));
 const KHANTI = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(root, 'src', 'composables', 'khantiLayers.json'), 'utf8'));
 const SACCA = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(root, 'src', 'composables', 'saccaScene.json'), 'utf8'));
+// (Hogar's crown with its antennae, as one picture, for its mushrooms and antennae stood upright)
+const HOGAR_RING = { compose: [['hogar/crown', 564, 533], ...[[560, 955], [735, 659], [1182, 540], [1384, 750], [1437, 1226], [1226, 1434], [750, 1384], [566, 1229]]
+    .map(([x, y], i) => [`hogar/antenna${i}`, x, y])], canvas: [555, 528, 1022, 1050] };
 const atlas = (i) => { const [, , w, h, ax, ay] = ciclos.plants[i]; return [ax, ay, w, h]; };
 
 const GAP = 3;          // px the line is thickened by before finding what is inside (so small gaps do not let the outside in)
@@ -149,13 +152,14 @@ const PIECES = {
     trRocks: { from: 'transformacion/ground', crop: [1840, 0, 320, 250], drop: '#69B8E2', unit: 1, inside: 'colour', dark: 110, keep: 0.2 },
 
     // --- The places of the worlds of the scale (December 2026) ---
-    // Hogar: its cell, a little planet (the disc drawn in code, hogarScene.json's `cell`), its crown of mushrooms with
-    // its eight antennae (turning, as in its scene), what floats inside it, and its larva
-    hgCrown: { compose: [['hogar/crown', 564, 533], ...[[560, 955], [735, 659], [1182, 540], [1384, 750], [1437, 1226], [1226, 1434], [750, 1384], [566, 1229]]
-        .map(([x, y], i) => [`hogar/antenna${i}`, x, y])], canvas: [555, 528, 1022, 1050], unit: 0.95, inside: 'colour', dark: 80 },
+    // Hogar: what floats inside its cell (the disc drawn in code, hogarScene.json's `cell`), and its larva
     hgInside: { compose: [['hogar/golgi', 972, 1164], ['hogar/bucle', 753, 887], ['hogar/mitocondria', 1332, 987], ['hogar/vesiculas', 822, 1158],
         ['hogar/garabato', 1297, 851], ['hogar/rulo', 1001, 1141]], canvas: [555, 528, 1022, 1050], unit: 0.95, inside: 'none' },
     hgLarva: { card: ['hogar', 'larva'], unit: 0.95, inside: 'colour', dark: 80 },
+    // (its crown cut into ten arcs, each unrolled upright (its mushrooms and its antennae standing up as they grow out of
+    // it, its sides fading), to stand in a ring round the cell lying on the ground)
+    ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`hgArc${i}`,
+        { ...HOGAR_RING, straighten: [[531.5, 557.6], (i / 10) * Math.PI * 2, 390, 600, 165, 450], fadeSides: 0.16, solid: 110, unit: 1.4, inside: 'colour', dark: 80 }])),
     // Khanti: the sign in the middle, in its great flask (its picture a corked flask's, drawn as big as the card's middle
     // one), and the nine corked flasks round it, each with what lives in it (khantiFlasks.json, khantiLayers.json; their
     // pictures were made smaller than the card has them, so each is drawn back at the card's size)
@@ -243,6 +247,33 @@ for (const [name, piece] of Object.entries(PIECES)) {
         }
         img = sharp(await sharp({ create: { width: cw, height: ch, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(layers).png().toBuffer());
     } else img = sharp(path.join(assets, `${piece.from}.webp`)).ensureAlpha();
+    // (one of the things round a ring, stood upright: Hogar's mushrooms and antennae grow out of its crown on every side;
+    // `straighten`: [the ring's middle, the angle it grows out at, from how far out, to how far, how wide either side]
+    // (px of the picture), each pixel of an upright window taken from along that way out)
+    if (piece.straighten) {
+        const [[cx, cy], angle, r0, r1, half, round] = piece.straighten;
+        const { data: src, info: si } = await img.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+        const W = Math.round(half * 2), H = Math.round(r1 - r0), out = Buffer.alloc(W * H * 4);
+        const ox = Math.cos(angle), oy = Math.sin(angle);
+        for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) {
+            // (`round`: along the ring itself, unrolled, rather than straight across)
+            const r = r1 - v, a = u - half, t = round ? angle + a / round : 0;
+            const x = round ? cx + Math.cos(t) * r : cx + ox * r - oy * a, y = round ? cy + Math.sin(t) * r : cy + oy * r + ox * a;
+            const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+            for (let ch = 0; ch < 4; ch++) {
+                const at = (X, Y) => (X < 0 || Y < 0 || X >= si.width || Y >= si.height ? 0 : src[(Y * si.width + X) * 4 + ch]);
+                out[(v * W + u) * 4 + ch] = Math.round(at(x0, y0) * (1 - fx) * (1 - fy) + at(x0 + 1, y0) * fx * (1 - fy) + at(x0, y0 + 1) * (1 - fx) * fy + at(x0 + 1, y0 + 1) * fx * fy);
+            }
+        }
+        // (only what is drawn: the faint stipple of the crown's halo round it goes)
+        if (piece.solid) for (let k = 3; k < out.length; k += 4) out[k] = out[k] < piece.solid ? 0 : Math.min(255, Math.round((out[k] - piece.solid) * 255 / (255 - piece.solid) * 1.3));
+        // (its sides fading, so the arcs stand side by side with no edge)
+        if (piece.fadeSides) for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) {
+            const e = Math.min(u, W - 1 - u) / (W * piece.fadeSides);
+            if (e < 1) out[(v * W + u) * 4 + 3] = Math.round(out[(v * W + u) * 4 + 3] * e * e * (3 - 2 * e));
+        }
+        img = sharp(await sharp(out, { raw: { width: W, height: H, channels: 4 } }).png().toBuffer());
+    }
     if (piece.mirror) {
         const half = await img.png().toBuffer(), m = await sharp(half).metadata();
         img = sharp(await sharp({ create: { width: m.width * 2, height: m.height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
