@@ -1,15 +1,14 @@
-// Where the hide and seek is played (HideSeek.vue): a clearing in the wood, by night. Reached from Sad, the Sid in lilac
-// who meditates in Vipassana's world (LabSid.vue), or straight with `/sid?escondidas`. The moon and the stars over a
-// line of trees at the back, trunks along its sides with a way in on the left (a path out of a dewy meadow), a ring of
-// little glowing mushrooms round a bed of moss in its middle, fireflies; its eight hiding places are things of the wood
-// big enough for a Sid, each a piece drawn by the illustrator or by Juan for a card, taken from its layers (PIECES): a
-// pink tree of Celebración, Fe's fallen log (whole, with its mushrooms and stones), Celebración's fern, Upekkha's yellow mushrooms, Belleza's bush with its
-// stone and its pile of stones, Paciencia's pine cone and Juan's fan. Its dew is the room's old sand: they come in along the path with wet feet, and a
-// wet foot leaves a print that glints in the moonlight on the moss, fainter each step; a few patches of dew (lying
-// somewhere else each turn) wet them again; on the bed of moss nothing shows. Drawn in code as by hand (every line
-// wavers a little, the same way each frame); the pieces a little darker, as by night.
-//
-// Its wood is Belleza's: its layers of trees behind the clearing and its canopy of leaves over it (WOOD, drawCanopy).
+// Where the hide and seek is played (HideSeek.vue): a clearing in Belleza's wood, by night. Reached from Sad, the Sid in
+// lilac who meditates in Vipassana's world (LabSid.vue), or straight with `/sid?escondidas`. Its ambience is Belleza's
+// scene as its card is, without the two in their embrace (drawBelleza); in it a path out of a dewy meadow on the left,
+// a ring of little glowing mushrooms round a bed of moss in its middle, fireflies; its eight hiding places are things
+// big enough for a Sid, each a piece drawn by the illustrator or by Juan for a card, taken from its layers (PIECES):
+// Fe's lotus and its fallen log (each whole), Celebración's fern, Upekkha's yellow mushrooms, Belleza's bush with its
+// stone and its pile of stones, Paciencia's pine cone and Juan's fan; everything through one set of night colours
+// (harmonize), a collage in one palette. Its dew is the room's old sand: they come in along the path with wet feet, and
+// a wet foot leaves a print that glints, fainter each step; a few patches of dew (lying somewhere else each turn) wet
+// them again; on the bed of moss nothing shows. What is in code is drawn as by hand (every line wavers a little, the
+// same way each frame).
 //
 // Coordinates as in the world: x across (0 in the middle), d into the distance (0 near the front), up in px over the
 // ground. A camera `cam` ({ x0, cam, groundAt(d), scaleAt(d), perDepth }) puts a point on the screen. `ROOM` is the
