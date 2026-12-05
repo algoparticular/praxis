@@ -51,7 +51,7 @@ Todos llevan `lang` (`es`/`en`) e `installed` (la app corre como PWA instalada).
 | `share_clicked` | elige un canal | `card_id`, `channel` (`link`, `facebook`, `twitter`, `whatsapp`) |
 | `language_changed` | cambia el idioma | `to` |
 | `world_reset` | empieza el mundo de Sid de nuevo (gesto escondido: mantener apretado el laberinto del menú 3 s y confirmar) | (nada) |
-| `house_entered` | entra a la casa de Gratitud, a jugar a las escondidas (`src/lab/house/HideSeek.vue`) | `from`: `world` (por la puerta, en el mundo) / `direct` (`/sid?casa`); `touch`; `layout`: `tall` (el cuarto largo, teléfono vertical) / `wide` (el ancho) |
+| `house_entered` | entra a la casa de Gratitud, a jugar a las escondidas (`src/lab/house/HideSeek.vue`) | `from`: `world` (por la puerta, en el mundo) / `direct` (`/sid?escondidas`); `touch`; `layout`: `tall` (el cuarto largo, teléfono vertical) / `wide` (el ancho) |
 | `house_game_started` | elige con quién jugar y empieza una partida | `mode`: `friend` / `machine`; `games` (cuántas lleva en esta visita a la casa), `layout`, `seconds` |
 | `house_turn` | termina un turno de búsqueda | `mode`, `seeker`: `person` / `machine` (quién buscaba), `looks` (miradas; sin encontrarlo cuenta como 9), `seconds` (cuánto buscó), `found` (lo encontró o salió solo), `quick` (lo encontró enseguida: 2 miradas o menos, o en 12 s), `turn` (1 a 4) |
 | `house_game_finished` | termina la partida (los dos se escondieron dos veces) | `mode`, `looks_sid` y `looks_sad` (miradas en total de cada uno; contra la máquina Sid es la persona y Sad la máquina), `best`: `sid` / `sad` / `tie`, `seconds` |

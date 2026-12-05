@@ -20,7 +20,7 @@ import { decodeCloud, sampleCloud } from '../composables/stippleCloud.js';
 import arbol from './arbol/arbol.json';
 import suelo from './suelo/suelo.json';
 import anima from './anima/anima.json';
-import { walkPose, bend, DEG } from './sid/rig.js';
+import { walkPose, bend, DEG, drawLotus } from './sid/rig.js';
 import { SEED_OUTLINE, SEED_SEAM, SEED_GERM } from './seedShape.js';
 import { HERBARIUM } from './herbarium.js';
 import labIcon from '../assets/icon/Lab.svg?raw';
@@ -227,9 +227,12 @@ const CRITTERS = {
 // Sporá, is her tree (and every plant); Vipassana's is Particular, meditating somewhere in it (MEDITATOR). The tree and
 // Particular speak too, as the others do (`speaker`): speakerNear finds them all
 const HOME = { samas: 'khanti', cat: 'viriya', fox: 'metta', aura: 'sacca', huit: 'panna' };
-// Particular meditating in Vipassana's world (Si, the crown: Sid himself, in lotus): Upekkha's Sid (vpSid, made by
-// scripts/convert-lab-suelo.mjs), on the other side of its place than its mark, breathing, his eyes shut
-const MEDITATOR = { card: 'vipassana', name: 'vpSid', dx: -0.28, dd: -0.1 };
+// Particular meditating in Vipassana's world (Si, the crown): Sad, the Sid in lilac of the hide and seek (house/HideSeek.vue),
+// drawn in code sitting in lotus (drawLotus in sid/rig.js), on the other side of its place than its mark, breathing, his
+// eyes shut; in the zone's ink until Sid comes, then in his own lilac, the crown's (December 2026: Upekkha's Sid, cut
+// out of its card, looked poor there). `k`: how big, against Sid (who is drawn at 1)
+const MEDITATOR = { card: 'vipassana', name: 'sad', dx: -0.28, dd: -0.1, k: 0.85 };
+export const SAD = { ink: [78, 47, 122], white: [233, 221, 251] };     // (#4E2F7A, #E9DDFB: as in HideSeek.vue)
 // (what each says to him as he comes near: SPEAKS in thoughts.js, by kind; the name its order goes by)
 const CRITTER_NAME = { samas: 'samaBody', cat: 'catBody', fox: 'foxBody', aura: 'auraBell', huit: 'huitBody' };
 const CRITTER_SEED = { samas: 5, cat: 17, fox: 23, aura: 29, huit: 37 };
@@ -1017,7 +1020,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         // the Samas and the kitten, where they live in this stretch (with the kitten its mushrooms, which take their colour
         // with it)
         for (const { kind, x, d } of critterSpots(index * STRETCH, (index + 1) * STRETCH, row * PATCH + PATCH_OFF, (row + 1) * PATCH + PATCH_OFF)) {
-            if (kind === 'meditator') { add({ kind: 'being', name: MEDITATOR.name, x, d, home: '', phase: 0, reach: 300, speaker: 'particular', up: 420 }); continue; }
+            if (kind === 'meditator') { add({ kind: 'being', sad: true, name: MEDITATOR.name, x, d, home: '', phase: 0, reach: 300, speaker: 'particular', up: 470 }); continue; }
             const rc = random(cellKey(index, row) * 31 + CRITTER_SEED[kind]);
             add({ kind: 'being', critter: kind, name: CRITTER_NAME[kind], x, d, base: { x, d }, home: '',
                 phase: rc() * 10, reach: 700, role: 'bead', pick: 0.5 });
@@ -1602,6 +1605,21 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         put('catBody', fx);
         eyesOf('cat', fx, FEET.ground, l.eyes, Math.sign(face));
         c.restore();
+        c.restore();
+    }
+
+    // Sad meditating (MEDITATOR): in the zone's ink and white until Sid comes, then in his own lilac; he breathes
+    // slowly, sways a touch and glows while Sid meditates beside him
+    function drawSad(c, item, l, col) {
+        const t = time, g = l.glow ?? 0, k = MEDITATOR.k;
+        if (g > 0.01) {
+            const gr = c.createRadialGradient(0, -260 * k, 0, 0, -260 * k, 420 * k);
+            gr.addColorStop(0, `rgba(233,221,251,${0.4 * g})`); gr.addColorStop(1, 'rgba(233,221,251,0)');
+            c.fillStyle = gr; c.beginPath(); c.arc(0, -260 * k, 420 * k, 0, Math.PI * 2); c.fill();
+        }
+        c.save(); c.scale(k, k);
+        drawLotus(c, { ink: mixRgb(screen.ink, SAD.ink, col), white: mixRgb(screen.white, SAD.white, col),
+            breath: Math.sin(t * Math.PI * 2 * 0.1), sway: 0.015 * col * Math.sin(t * 0.4) });
         c.restore();
     }
 
@@ -2234,6 +2252,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         }
         case 'being': {
             if (item.critter) { drawCritter(c, item, l ?? {}, col); break; }
+            if (item.sad) { drawSad(c, item, l ?? {}, col); break; }
             // one of the characters round a place, with its own way (WAYS): still while it is in ink; once he comes and it
             // takes its colour the scene comes alive (`col`): it breathes, moves in its way (in Celebración they all dance
             // to one beat), blinks and glances at him, hops when he comes, and glows while he meditates there

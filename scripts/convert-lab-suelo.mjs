@@ -59,9 +59,6 @@ const PIECES = {
     crystal: { from: 'upekkha/rocks', crop: [698, 552, 94, 76], unit: 1.35, inside: 'closed', keep: 0.2, paint: '#E8E2FA' },
     shrooms: { from: 'upekkha/rocks', crop: [864, 528, 94, 94], unit: 1.35, inside: 'closed', keep: 0.2, paint: '#F6E27A', shapes: [[25, 24, '#F6E27A'], [65, 24, '#F6E27A'], [72, 59, '#F6E27A']] },
     shroom: { from: 'upekkha/rocks', crop: [543, 428, 74, 78], unit: 1.35, inside: 'closed', keep: 0.2, paint: '#F6E27A', shapes: [[14, 22, '#F6E27A'], [53, 38, '#F6E27A']] },
-    // Particular meditating, for Vipassana's world (Si, the crown: Sid himself, in lotus somewhere in it): Upekkha's
-    // Sid, his line and his white body, his eyes shut (December 2026)
-    vpSid: { from: 'upekkha/sid', unit: 0.5, inside: 'colour', dark: 150 },
     // Celebración's mushrooms
     mushrooms: { from: 'celebracion/mushrooms', unit: 1.5, inside: 'colour', dark: 110 },
     // Upekkha's pond, the special place of its zone (its water and its line; the card cuts it at its left edge: it is made

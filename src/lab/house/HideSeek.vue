@@ -1,6 +1,6 @@
 <script setup>
 // Hide and seek in Gratitud's house: Sid against another Sid (Sad), by turns. Entered by the door of the house in Sid's
-// world (LabSid.vue opens it over the world, its own chunk); `/sid?casa` opens it straight away (to try it).
+// world (LabSid.vue opens it over the world, its own chunk); `/sid?escondidas` opens it straight away (to try it).
 //
 // A turn: one comes in by the door and hides (HIDE_TIME s: a touch on a thing of the room walks him there and he goes
 // into it; a touch on the floor only walks him; a new touch while he walks there changes his mind), and he comes in from
@@ -541,7 +541,7 @@ onMounted(() => {
         // (for simulated games: the game's time moved on by so many seconds at once, nothing drawn)
         run: (seconds) => { for (let i = 0; i < seconds * 30; i++) { played += 1 / 30; runTimers(); update(1 / 30, played * 1000); } } };
     resize();
-    stats = startHouseVisit({ from: new URLSearchParams(window.location.search).has('casa') ? 'direct' : 'world', touch: matchMedia('(pointer: coarse)').matches, layout: shapeFor() });
+    stats = startHouseVisit({ from: new URLSearchParams(window.location.search).has('escondidas') ? 'direct' : 'world', touch: matchMedia('(pointer: coarse)').matches, layout: shapeFor() });
     window.addEventListener('resize', resize);
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKey);

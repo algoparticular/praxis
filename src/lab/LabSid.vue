@@ -8,7 +8,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, r
 import Header from '../components/Header.vue';
 import rig from './sid/sid.json';
 import { PIVOT, TALL, LEG, ARM, STAND, HIP, FRONT_HIP, SHOULDER, REST_HAND, spread, EYES, FRONT_EYES, FRONT_SHOULDER, FRONT_HAND, mix,
-    standsOn, lowest, gaitLegs, cycleLength, spring, step, local, map, bend, turnPace, wrap, codeBody } from './sid/rig.js';
+    standsOn, lowest, gaitLegs, cycleLength, spring, step, local, map, bend, turnPace, wrap, codeBody, LOTUS, SIT } from './sid/rig.js';
 import { CICLOS, createWorld, STAR_SEED, STAR_LIGHT, FERN_LIGHT, pieceUrl, lineUrl, plantsOf } from './sidWorld.js';
 import { createStarField, CONSTELLATION_TIME } from '../composables/useStarField.js';
 import { WORLD_RESUME } from '../composables/worldResume.js';
@@ -321,14 +321,21 @@ function beingFormed(at) {
     into?.(at);
     setTimeout(() => { met.being = null; met.into = null; }, 600);
 }
-// The chord of every zone he walks in is kept in the score: the first time in a zone, motes in its notes' colours fly
-// from him into the notebook (only once the notebook is there: the zone he starts in is kept quietly)
+// The chord of a world is kept in the score once it has really been heard: when it forms over him at its place
+// (ChordBloom.vue, bloomDone), or, where it cannot form (reduced motion, no WebGL), when its card opens or its rulito
+// is born there. Then motes in its notes' colours fly from him into the notebook (only once the notebook is there:
+// before that it is kept quietly), after its card, if one opened over the world
+let chordToFly = null;
 function heardChord(zone) {
     if (zone == null || memory.chords.includes(zone)) return;
     memory.chords.push(zone); saveMemory(memory);
     const shown = story.shown;
     refreshStory();
     if (!shown || overture.on) return;
+    if (portal.card != null) { chordToFly = zone; return; }
+    flyChord(zone);
+}
+function flyChord(zone) {
     const at = toScreen(state.x, state.d, 150);
     setTimeout(() => { if (!gone) intoNotebook(at, chordColors(chordFor(zone)), 18); }, 600);
 }
@@ -754,6 +761,7 @@ let portalTimer = 0;
 let visit = null;
 function openPortal(card) {
     portal.card = card; portal.won = false;
+    heardChord(card);
     visit?.meditated(card); visit?.cardOpened(card);
     Object.assign(zoom, { on: true, x: sidOnScreen.x, y: sidOnScreen.y });
     release(); state.target = null; state.guide = null;
@@ -764,12 +772,12 @@ function openPortal(card) {
 }
 function portalWon() { portal.won = true; }
 
-// The chord of the place, formed over him as he sits there before its card opens (ChordBloom.vue, its own chunk): on
-// trial at Hogar (C major, it opens), Sacca (G7, a tension that resolves), Khanti (Dmaj7, with two sharps) and Pañña
-// (Am7, it draws in), December 2026. Once ever at each place
+// The chord of the place, formed over him as he sits there before its card opens (ChordBloom.vue, its own chunk): at
+// each of the seven places of the scale (first tried at Hogar, Sacca, Khanti and Pañña, December 2026); once formed it
+// goes into the score (heardChord). Once ever at each place
 // (`memory.blooms`, kept once it has formed whole): getting up before takes it away, and it forms again next time.
 const ChordBloom = defineAsyncComponent(() => import('./ChordBloom.vue'));
-const CHORD_BLOOM = new Set([25, 6, 5, 3]);
+const CHORD_BLOOM = new Set([25, 5, 4, 8, 6, 3, 31]);
 const bloom = reactive({ card: null, done: false });
 const bloomAt = () => ({ heart: sowAt.heart, crown: sidCrown });
 function bloomDone() {
@@ -777,13 +785,14 @@ function bloomDone() {
     bloom.card = null; bloom.done = true;
     if (card != null && !memory.blooms.includes(card)) { memory.blooms.push(card); saveMemory(memory); }
     if (card != null && ui.sitting && world.placeCard(state.x, state.d) === card && portal.card == null) openPortal(card);
+    heardChord(card);       // (kept; its motes fly once the card that opened is closed)
 }
 
 // Gratitud's house has a door (`door` of its place in sidWorld.js, a warm light breathing in it): touched, he walks to
 // it; standing at it, sent there or pushing towards it with the keys, after a moment (HOUSE_AFTER) the world zooms in on
 // him as for a card, and the house opens over it: the hide and seek, two Sids by turns on one phone (house/HideSeek.vue,
 // its own chunk, loaded only when he goes in). Its "back to the world" (or Escape, or the labyrinth in the header's
-// corner) brings him out at its door. `/sid?casa` goes straight in (to try it)
+// corner) brings him out at its door. `/sid?escondidas` goes straight in (to try it)
 const HideSeek = defineAsyncComponent(() => import('./house/HideSeek.vue'));
 const house = reactive({ open: false, played: false });
 const HOUSE_AFTER = 0.3, DOOR_REACH = 90;
@@ -827,6 +836,7 @@ function closePortal() {
     clearTimeout(portalTimer);
     paused = false; last = 0;
     state.portalDone = true;      // (not again until he gets up)
+    if (chordToFly != null) { const z = chordToFly; chordToFly = null; setTimeout(() => { if (!gone) flyChord(z); }, 900); }
     document.body.classList.remove('lab-portal');
     window.scrollTo(0, 0);
     zoom.on = false;            // (the world comes back out as the card fades)
@@ -848,10 +858,7 @@ let INK = CICLOS.ink;                            // his line and his white: thos
 // his waist), torso 181, legs 187 from his body to the floor: his legs as long as his torso, about 0.6 of his head
 // (Viriya's walker has them a little longer, 0.8). Limbs as thick as his outline.
 const SMALL = 0.48;                            // (seen from further away, as from a high camera: the world big round him)
-// his legs crossed in lotus, as in Upekkha and Ciclos: the knees well out past his body, a little up off the floor,
-// each foot under the other knee, the two shins crossing in front of him
-const LOTUS = { knee: 132, kneeUp: 26, under: 70, hands: 15, open: 1.38, low: 16 };   // (hands: how far apart in his lap, low: how far under his pelvis they show; open: how far his elbows open)
-const SIT = 48;                               // his hips over the ground, sitting with his legs crossed: his bottom on the floor
+// (his legs crossed in lotus, LOTUS, and his hips over the ground sitting so, SIT: in sid/rig.js)
 // Turned to us his near side is the one away from where he faces; with his back to us it is the one on that side (as
 // when one really turns: walking away three quarters on, the arm nearer us is on the side he goes to). `lateral()` is
 // 1 facing us, -1 with his back to us (soft through his profile, where it does not show), and `side(u)` puts a point
@@ -1676,6 +1683,7 @@ function update(dt, now) {
         state.rul = { age: 0, head: 0, tail: 0, pop: 0, full: false, card };
         rulitoColour.value = RULITO_COLOURS[card] ?? RULITO_COLOURS[15];
         rulito.value?.reshape();
+        heardChord(card);
     }
     // at a house's door, sent there or pushing into it: he goes in
     if (!house.open && !zoom.on && !ui.sitting && portal.card == null) {
@@ -1686,7 +1694,7 @@ function update(dt, now) {
     }
     // the music moves to the chord of the card of the zone he is in (src/data/cardChords.js), as on a card's page
     const zone = world.zoneCard();
-    if (zone !== state.zone) { state.zone = zone; setCardChord(chordFor(zone)); visit?.zone(zone); heardChord(zone); }
+    if (zone !== state.zone) { state.zone = zone; setCardChord(chordFor(zone)); visit?.zone(zone); }
     think(dt);
     nightSecrets(dt, seated && samas.phase === 'off');
     callNotebook(dt);
@@ -2312,7 +2320,7 @@ onMounted(() => {
     if (!overture.on) { scheduleHint(); tell('intro', 1400); }
     // (where he is, every few seconds)
     whereTimer = setInterval(keepWhere, 5000);
-    if (new URLSearchParams(window.location.search).has('casa')) enterHouse(true);
+    if (new URLSearchParams(window.location.search).has('escondidas')) enterHouse(true);
     // where they came from: the page before this one in the app (the landing's labyrinth), or nothing (a link)
     const back = window.history.state?.back;
     const standalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;

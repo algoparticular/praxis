@@ -159,3 +159,50 @@ export function codeBody(c, f, INK, FILL) {
     });
     c.restore();
 }
+
+// --- Sitting in lotus ---
+// his legs crossed in lotus, as in Upekkha and Ciclos: the knees well out past his body, a little up off the floor,
+// each foot under the other knee, the two shins crossing in front of him
+// (hands: how far apart in his lap, low: how far under his pelvis they show; open: how far his elbows open)
+export const LOTUS = { knee: 132, kneeUp: 26, under: 70, hands: 15, open: 1.38, low: 16 };
+export const SIT = 48;                               // his hips over the ground, sitting with his legs crossed: his bottom on the floor
+// A Sid sitting still in lotus and turned to us, drawn whole in code at (0, 0) on the ground (px of his drawing): for
+// another Sid in the world (Sad meditating in Vipassana's world, sidWorld.js), who does not walk. `breath` -1..1,
+// `open` 0..1 (his eyes shut .. open), `look` -1..1 (where they look, across), `sway` (radians, leaning a little)
+export function drawLotus(c, { ink, white, breath = 0, open = 0, look = 0, sway = 0, blink = false }) {
+    const f = { front: 1, root: { x: 0, y: -SIT }, rot: sway, face: 1, sy: 1 + breath * 0.012, sx: 1 / Math.sqrt(1 + breath * 0.012), lean: 0, breath };
+    const limb = ([a, joint, end, toe], width) => {
+        c.strokeStyle = ink; c.lineWidth = width; c.lineCap = 'round'; c.lineJoin = 'round';
+        const mid = { x: (a.x + end.x) / 2, y: (a.y + end.y) / 2 };
+        const pull = { x: joint.x + (joint.x - mid.x) * 0.35, y: joint.y + (joint.y - mid.y) * 0.35 };
+        c.beginPath(); c.moveTo(a.x, a.y);
+        c.quadraticCurveTo(pull.x, pull.y, end.x, end.y);
+        if (toe) c.quadraticCurveTo(end.x, toe.y, toe.x, toe.y);
+        c.stroke();
+    };
+    const legs = ['far', 'near'].map((s) => {
+        const h = map(f, FRONT_HIP[s].u, FRONT_HIP[s].v), side = Math.sign(h.x) || 1;
+        const joint = { x: side * LOTUS.knee, y: -LOTUS.kneeUp }, end = { x: -side * LOTUS.under, y: -2 };
+        return [h, joint, end, { x: end.x + Math.sign(end.x - joint.x) * LEG.foot * 0.45, y: end.y - 7 }];
+    });
+    const arms = ['far', 'near'].map((s) => {
+        const sh = map(f, FRONT_SHOULDER[s].u, FRONT_SHOULDER[s].v), own = Math.sign(sh.x) || 1;
+        const hand = { x: own * LOTUS.hands, y: f.root.y + LOTUS.low };
+        return [sh, bend(sh, hand, ARM.upper * LOTUS.open, ARM.fore * LOTUS.open, { x: own, y: 0.1 })];
+    });
+    // his body, then his crossed legs in front of it and his arms over them (as LabSid.vue draws him sitting)
+    c.save(); c.translate(f.root.x, f.root.y); c.rotate(f.rot);
+    codeBody(c, f, ink, white);
+    c.fillStyle = ink; c.strokeStyle = ink;
+    FRONT_EYES.forEach(([u, v, r], e) => {
+        const at = local(f, u + look * 7, v);
+        if (open < 0.5 || blink) {        // closed, as she draws them: wide, shallow arcs a little apart (Upekkha)
+            const R = r * 3, apart = (e ? 1 : -1) * 15;
+            c.lineWidth = 11; c.lineCap = 'round';
+            c.beginPath(); c.arc(at.x + apart, at.y - R * 0.8, R, Math.PI * 0.27, Math.PI * 0.73); c.stroke();
+        } else { c.beginPath(); c.ellipse(at.x, at.y, r * 0.95, r * 0.95, 0, 0, Math.PI * 2); c.fill(); }
+    });
+    c.restore();
+    legs.forEach((l) => limb(l, LEG.width));
+    arms.forEach(([s, { joint, end }]) => limb([s, joint, end], ARM.width));
+}
