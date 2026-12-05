@@ -294,19 +294,33 @@ const scoreChords = computed(() => story.chords.map((id) => {
 }));
 
 // Juan's characters, each a note (score.js): as one speaks to him it sings its note, and the first time one of a kind
-// does, it is met: a spark of its colour flies from it into the notebook (which appears with it, the first time), whose
-// score now has it
+// does, it is met, as the overture told it (one language for the overture, this, the score and the chord of a place:
+// an atom is a note not met yet, a being a note met): over it its atom gathers, sounds its note and opens into its
+// being in dots (BeingBloom.vue), whose motes then fly into the notebook (which appears with them, the first time),
+// whose score now has it. The notebook does not open by itself: it glows until it is opened
+const BeingBloom = defineAsyncComponent(() => import('./BeingBloom.vue'));
+const met = reactive({ being: null, at: null });
 function meet(item) {
     const b = beingOfCritter(item.critter);
     if (!b) return;
-    play('garden', { midi: b.midi, level: 0.7 });
-    if (memory.met.includes(item.critter)) return;
+    const first = !memory.met.includes(item.critter);
+    if (!first) { play('garden', { midi: b.midi, level: 0.7 }); return; }
     memory.met.push(item.critter); saveMemory(memory);
     visit?.beingMet(b.id, memory.met.length);
     if (!story.shown) holdNotebook();
-    refreshStory();
-    const at = toScreen(item.x, item.d, 140);
-    setTimeout(() => { if (!gone) intoNotebook(at, b.colour, 16, () => firstOpen('score')); }, 900);
+    const into = (at) => { refreshStory(); if (!gone) intoNotebook(at, b.colour, 18); };
+    // (one at a time; without WebGL or with reduced motion, its note and a spark of its colour, as before)
+    if (still || !webgl || met.being) {
+        play('garden', { midi: b.midi, level: 0.7 });
+        setTimeout(() => into(toScreen(item.x, item.d, 140)), 900);
+        return;
+    }
+    Object.assign(met, { being: b, at: () => toScreen(item.x, item.d, 600), into });
+}
+function beingFormed(at) {
+    const into = met.into;
+    into?.(at);
+    setTimeout(() => { met.being = null; met.into = null; }, 600);
 }
 // The chord of every zone he walks in is kept in the score: the first time in a zone, motes in its notes' colours fly
 // from him into the notebook (only once the notebook is there: the zone he starts in is kept quietly)
@@ -2336,6 +2350,8 @@ onBeforeUnmount(() => {
         <!-- the rulito draws itself on its own canvas, which this scene lays over his head -->
         <Rulito ref="rulito" class="offstage" :color="rulitoColour" />
         <canvas ref="canvas" :style="zoomStyle" @pointermove="onMove" @pointerdown="onDown" @pointerup="onUp" @pointercancel="onUp"></canvas>
+        <!-- a being met, as the overture told it: its atom over it, opening into the being in dots -->
+        <BeingBloom v-if="met.being" :being="met.being" :at="met.at" @done="beingFormed" />
         <!-- the chord of the place where he sits, forming over him before its card opens (on trial at two places) -->
         <ChordBloom v-if="bloom.card != null" :card="bloom.card" :at="bloomAt" :known="knownBeings()" @done="bloomDone" />
         <!-- what a place thinks as he comes near (thoughts.js), over it in the sky -->
@@ -2412,6 +2428,8 @@ onBeforeUnmount(() => {
                             <span class="figure" :key="story.beingSing.get(b.id) ?? 0" :class="{ sing: story.beingSing.has(b.id) }">
                                 <span v-if="figOf[b.id]" class="line" :style="{ '--a': figOf[b.id].aspect }"><span v-for="p in figOf[b.id].parts" :key="p.name" class="part" :style="partStyle(p)"></span></span>
                                 <span v-else-if="b.sid" class="line sid"><SidFigure :colour="b.colour" /></span>
+                                <!-- (not met yet: its atom, as in the overture and the chord of a place) -->
+                                <span v-if="!story.known.has(b.id)" class="atom"><i></i><i></i><i></i></span>
                             </span>
                             <span class="dot"></span>
                             <span class="note">{{ b[$i18n.locale === 'en' ? 'en' : 'es'].note }}</span>
@@ -3163,7 +3181,8 @@ canvas {
     100% { filter: drop-shadow(0 0 10px rgba(255, 240, 200, 0.35)); }
 }
 @keyframes herb-name { 0%, 40% { opacity: 0; } 100% { opacity: 1; } }
-/* the score: the seven notes rising as a scale, each a being in its colour; not met yet, a faint star */
+/* the score: the seven notes rising as a scale, each a being in its colour; not met yet, its atom (one language with the
+   overture, a being met in the world and the chord of a place: an atom is a note not met yet, a being a note met) */
 .score .scale {
     list-style: none;
     margin: 6px 0 0;
@@ -3204,7 +3223,42 @@ canvas {
     mask: var(--line) center / 100% 100% no-repeat;
 }
 .score .line.sid { width: auto; height: 56px; aspect-ratio: auto; }
-.score li:not(.known) .figure { opacity: 0; }
+.score li:not(.known) .figure .line { display: none; }
+.score .figure { position: relative; }
+.score .atom {
+    position: absolute;
+    left: 50%;
+    bottom: 10px;
+    width: 34px;
+    height: 34px;
+    transform: translateX(-50%);
+    opacity: 0.75;
+    filter: drop-shadow(0 0 5px color-mix(in srgb, var(--c) 60%, transparent));
+}
+.score .atom::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    margin: -3px 0 0 -3px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #FFF8E6 0 30%, var(--c) 70%);
+}
+.score .atom i {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 1.5px dotted var(--c);
+    transform: rotate(var(--r)) scaleY(0.36);
+    animation: atom-turn var(--t) linear infinite;
+}
+.score .atom i:nth-child(1) { --r: 0deg; --t: 7s; }
+.score .atom i:nth-child(2) { --r: 60deg; --t: 9s; inset: 4px; }
+.score .atom i:nth-child(3) { --r: 120deg; --t: 11s; inset: 8px; }
+@keyframes atom-turn { to { transform: rotate(calc(var(--r) + 360deg)) scaleY(0.36); } }
+@media (prefers-reduced-motion: reduce) { .score .atom i { animation: none; } }
 .score .dot {
     width: 13px;
     height: 13px;
@@ -3212,7 +3266,7 @@ canvas {
     background: radial-gradient(circle, #FFF8E6 0 25%, var(--c) 62%);
     box-shadow: 0 0 10px 3px color-mix(in srgb, var(--c) 60%, transparent);
 }
-.score li:not(.known) .dot { background: rgba(255, 244, 214, 0.5); box-shadow: none; transform: scale(0.45); animation: frag-breathe 3.6s ease-in-out infinite alternate; }
+.score li:not(.known) .dot { background: color-mix(in srgb, var(--c) 45%, rgba(255, 244, 214, 0.4)); box-shadow: none; transform: scale(0.45); animation: frag-breathe 3.6s ease-in-out infinite alternate; }
 .score li.on .dot { box-shadow: 0 0 14px 6px color-mix(in srgb, var(--c) 85%, transparent), 0 0 30px 10px color-mix(in srgb, var(--c) 30%, transparent); }
 .score .note {
     font-family: Caveat, cursive;
