@@ -115,13 +115,16 @@ function runTimers() {
 // --- The camera: the whole room on the screen ---
 const canvas = ref(null);
 const view = { w: 1, h: 1, k: 1, dpr: 1, W: 1, H: 1, ground: 0, margin: 80 };
-// (less perspective than the world: the room is long, and its back should not be too small)
-const DEPTH = 3600, FAR = 0.55;
-let CAM_D = 0, SPAN = 1;
+// A real perspective, so the floor and what stands on it are seen from the same eye: a thing `d - CAM_D` into the
+// clearing is drawn at `scaleAt(d)` of its size (1 at the front, BACK at the back of the clearing), and the floor there
+// is that much nearer the horizon (`eye`: how far under the horizon the front of the floor is, in px at scale 1), so
+// the floor flattens into the distance as things grow smaller, and a shape lying on it flattens with it
+const BACK = 0.62;
+let CAM_D = 0, SPAN = 1, Z = 1;
 const cam = {
-    x0: 0, cam: 0, perDepth: 1, far: 0,
-    scaleAt: (d) => 1 - (1 - FAR) * (d - CAM_D) / DEPTH,
-    groundAt: (d) => view.ground - (d - CAM_D) * cam.perDepth,
+    x0: 0, cam: 0, perDepth: 1, far: 0, eye: 1,
+    scaleAt: (d) => Z / (Z + Math.max(-Z * 0.9, d - CAM_D)),
+    groundAt: (d) => view.ground - cam.eye * (1 - cam.scaleAt(d)),
 };
 // the room's shape for this screen: long on a phone held upright, wide on a computer or a phone on its side
 const shapeFor = () => (view.w > view.h * 1.05 ? 'wide' : 'tall');
@@ -141,7 +144,7 @@ function resize() {
     fit();
 }
 function fit() {
-    CAM_D = ROOM.d0 - 150; SPAN = ROOM.d1 - CAM_D; cam.far = CAM_D + DEPTH;
+    CAM_D = ROOM.d0 - 150; SPAN = ROOM.d1 - CAM_D; Z = SPAN * BACK / (1 - BACK); cam.far = CAM_D + Z * 6;
     const touch = matchMedia('(pointer: coarse)').matches;
     // as big as Sid is in the world, unless the room would not fit: across (with a little room at its sides) or down
     const wallTop = (ROOM.wall + 70) * cam.scaleAt(ROOM.d1);
@@ -156,8 +159,12 @@ function fit() {
     // how far back the floor goes up the screen: the room fills what is left under the header and over the line at the
     // bottom (on a tall phone the camera looks from higher up)
     const top = 92 / view.k, bottom = 70 / view.k;
-    cam.perDepth = Math.max(0.55, Math.min(1.05, (view.H - top - bottom - wallTop) / SPAN));
-    const total = SPAN * cam.perDepth + wallTop;
+    // (the floor from the front to the back of the clearing, as tall as before at most: its slope at the front is
+    // eye / Z, kept between the old bounds, and at the back BACK² of it)
+    const floorH = Math.max(0.55, Math.min(1.05, (view.H - top - bottom - wallTop) / SPAN)) * SPAN;
+    cam.eye = floorH / (1 - BACK);
+    cam.perDepth = cam.eye / Z * 0.6;          // (an average slope, for the puppets' feet)
+    const total = floorH + wallTop;
     view.ground = top + Math.max(0, (view.H - top - bottom - total) / 2) + total;
     cam.x0 = view.W / 2;
 }
@@ -402,7 +409,7 @@ function pointerTo(e) {
     return { x: (e.clientX - r.left) / view.k, y: (e.clientY - r.top) / view.k };
 }
 function floorAt(p) {
-    const d = CAM_D + (view.ground - p.y) / cam.perDepth;
+    const sc = Math.max(0.05, 1 - (view.ground - p.y) / cam.eye), d = CAM_D + Z * (1 / sc - 1);
     return { x: cam.cam + (p.x - cam.x0) / cam.scaleAt(d), d };
 }
 // who may move now (the one hiding while he hides, the one seeking while he seeks; never the machine), or null
