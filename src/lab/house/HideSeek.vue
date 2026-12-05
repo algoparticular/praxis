@@ -506,7 +506,8 @@ function update(dt, now) {
     const active = [0, 1].filter((i) => inRoom[i]);
     if (active.length) {
         const x = active.reduce((a, i) => a + puppets[i].state.x, 0) / active.length;
-        const most = Math.max(0, ((ROOM.x1 - ROOM.x0) / 2 + view.margin) * cam.scaleAt(ROOM.d0) - view.W / 2) / cam.scaleAt(ROOM.d0);
+        // (the frame round it, view.margin, is not room to move into: with all of it on the screen the camera stays in the middle)
+        const most = Math.max(0, (ROOM.x1 - ROOM.x0) / 2 * cam.scaleAt(ROOM.d0) - view.W / 2) / cam.scaleAt(ROOM.d0);
         cam.cam += (Math.max(-most, Math.min(most, x)) - cam.cam) * Math.min(1, dt * 2.2);
     }
 }

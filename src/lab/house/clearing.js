@@ -280,14 +280,17 @@ const BELLEZA = {
         [888, 565, 75, 28, 794, 105], [920, 659, 108, 29, 680, 105], [1005, 610, 122, 34, 490, 105], [1089, 672, 70, 23, 6, 156], [1129, 547, 124, 34, 360, 105],
         [1194, 126, 200, 40, 154, 105], [2064, 259, 49, 24, 931, 105], [2072, 582, 56, 31, 618, 105]],
 };
-const bellezaParts = BELLEZA.layers.map(([name, box]) => ({ img: layer(`belleza/${name}`), box }));
+const bellezaParts = BELLEZA.layers.map(([name, box]) => ({ img: layer(`belleza/${name}`), box, near: name === 'treesNear' }));
 const bellezaLeaves = { img: layer('belleza/canopy'), box: [0, 0, 1024, 185] };
 const night = (rgb, keep = KEEP.default) => { const m = mapped((0.3 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2]) / 255); return `rgb(${rgb.map((v, k) => Math.round(v * keep + m[k] * (1 - keep))).join(',')})`; };
-// Belleza's card cut in three upright strips: its big tree on the left with its branches (EDGE[0]), its big trees on
+// Belleza's card cut in three upright strips: its big trees on the left with their branches (EDGE[0]), its big trees on
 // the right (EDGE[1]), each at its own edge of the screen, and between them a strip of its middle, where there are only
 // its far woods and its meadow (MIDDLE), again and again, every other one mirrored so no seam shows: the clearing lies
 // between its trees, not in front of them. Its horizon at the back of the clearing
-const EDGE = [[0, 560], [1580, 2160]], MIDDLE = [900, 1300], EDGE_MOST = 0.18;
+// (each cut where no tree is: the left strip ends past its big tree's branches and the little tree beside it, the right
+// one starts before the branch its trees reach out to the left with, and the middle lies between two of its middle
+// trees and the leaves of the right one, 1020 and 1240: only far woods and meadow)
+const EDGE = [[0, 840], [1240, 2160]], MIDDLE = [1030, 1230], EDGE_MOST = 0.26;
 function drawBelleza(c, cam, view, t) {
     const hy = cam.groundAt(ROOM.d1), k = Math.max(hy / BELLEZA.horizon, view.H / 2700), y0 = hy - BELLEZA.horizon * k;
     // (by night: a little darker than the hiding places, so they stand out of it)
@@ -296,7 +299,7 @@ function drawBelleza(c, cam, view, t) {
     c.fillStyle = night(BELLEZA.ground); c.fillRect(0, hy, view.W, view.H - hy);
     const atlas = ready(bellezaLeaves, 'belleza');
     // a strip of the card, from x a to b in its px, drawn from `at` on the screen (mirrored: `flip`)
-    const strip = (a, b, at, flip = false) => {
+    const strip = (a, b, at, flip = false, middle = false) => {
         c.save();
         c.beginPath(); c.rect(at, 0, (b - a) * k, view.H); c.clip();
         if (flip) { c.translate(at * 2 + (b - a) * k, 0); c.scale(-1, 1); }
@@ -305,10 +308,11 @@ function drawBelleza(c, cam, view, t) {
             const img = ready(part, 'belleza');
             if (!img) continue;
             const [x, y, w, h] = part.box;
-            if (x + w < a || x > b) continue;
+            // (the middle has no near trees: their lines of leaves, cut and mirrored, showed as Vs at every seam)
+            if (x + w < a || x > b || (middle && part.near)) continue;
             c.drawImage(img, ox + x * k, y0 + y * k, w * k, h * k);
         }
-        if (atlas) {
+        if (atlas && !middle) {
             const ax = atlas.width / 1024, ay = atlas.height / 185;
             BELLEZA.leaves.forEach(([x, y, w, h, sx, sy], i) => {
                 if (x + w < a || x > b) return;
@@ -322,7 +326,17 @@ function drawBelleza(c, cam, view, t) {
     // its trunk going off the screen)
     const most = view.W * EDGE_MOST, lx = Math.min(0, most - left), rx = Math.max(view.W - right, view.W - most);
     // the middle first, from the left tree to the right one (a little under each, so no gap shows)
-    for (let x = lx + left - 2, n = 0; x < rx + 2; x += mw, n++) strip(MIDDLE[0], MIDDLE[1], x, n % 2 === 1);
+    for (let x = lx + left - 2, n = 0; x < rx + 2; x += mw, n++) strip(MIDDLE[0], MIDDLE[1], x, n % 2 === 1, true);
+    // over the middle, its free leaves whole (not cut, not mirrored): one high and one lower over each strip, in turn
+    if (atlas) {
+        const ax = atlas.width / 1024, ay = atlas.height / 185, high = BELLEZA.leaves.filter(([, y]) => y < 200), low = BELLEZA.leaves.filter(([, y]) => y >= 300 && y < 700);
+        for (let x = lx + left, n = 0; x < rx; x += mw, n++) {
+            for (const [set, j] of [[high, n], [low, n * 3 + 1]]) {
+                const [, y, w, h, sx, sy] = set[j % set.length], cx = x + mw / 2 + Math.sin(n * 2.3 + j) * mw * 0.2;
+                c.drawImage(atlas, sx * ax, sy * ay, w * ax, h * ay, cx - w * k / 2 + Math.sin(t * 0.5 + n * 1.7) * 6 * k, y0 + y * k, w * k, h * k);
+            }
+        }
+    }
     strip(EDGE[0][0], EDGE[0][1], lx);
     strip(EDGE[1][0], EDGE[1][1], rx);
     c.restore();
