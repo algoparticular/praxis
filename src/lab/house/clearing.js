@@ -28,7 +28,8 @@ export const INK = '#102A34';
 const pic = (src) => (typeof Image !== 'undefined' ? Object.assign(new Image(), { src }) : null);
 const layer = (path) => pic(assetUrl(`/assets/${path}.webp`));
 const PIECES = {
-    tree: { parts: [['celebracion/crownRight', [1009, -635, 1161, 641]], ['celebracion/tipRight', [1974, -238, 345, 244]], ['celebracion/treeRight', [1538, 0, 557, 1190]]], foot: [1816, 1190], h: 1500 },
+    // (Fe's lotus whole: its layer and its pure copy, as the log)
+    lotus: { parts: [['fe/lotus', [0, 0, 572, 541]], ['fe/lotus-pure', [0, 0, 572, 541]]], foot: [300, 536], h: 560 },
     // (Fe's log whole: its layer and, over it, its pure copy, which has the part the card's blue lies over)
     log: { parts: [['fe/log', [0, 0, 723, 305]], ['fe/log-pure', [0, 0, 723, 305]]], foot: [362, 300], h: 360 },
     fern: { parts: [['celebracion/fern', [0, 0, 620, 669]]], foot: [310, 666], h: 640 },
@@ -39,18 +40,7 @@ const PIECES = {
     fan: { parts: [[fanUrl, [0, 0, 506, 465]]], foot: [253, 461], h: 540 },
     logs: { parts: [['celebracion/logs', [0, 0, 486, 191]]], foot: [243, 186], h: 170 },
     glow: { parts: [['belleza/mushrooms', [0, 0, 545, 183]]], foot: [272, 178], h: 150 },
-    // Belleza's wood, its layers as its scene has them (in px of its 2160 card), each anchored on the ground at its own
     // depth behind the clearing: the far woods on the horizon, the far trees, the middle ones and the near ones
-    horizon: { parts: [['belleza/horizon', [0, 700, 2160, 171]]], foot: [1080, 871] },
-    treesFar: { parts: [['belleza/treesFar', [749, 648, 984, 285]]], foot: [1080, 933] },
-    treesMid: { parts: [['belleza/treesMid', [0, 363, 1711, 939]]], foot: [1080, 1302] },
-    treesNear: { parts: [['belleza/treesNear', [0, 71, 2160, 1807]]], foot: [1080, 1878] },
-    // (and its trees by groups, for the sides of the clearing: the near ones of its left and of its right, and the
-    // middle ones of each edge; each foot under its biggest trunk)
-    nearL: { parts: [['belleza/treesNear', [0, 0, 2160, 1807], [0, 0, 840, 1807]]], foot: [335, 1800] },
-    nearR: { parts: [['belleza/treesNear', [0, 0, 2160, 1807], [1330, 0, 830, 1807]]], foot: [1830, 1712] },
-    midL: { parts: [['belleza/treesMid', [0, 0, 1711, 939], [0, 340, 260, 599]]], foot: [140, 900] },
-    midR: { parts: [['belleza/treesMid', [0, 0, 1711, 939], [1230, 0, 481, 939]]], foot: [1570, 935] },
 };
 // (each part: its picture, its box in art px, and what of the picture to take, in its own px, if not all of it)
 for (const P of Object.values(PIECES)) P.parts = P.parts.map(([src, box, crop]) => ({ img: src.includes('/') && !src.startsWith('/') && !src.includes('.') ? layer(src) : pic(src), box, crop }));
@@ -59,7 +49,7 @@ for (const P of Object.values(PIECES)) P.parts = P.parts.map(([src, box, crop]) 
 // along the night's teal to the cream of the moon), mixed with what it was (`KEEP`: how much of its own colour stays,
 // more for the pine cone, a light). Made once per picture, as it loads
 const MAP = [[0, [15, 38, 48]], [0.3, [38, 74, 78]], [0.55, [86, 128, 112]], [0.78, [178, 186, 170]], [1, [243, 235, 200]]];
-const KEEP = { cone: 0.6, leaves: 0.55, default: 0.35 };
+const KEEP = { cone: 0.6, default: 0.35 };
 function mapped(L) {
     for (let i = 1; i < MAP.length; i++) {
         if (L <= MAP[i][0]) { const [l0, a] = MAP[i - 1], [l1, b] = MAP[i], t = (L - l0) / (l1 - l0); return a.map((v, k) => v + (b[k] - v) * t); }
@@ -107,11 +97,6 @@ function piece(c, cam, name, x, d, { lean = 0, dx = 0, flip = false, filter = NI
 // how tall a piece is in its art (from the top of its highest part to its foot), and how wide for its height
 const tallOf = (P) => P.foot[1] - Math.min(...P.parts.map((q) => q.box[1] + (q.crop?.[1] ?? 0)));
 const wideOf = (P) => { const xs = P.parts.flatMap((q) => { const x0 = q.box[0] + (q.crop?.[0] ?? 0); return [x0, x0 + (q.crop?.[2] ?? q.box[2])]; }); return (Math.max(...xs) - Math.min(...xs)) / tallOf(P) * P.h; };
-// The crowns of the trees: as in Belleza (whose trees reach up into a canopy of leaves) and Celebración on a phone (a
-// roof of leaves over them), a roof of leaves over each side of the clearing, open in its middle to the moon and the
-// stars, with Belleza's own free leaves on it (its atlas, `canopy` in bellezaScene.json: [x, y, w, h, atlas x, atlas y])
-const LEAVES = [[226, 66, 249, 6], [142, 45, 6, 105], [409, 59, 481, 6], [237, 93, 6, 6], [122, 34, 490, 105], [124, 34, 360, 105], [200, 40, 154, 105], [108, 29, 680, 105], [75, 28, 794, 105]];
-const leafAtlas = { parts: [{ img: layer('belleza/canopy'), box: [0, 0, 1024, 185] }] };
 const P_ = (cam, x, d, up = 0) => { const s = cam.scaleAt(d); return { x: cam.x0 + (x - cam.cam) * s, y: cam.groundAt(d) - up * s }; };
 const C = {
     skyTop: '#0B1A2E', skyLow: '#24435E', star: '#F7F1D6', moon: '#F3EBC8', moonDark: '#D8CFA6',
@@ -130,7 +115,7 @@ const C = {
 // the ground, how wide, how deep, how high; where a Sid stands to go into it or to look in it, `spot`), and what only
 // stands there (a stump, a few glowing mushrooms: in the way, not a hiding place)
 const NAMES = {
-    tree: ['el árbol', 'the tree'], fern: ['el helecho', 'the fern'], log: ['el tronco caído', 'the fallen log'],
+    lotus: ['el loto', 'the lotus'], fern: ['el helecho', 'the fern'], log: ['el tronco caído', 'the fallen log'],
     cone: ['la piña', 'the pine cone'], bush: ['el arbusto', 'the bush'], shrooms: ['los hongos', 'the mushrooms'],
     stones: ['la pila de piedras', 'the pile of stones'], fan: ['el abanico', 'the fan'],
 };
@@ -140,7 +125,7 @@ const LAYOUTS = {
         room: { x0: -1150, x1: 1150, d0: -300, d1: 2500 }, bounds: { x0: -1070, x1: 1070, d0: -230, d1: 2410 },
         door: { d: 1150 }, rug: { x: 0, d: 1050, rx: 420, rd: 360 },
         dew: [[-150, 190, 220, 130], [60, 1800, 170, 140], [-320, 2100, 180, 110]],
-        spots: [['tree', -640, 2400, 300, 200, -640, 2200], ['fern', 760, 2420, 460, 220, 760, 2200],
+        spots: [['lotus', -640, 2400, 340, 220, -640, 2200], ['fern', 760, 2420, 460, 220, 760, 2200],
             ['log', 700, 1650, 560, 200, 700, 1430], ['cone', -640, 1720, 300, 220, -640, 1500],
             ['bush', 720, 900, 560, 240, 720, 680], ['shrooms', -120, 620, 420, 240, -120, 380],
             ['stones', 720, 280, 380, 220, 720, 60], ['fan', -700, 180, 420, 180, -700, -50]],
@@ -150,7 +135,7 @@ const LAYOUTS = {
         room: { x0: -1750, x1: 1750, d0: -300, d1: 1700 }, bounds: { x0: -1670, x1: 1670, d0: -230, d1: 1610 },
         door: { d: 650 }, rug: { x: 200, d: 650, rx: 430, rd: 330 },
         dew: [[-650, 540, 220, 140], [480, 1300, 200, 130], [950, -90, 200, 110]],
-        spots: [['tree', -1150, 1600, 300, 200, -1150, 1400], ['fern', 760, 1620, 460, 220, 760, 1400],
+        spots: [['lotus', -1150, 1600, 340, 220, -1150, 1400], ['fern', 760, 1620, 460, 220, 760, 1400],
             ['log', 1250, 1000, 560, 200, 1250, 780], ['cone', -550, 1150, 300, 220, -550, 930],
             ['bush', 820, 560, 560, 240, 820, 340], ['shrooms', -1100, 330, 420, 240, -1100, 90],
             ['stones', 1350, 130, 380, 220, 1350, -90], ['fan', -250, 150, 420, 180, -250, -80]],
@@ -173,8 +158,8 @@ export const onDew = (x, d) => DEW.some((p) => ((x - p.x) / p.rx) ** 2 + ((d - p
 let DEW_DOTS = [];
 export let layout = null;
 const rand = (() => { let n = 7; return () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; })();
-// (what is made again for each shape: the grass's ticks, the trees round the clearing, the stars and the fireflies)
-let TICKS = [], SIDES = [], STARS = [], FLIES = [], RING = [];
+// (what is made again for each shape: the fireflies and the ring of mushrooms)
+let FLIES = [], RING = [];
 export function setLayout(name) {
     if (name === layout) return false;
     layout = name;
@@ -189,20 +174,6 @@ export function setLayout(name) {
     DEW.push({ x: ROOM.x0 + 120, d: DOOR.d + DOOR.w / 2, rx: 170, rd: 200, mat: true });
     for (const [x, d, rx, rd] of L.dew) DEW.push({ x, d, rx, rd });
     dewDots();
-    const W = ROOM.x1 - ROOM.x0 + 1200, D = ROOM.d1 - ROOM.d0;
-    TICKS = Array.from({ length: Math.round(W * D / 9000) }, () => ({ x: ROOM.x0 - 600 + rand() * W, d: ROOM.d0 + rand() * D, a: (rand() - 0.5) * 0.7, l: 14 + rand() * 16 }));
-    // Belleza's trees along both sides: its near groups at the edge, its middle ones further out, at their depths (none
-    // where the path comes in on the left)
-    SIDES = [];
-    for (const side of [-1, 1]) {
-        let i = 0;
-        for (let d = ROOM.d0 + 250; d < ROOM.d1 + 200; d += 640 + rand() * 220, i++) {
-            if (side < 0 && d > DOOR.d - 450 && d < DOOR.d + DOOR.w + 250) continue;
-            const near = i % 2 === 0, edge = side < 0 ? ROOM.x0 : ROOM.x1;
-            SIDES.push({ name: near ? (side < 0 ? 'nearL' : 'nearR') : (side < 0 ? 'midL' : 'midR'), x: edge + side * (near ? 40 + rand() * 80 : 260 + rand() * 120), d, unit: near ? 0.95 + rand() * 0.15 : 1.9 + rand() * 0.3 });
-        }
-    }
-    STARS = Array.from({ length: 70 }, () => ({ u: rand(), v: rand(), r: 1 + rand() * 2.2, ph: rand() * 6 }));
     FLIES = Array.from({ length: 9 }, () => ({ x: ROOM.x0 + rand() * (ROOM.x1 - ROOM.x0), d: ROOM.d0 + 200 + rand() * (ROOM.d1 - ROOM.d0 - 300), up: 120 + rand() * 380, ph: rand() * 10 }));
     RING = Array.from({ length: 14 }, (_, i) => ({ a: i / 14 * Math.PI * 2 + rand() * 0.2, k: 0.7 + rand() * 0.5 }));
     return true;
@@ -296,49 +267,54 @@ const floorEllipse = (cam, x, d, rx, rd, n = 40) => Array.from({ length: n }, (_
 function fillPts(c, pts, fill) { c.fillStyle = fill; c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.closePath(); c.fill(); }
 function shadow(c, cam, x, d, rx, rd, a = 0.22) { fillPts(c, floorEllipse(cam, x, d, rx, rd, 28), `rgba(8,22,30,${a})`); }
 
-// Belleza's wood behind the clearing (WOOD: each layer's depth behind the back of the clearing and how dark by night);
-// one size for all (`unit`: world px per px of the card), as wide as the clearing and a little more
-const WOOD = [['horizon', 900, 'brightness(0.45)'], ['treesFar', 650, 'brightness(0.5)'], ['treesMid', 350, 'brightness(0.62)'], ['treesNear', 60, 'brightness(0.8)']];
-const woodUnit = () => (ROOM.x1 - ROOM.x0) * 1.1 / 2160;
+// Belleza's scene, as its card is, without the two in their embrace: the clearing lies in its wood. Its sky (the teal
+// of its canopy, with its free leaves) and its meadow are its flat colours; its far woods, its trees in three planes
+// and the marks of its meadow are its layers, where its scene puts them (in px of its 2160 card: bellezaScene.json),
+// each through the same night colours as everything here. The card covers the screen, its horizon at the back of the
+// clearing; its bush, its stones and its mushrooms are hiding places and little lights of the clearing, not drawn here
+const BELLEZA = {
+    horizon: 893, sky: [73, 175, 176], ground: [139, 205, 167],
+    layers: [['groundFar', [59, 822, 2080, 142]], ['horizon', [0, 700, 2160, 171]], ['treesFar', [749, 648, 984, 285]], ['groundMid', [3, 939, 2157, 443]],
+        ['treesMid', [0, 363, 1711, 939]], ['groundNear', [38, 1316, 2002, 792]], ['treesNear', [0, 71, 2160, 1807]]],
+    // its free leaves: [x, y, w, h, x and y in its atlas, canopy.webp]
+    leaves: [[58, 97, 226, 66, 249, 6], [331, 163, 142, 45, 6, 105], [560, 85, 409, 59, 481, 6], [623, 441, 50, 26, 875, 105], [767, 360, 237, 93, 6, 6],
+        [888, 565, 75, 28, 794, 105], [920, 659, 108, 29, 680, 105], [1005, 610, 122, 34, 490, 105], [1089, 672, 70, 23, 6, 156], [1129, 547, 124, 34, 360, 105],
+        [1194, 126, 200, 40, 154, 105], [2064, 259, 49, 24, 931, 105], [2072, 582, 56, 31, 618, 105]],
+};
+const bellezaParts = BELLEZA.layers.map(([name, box]) => ({ img: layer(`belleza/${name}`), box }));
+const bellezaLeaves = { img: layer('belleza/canopy'), box: [0, 0, 1024, 185] };
+const night = (rgb, keep = KEEP.default) => { const m = mapped((0.3 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2]) / 255); return `rgb(${rgb.map((v, k) => Math.round(v * keep + m[k] * (1 - keep))).join(',')})`; };
+function drawBelleza(c, cam, view, t) {
+    const hy = cam.groundAt(ROOM.d1), k = Math.max(view.W / 2160, hy / BELLEZA.horizon), x0 = (view.W - 2160 * k) / 2, y0 = hy - BELLEZA.horizon * k;
+    // (by night: a little darker than the hiding places, so they stand out of it)
+    c.save(); c.filter = 'brightness(0.72)';
+    c.fillStyle = night(BELLEZA.sky); c.fillRect(0, 0, view.W, hy + 1);
+    c.fillStyle = night(BELLEZA.ground); c.fillRect(0, hy, view.W, view.H - hy);
+    for (const part of bellezaParts) {
+        const img = ready(part, 'belleza');
+        if (!img) continue;
+        const [x, y, w, h] = part.box;
+        c.drawImage(img, x0 + x * k, y0 + y * k, w * k, h * k);
+    }
+    const atlas = ready(bellezaLeaves, 'belleza');
+    if (atlas) {
+        const ax = atlas.width / 1024, ay = atlas.height / 185;
+        BELLEZA.leaves.forEach(([x, y, w, h, sx, sy], i) => {
+            const dx = Math.sin(t * 0.5 + i * 1.7) * 6 * k;
+            c.drawImage(atlas, sx * ax, sy * ay, w * ax, h * ay, x0 + x * k + dx, y0 + y * k, w * k, h * k);
+        });
+    }
+    c.restore();
+}
 
 // The clearing itself: the night sky, the moon and the stars, the line of trees at the back, the ground in the
 // moonlight with its grass, the path and its dewy meadow, the patches of dew, the bed of moss in its ring of glowing
 // mushrooms, the trees along its sides, and the shadows of what stands on it
 export function drawGround(c, cam, view, t) {
-    const R = ROOM, s1 = cam.scaleAt(R.d1);
-    const sky = c.createLinearGradient(0, 0, 0, cam.groundAt(R.d1));
-    sky.addColorStop(0, C.skyTop); sky.addColorStop(1, C.skyLow);
-    c.fillStyle = sky; c.fillRect(0, 0, view.W, view.H);
-    const top = cam.groundAt(R.d1) - R.wall * 1.1 * s1;
-    for (const st of STARS) {
-        const p = { x: st.u * view.W, y: st.v * Math.max(80, top + 120) };
-        c.globalAlpha = 0.45 + 0.55 * Math.max(0, Math.sin(t * 1.3 + st.ph)); dot(c, p, st.r, C.star);
-    }
-    c.globalAlpha = 1;
-    // the moon, over the trees on the right, with a soft halo
-    {
-        const m = { x: view.W * 0.6, y: Math.max(150, top - 20) }, r = 70;
-        glow(c, m, r * 3.2, '243,235,200', 0.22);
-        dot(c, m, r, C.moon);
-        for (const [dx, dy, k] of [[-22, -14, 0.2], [18, 20, 0.14], [26, -26, 0.1]]) dot(c, { x: m.x + dx, y: m.y + dy }, r * k, C.moonDark);
-    }
-    // the ground, from the front to the trees at the back, and past its sides (the wood goes on)
-    const gx0 = R.x0 - 2400, gx1 = R.x1 + 2400;
-    // (back past the furthest of Belleza's wood, so every tree of it stands on the ground: none stands on the sky)
-    const fl = [P(cam, gx0, R.d0 - 3000), P(cam, gx1, R.d0 - 3000), P(cam, gx1, R.d1 + 1000), P(cam, gx0, R.d1 + 1000)];
-    const gg = c.createLinearGradient(0, fl[2].y, 0, fl[0].y);
-    gg.addColorStop(0, C.groundFar); gg.addColorStop(1, C.ground);
-    fillPts(c, fl, gg);
-    // (the moonlight on it, brightest in the middle of the clearing)
-    glow(c, P(cam, 0, (R.d0 + R.d1) / 2), (R.x1 - R.x0) * 0.55 * cam.scaleAt((R.d0 + R.d1) / 2), '200,230,215', 0.16);
-    // the far trees, behind everything
-    for (const [name, back, filter] of WOOD) piece(c, cam, name, 0, R.d1 + back, { unit: woodUnit(), filter });
-    // the grass: short ticks of ink
-    c.strokeStyle = C.tick; c.lineCap = 'round';
-    for (const g of TICKS) {
-        const s = cam.scaleAt(g.d), p = P(cam, g.x, g.d);
-        c.lineWidth = 3 * s; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x + Math.sin(g.a) * g.l * s, p.y - Math.cos(g.a) * g.l * s); c.stroke();
-    }
+    const R = ROOM;
+    drawBelleza(c, cam, view, t);
+    // (the moonlight on the meadow, brightest in the middle of the clearing)
+    glow(c, P(cam, 0, (R.d0 + R.d1) / 2), (R.x1 - R.x0) * 0.55 * cam.scaleAt((R.d0 + R.d1) / 2), '200,230,215', 0.12);
     // the path coming in from the left, out of the wood, a little paler
     {
         const d0 = DOOR.d, d1 = DOOR.d + DOOR.w;
@@ -356,8 +332,8 @@ export function drawGround(c, cam, view, t) {
     // the bed of moss in the middle, round, and its ring of little glowing mushrooms
     {
         const s = cam.scaleAt(MOSS.d);
-        poly(c, floorEllipse(cam, MOSS.x, MOSS.d, MOSS.rx, MOSS.rd), C.moss, 7 * s);
-        c.fillStyle = 'rgba(30,70,52,0.45)';
+        poly(c, floorEllipse(cam, MOSS.x, MOSS.d, MOSS.rx, MOSS.rd), 'rgba(52,100,80,0.4)', 0);
+        c.fillStyle = 'rgba(30,70,52,0.3)';
         for (let i = 0; i < 46; i++) { const a = i * 2.4, r = Math.sqrt((i + 0.5) / 46) * 0.9, q = P(cam, MOSS.x + Math.cos(a) * MOSS.rx * r, MOSS.d + Math.sin(a) * MOSS.rd * r); c.beginPath(); c.arc(q.x, q.y, 9 * s, 0, Math.PI * 2); c.fill(); }
         for (const m of RING) {
             const x = MOSS.x + Math.cos(m.a) * (MOSS.rx + 50), d = MOSS.d + Math.sin(m.a) * (MOSS.rd + 40), sm = cam.scaleAt(d), b = P(cam, x, d), breathe = 0.6 + 0.4 * Math.sin(t * 1.2 + m.a * 3);
@@ -372,49 +348,6 @@ export function drawGround(c, cam, view, t) {
     for (const o of [...SPOTS, ...DECOR]) shadow(c, cam, o.x + 20, o.d - 10, o.w / 2 + 30, o.dd / 2 + 40);
 }
 
-
-// The roof of leaves, over everything that stands (the trees reach up into it): on each side a mass of the night's
-// teal from the top of the screen down to a wavy, scalloped edge that rises towards the middle, where the clearing is
-// open to the sky; Belleza's leaves over it, swaying a little. In screen px (view.W x view.H, its top under the header)
-let CANOPY_LEAVES = null;
-export function drawCanopy(c, cam, view, t) {
-    const R = ROOM, W = view.W;
-    // (it comes down over the branches of Belleza's near trees, as in its card, so they reach up into it)
-    const low = Math.max(view.H * 0.16, Math.min(view.H * 0.5, P(cam, 0, R.d1 + 60, (1878 - 420) * woodUnit()).y));
-    const open = W * 0.2, mid = W * 0.55;
-    // (where its leaves lie: made once, along each side's edge and over its mass)
-    if (!CANOPY_LEAVES) {
-        let n = 3;
-        const r = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
-        CANOPY_LEAVES = Array.from({ length: 34 }, (_, i) => ({ side: i % 2 ? 1 : -1, u: r(), v: r(), leaf: LEAVES[Math.floor(r() * LEAVES.length)], k: 0.5 + r() * 0.6, ph: r() * 6, flip: r() < 0.5 }));
-    }
-    const img = ready(leafAtlas.parts[0], 'leaves');
-    for (const side of [-1, 1]) {
-        // its edge: from the opening at the top down and out to the side, as scallops
-        const x0 = side < 0 ? mid - open / 2 : mid + open / 2, x1 = side < 0 ? -40 : W + 40;
-        const edge = [];
-        const N = 40;
-        for (let i = 0; i <= N; i++) {
-            const u = i / N, x = x0 + (x1 - x0) * u, y = -20 + (low + 60 - -20) * Math.sqrt(u);
-            const bump = Math.abs(Math.sin(u * Math.PI * 7 + side)) * 34 * (0.4 + u) + Math.sin(t * 0.6 + u * 5) * 4;
-            edge.push({ x, y: y + bump });
-        }
-        const mass = [{ x: x0, y: -60 }, ...edge, { x: x1, y: -60 }];
-        poly(c, mass, '#163C40', 7);
-        // (a lighter rim along its edge, as the light of the moon on the leaves)
-        stroke(c, edge.map((p) => ({ x: p.x, y: p.y - 10 })), 10, 'rgba(110,160,140,0.55)');
-        if (!img) continue;
-        const ax = img.width / 1024, ay = img.height / 185;
-        for (const lf of CANOPY_LEAVES) {
-            if (lf.side !== side) continue;
-            const i = Math.min(N, Math.floor(lf.u * N)), e = edge[i], [w, h, sx, sy] = lf.leaf;
-            const x = e.x, y = e.y - 30 - lf.v * Math.min(260, e.y + 20), k = lf.k * Math.min(1.2, W / 1000 + 0.4);
-            c.save(); c.translate(x, y); c.rotate(0.04 * Math.sin(t * 0.7 + lf.ph)); if (lf.flip) c.scale(-1, 1);
-            c.drawImage(img, sx * ax, sy * ay, w * ax, h * ay, -w * k / 2, -h * k / 2, w * k, h * k);
-            c.restore();
-        }
-    }
-}
 
 // The fireflies, last, over everything: drifting and blinking
 export function drawAir(c, cam, t) {
@@ -453,14 +386,13 @@ export function drawPrints(c, cam, prints, t = 0) {
 // Each thing of the clearing, back to front, with whatever stands among them (the puppets) put in at its depth:
 // `between(d0, d1)` draws what stands between two depths
 export function drawThings(c, cam, spots, t, between, hider = null) {
-    const all = [...spots.map((s) => ({ s, d: s.d })), ...DECOR.map((o) => ({ o, d: o.d })), ...SIDES.map((tr) => ({ tr, d: tr.d }))].sort((a, b) => b.d - a.d);
+    const all = [...spots.map((s) => ({ s, d: s.d })), ...DECOR.map((o) => ({ o, d: o.d }))].sort((a, b) => b.d - a.d);
     let last = Infinity;
     for (const it of all) {
         between(it.d, last);
         last = it.d;
         if (it.s) drawSpot(c, cam, it.s, t, hider);
-        else if (it.o) drawDecor(c, cam, it.o, t);
-        else piece(c, cam, it.tr.name, it.tr.x, it.tr.d, { unit: it.tr.unit, filter: 'brightness(0.85)', lean: 0.006 * Math.sin(t * 0.5 + it.tr.d) });
+        else drawDecor(c, cam, it.o, t);
     }
     between(-Infinity, last);
 }
@@ -473,7 +405,7 @@ function drawDecor(c, cam, o, t) {
 
 // How each hiding place moves as it is looked in (`open`, 0..1): it leans aside about its foot, the way away from the
 // middle of the clearing (the tree only sways: Sid goes round its trunk); the log rolls a little
-const OPEN = { tree: 0.03, fern: 0.22, log: 0.06, cone: 0.2, bush: 0.16, shrooms: 0.2, stones: 0.16, fan: 0.24 };
+const OPEN = { lotus: 0.2, fern: 0.22, log: 0.06, cone: 0.2, bush: 0.16, shrooms: 0.2, stones: 0.16, fan: 0.24 };
 function drawSpot(c, cam, sp, t, hider) {
     const s = cam.scaleAt(sp.d), shake = sp.shake > 0 ? Math.sin(t * 46) * 7 * Math.min(1, sp.shake * 2) : 0;
     const o = sp.open, d0 = sp.d - sp.dd / 2, h = sp.h, w = wideOf(PIECES[sp.id]), way = sp.x < 0 ? -1 : 1;
@@ -482,7 +414,7 @@ function drawSpot(c, cam, sp, t, hider) {
     if (sp.lit > 0.01) glow(c, P(cam, sp.x, d0, h * 0.45), Math.max(w, h) * 0.7 * s, '255,240,200', 0.55 * sp.lit);
     // (the pine cone glows, as in its card, breathing)
     if (sp.id === 'cone') glow(c, P(cam, sp.x, sp.d, h * 0.45), h * 0.9 * s, '250,236,120', 0.22 + 0.08 * Math.sin(t * 1.3));
-    const breeze = (sp.id === 'fern' || sp.id === 'fan' || sp.id === 'tree' ? 0.015 : 0) * Math.sin(t * 0.8 + sp.x * 0.01);
+    const breeze = (sp.id === 'fern' || sp.id === 'fan' || sp.id === 'lotus' ? 0.015 : 0) * Math.sin(t * 0.8 + sp.x * 0.01);
     piece(c, cam, sp.id, sp.x, sp.d, { lean: way * OPEN[sp.id] * o + breeze + shake * 0.004, dx: shake + way * 40 * o });
         c.restore();
     // hidden in a hurry: a foot shows at its foot, in his colours

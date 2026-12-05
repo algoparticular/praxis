@@ -26,7 +26,7 @@
 // (puppet.js). (Its first home was the inside of Gratitud's house, November 2026; its names keep `house`.)
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, watchEffect } from 'vue';
 import { createPuppet, SID_TALL } from '../puppet.js';
-import { BOUNDS, ENTRY, ROOM, DEW, SPOTS, beginFrame, createSpots, drawAir, drawCanopy, drawPrints, drawGround, drawThings, obstacles, onMoss, onDew, scatterDew, setLayout, spotAt } from './clearing.js';
+import { BOUNDS, ENTRY, ROOM, DEW, SPOTS, beginFrame, createSpots, drawAir, drawPrints, drawGround, drawThings, obstacles, onMoss, onDew, scatterDew, setLayout, spotAt } from './clearing.js';
 import { play, vibrate } from '../../composables/useSound.js';
 import { menuOpen } from '../../composables/menuOpen.js';
 import SidHead from './SidHead.vue';
@@ -522,7 +522,6 @@ function draw(now) {
     drawThings(c, cam, spots, tt, (d0, d1) => {
         for (const { p } of order) if (p.state.d >= d0 && p.state.d < d1) p.draw(c, cam);
     }, PLAYERS[hider.value]);
-    drawCanopy(c, cam, view, tt);
     drawAir(c, cam, tt);
 }
 function loop(now) {
