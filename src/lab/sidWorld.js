@@ -1259,7 +1259,9 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             l.heading = turnAngle(l.heading ?? -Math.PI / 2, l.aim, dt * 5);
         }
     }
+    let sidAt = { x: 0, d: 0 };             // (where Sid is, for whoever looks at him)
     function update(dt, sid) {
+        sidAt = sid;
         // (sid.pace: how fast the world's time goes; while he meditates it all but stops: the wind, the clouds, the sun,
         // the day; only the colour keeps spreading out of him)
         const pace = sid.pace ?? 1;
@@ -1612,14 +1614,18 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     // slowly, sways a touch and glows while Sid meditates beside him
     function drawSad(c, item, l, col) {
         const t = time, g = l.glow ?? 0, k = MEDITATOR.k;
+        // (woken by Sid sitting beside him: his eyes open and look at Sid, with a little start that settles)
+        l.eyes = (l.eyes ?? 0) + ((l.awake ? 1 : 0) - (l.eyes ?? 0)) * Math.min(1, 1 / 20);
+        l.start = Math.max(0, (l.start ?? 0) - 1 / 40);
+        const lift = Math.sin(Math.PI * (l.start ?? 0)) * 40, look = Math.max(-1, Math.min(1, (sidAt.x - item.x) / 400));
         if (g > 0.01) {
             const gr = c.createRadialGradient(0, -260 * k, 0, 0, -260 * k, 420 * k);
             gr.addColorStop(0, `rgba(233,221,251,${0.4 * g})`); gr.addColorStop(1, 'rgba(233,221,251,0)');
             c.fillStyle = gr; c.beginPath(); c.arc(0, -260 * k, 420 * k, 0, Math.PI * 2); c.fill();
         }
-        c.save(); c.scale(k, k);
+        c.save(); c.translate(0, -lift); c.scale(k, k);
         drawLotus(c, { ink: mixRgb(screen.ink, SAD.ink, col), white: mixRgb(screen.white, SAD.white, col),
-            breath: Math.sin(t * Math.PI * 2 * 0.1), sway: 0.015 * col * Math.sin(t * 0.4) });
+            breath: Math.sin(t * Math.PI * 2 * 0.1), sway: 0.015 * col * Math.sin(t * 0.4), open: l.eyes, look: look * l.eyes });
         c.restore();
     }
 
@@ -2573,6 +2579,22 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         return best && Object.assign(best, { who, key: `${who}:${Math.round(home.x)},${Math.round(home.d)}` });
     }
 
+    // Sad meditating near (x, depth), within `range`: his item, or null; `wakeSad(item, on)`: he opens his eyes, looks at
+    // Sid and gives a little start (on), or closes them again (off): the hide and seek (LabSid.vue)
+    function sadNear(x, d, range) {
+        let best = null, bestD = range;
+        for (const item of patches(x - range - 600, x + range + 600, d - range - 300, d + range + 300)) {
+            if (!item.sad) continue;
+            const dist = Math.hypot(item.x - x, (item.d - d) * 1.6);
+            if (dist < bestD) { bestD = dist; best = item; }
+        }
+        return best;
+    }
+    function wakeSad(item, on = true) {
+        const l = lifeOf(item);
+        l.awake = on; if (on) l.start = 1;
+    }
+
     // The door of a house near (x, depth), within `range` of where one stands to go in: { x, d, up } or null
     function doorNear(x, d, range = 600) {
         let best = null;
@@ -2661,5 +2683,5 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     }
     // (seedLight: the light of a card's seeds, for the page to fly one from the button to where it is planted)
     const seedLight = (card) => { if (card === STAR_SEED) return STAR_LIGHT; const z = ZONES.find((q) => q.card === card); return z ? colourOf([{ z, w: 1 }], 'bead', 0.5).light : [255, 244, 214]; };
-    return { order: () => zoneOrder.map((z) => z.card), update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, samasNear, speakerNear, drive, hopSamas, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, skyLight: () => skyLight, setClock: (v) => { clock = ((v % 1) + 1) % 1; } };
+    return { order: () => zoneOrder.map((z) => z.card), update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, samasNear, speakerNear, sadNear, wakeSad, drive, hopSamas, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, skyLight: () => skyLight, setClock: (v) => { clock = ((v % 1) + 1) % 1; } };
 }

@@ -794,6 +794,12 @@ function bloomDone() {
 // its own chunk, loaded only when he goes in). Its "back to the world" (or Escape, or the labyrinth in the header's
 // corner) brings him out at its door. `/sid?escondidas` goes straight in (to try it)
 const HideSeek = defineAsyncComponent(() => import('./house/HideSeek.vue'));
+// The hide and seek's way in now (December 2026; Gratitud, whose house had it, rests): sitting in lotus beside Sad, who
+// meditates in Vipassana's world, for `after` s once he has spoken to him (memory.met), he opens his eyes and looks at
+// Sid (`wakeSad` in sidWorld.js), and `wake` s later the world zooms in and the game opens; once a sitting
+// (`state.sadTried`). Coming back, Sid is still sitting beside him, and Sad closes his eyes again
+const SAD_JOIN = { near: 650, after: 3, wake: 1.4 };
+let sadItem = null;
 const house = reactive({ open: false, played: false });
 const HOUSE_AFTER = 0.3, DOOR_REACH = 90;
 let houseTimer = 0, doorT = 0;
@@ -814,10 +820,11 @@ function closeHouse() {
     const door = world.doorNear(state.x, state.d, 2000);
     if (door) { state.x = door.x; state.d = door.d - 120; state.heading = -Math.PI / 2; state.feet = [null, null]; }
     state.toDoor = false; doorT = 0;
-    // a game played in it gives a seed of Gratitud as he comes out (once a visit)
+    if (sadItem) { world.wakeSad(sadItem, false); sadItem = null; }
+    // a game played gives a seed of Vipassana, Sad's world, as he comes back (once a visit)
     if (house.played && !wonHere.has('house')) {
         wonHere.add('house');
-        setTimeout(() => { if (!gone) addSeed(PLACE_SEED[24], { x: sidOnScreen.x, y: sidOnScreen.y - 60 }); }, 1200);
+        setTimeout(() => { if (!gone) addSeed(PLACE_SEED[31], { x: sidOnScreen.x, y: sidOnScreen.y - 60 }); }, 1200);
     }
     house.played = false;
 }
@@ -993,7 +1000,7 @@ const state = {
     glance: null, nextGlance: 3,
     feet: [null, null],            // his feet on the floor: { x, d, y } (y: lifted), each at its own depth
     steps: [null, null], toes: [0, 0], legTuck: [0, 0],
-    legSit: [0, 0], sitT: 9, rising: false, settled: true,
+    legSit: [0, 0], sitT: 9, rising: false, settled: true, sadTried: false,
     float: 0,                                                // floating in lotus at Vipassana's place, as in its card (0..1)
     plantT: 0, planted: false,                               // seconds sitting away from the places, and whether he planted this time
     sowing: null,                                            // the seed on its way to where it is born: { t, x, d, light }
@@ -1279,7 +1286,7 @@ function onVisibility() {
 }
 function sit(on = !ui.sitting, minutes = null) {
     if (on === ui.sitting) return;
-    if (on) samas.tried = false; else leaveSamas();
+    if (on) { samas.tried = false; state.sadTried = false; } else leaveSamas();
     keepAwake(on);
     if (on) { satThisVisit = true; clearTimeout(hintTimer); learn('sat'); }
     ui.hint = false;
@@ -1662,6 +1669,16 @@ function update(dt, now) {
     if (seated && card == null && portal.card == null && !ui.guide && samas.phase === 'off' && !samas.tried && !state.sowing && state.sitT > SAMAS_JOIN.after) {
         const pair = world.samasNear(state.x, state.d, SAMAS_JOIN.near);
         if (pair) joinSamas(pair);
+    }
+    // beside Sad, once he has spoken to him, a few seconds: Sad opens his eyes and they go to play hide and seek
+    if (seated && card == null && portal.card == null && !ui.guide && samas.phase === 'off' && !state.sadTried && !state.sowing
+        && state.sitT > SAD_JOIN.after && memory.met.includes('particular')) {
+        const sad = world.sadNear(state.x, state.d, SAD_JOIN.near);
+        if (sad) {
+            state.sadTried = true; sadItem = sad;
+            world.wakeSad(sad); play('star');
+            setTimeout(() => { if (!gone && ui.sitting && !house.open && portal.card == null) enterHouse(); else world.wakeSad(sad, false); }, SAD_JOIN.wake * 1000);
+        }
     }
     if (card != null) learn('place');
     // Standing at a place, a ring of light under his feet, in its rulito's colour: here, sitting, something happens;
