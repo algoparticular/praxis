@@ -4,7 +4,10 @@
 // it forms over him before the card opens, all in particles (three.js, useStardust.js), in the colours of the chakras
 // (the score's language, the same in every world; not the card's palette):
 // - motes of light come out of his heart and gather into one atom a note, each opening its shells as it goes, rising
-//   to its place over him, from the root up; each sounds its note as it lands (`garden`), the root first;
+//   to its place over him, from the root up, leaving a trail of light behind it; each sounds its note as it lands
+//   (`garden`), the root first, and a ring of its light goes out of it. They stand as a chord is written: stacked, the
+//   higher notes higher, every other one to the other side, so each has room to be big on a phone; each in a halo of
+//   its colour, breathing;
 // - the atoms of beings he has met (`known`: Particular is Sid, always) become their beings, drawn in dots;
 // - and then the chord does what its kind does, with no words:
 //   major (Hogar, C): the beings open outwards and the chord climbs (`converge`): it opens;
@@ -24,7 +27,8 @@
 //   sharp is of the one below, a flat of the one above): its colour leans a third of the way to the next one;
 // - major and major seventh open (`converge`; the seventh more slowly, "it opens calmly"), minor and minor seventh
 //   draw in (`inhale`, "it looks inwards");
-// - everything goes back into his heart and the card opens (`done`).
+// - everything goes back into his heart, the highest note first, each on a spiral, and his heart beats with each one
+//   (its light, and a ring at the last); then the card opens (`done`). Far stars stand in the dusk behind it all.
 // His sitting is all it waits for: getting up takes it away (LabSid.vue unmounts it).
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { play } from '../composables/useSound.js';
@@ -105,7 +109,12 @@ const MEET = (KIND.meet / TURN) * 1000;
 // dominant: the tension, then the resolution
 const TENSE_AT = BEINGS_AT + 1300, RESOLVE_AT = TENSE_AT + 1500, MOVE_AT = RESOLVE_AT + 750, MOVE = 900, REFORM_AT = RESOLVE_AT + 1700;
 const RESOLVED_AT = MOVE_AT + MOVE;
-const GO_AT = dominant ? RESOLVED_AT + (RATIOS[''].meet / TURN) * 1000 + 700 : Math.max(OPEN_AT + 2600, HANDS_AT + MEET + 900), GO = 1100, END = GO_AT + 1500;
+const GO_AT = dominant ? RESOLVED_AT + (RATIOS[''].meet / TURN) * 1000 + 700 : Math.max(OPEN_AT + 2600, HANDS_AT + MEET + 900), GO = 1300;
+// (going back, the highest note first, one after another; his heart beats as each arrives, and once more at the last)
+const RETURN_STEP = 260;
+const RETURN = voices.map((V) => voices.filter((o) => (o.to ?? o.midi) > (V.to ?? V.midi)).length * RETURN_STEP);
+const HOME = (v) => GO_AT + RETURN[v] + GO * 0.8, LAST = Math.max(...voices.map((_, v) => HOME(v)));
+const END = LAST + 900;
 
 const ease = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2);
 const clamp = (k) => Math.max(0, Math.min(1, k));
@@ -117,7 +126,7 @@ const TINTS = BEINGS.map((b) => rgb(b.colour));
 const tintOf = (V) => (V.lean != null ? mix(TINTS[V.n], TINTS[V.lean], 0.35) : TINTS[V.n]);
 
 // ---- the beings, as points ----
-const BEING_H = 100;
+const BEING_H = 180;              // (their points read at this height; drawn at the layout's `size`)
 const shapes = BEINGS.map(() => null);
 const want = new Set(voices.flatMap((v) => [v.n, v.toN]).filter((n) => n != null && props.known.has(BEINGS[n].id)));
 for (const n of want) loadShape(BEINGS[n], BEING_H).then((points) => { shapes[n] = points; });
@@ -126,20 +135,33 @@ for (const n of want) loadShape(BEINGS[n], BEING_H).then((points) => { shapes[n]
 let begun = 0, field = null;
 const timers = [];
 const after = (ms, fn) => timers.push(setTimeout(fn, ms));
+const highest = Math.max(...voices.map((v) => v.midi), ...voices.map((v) => v.to ?? -Infinity));
+const range = Math.max(1, highest - lowest);
 function layout(w) {
     const { heart, crown } = props.at();
-    // (as far apart as fits the screen with the chord opened and room for the hands at its ends)
-    const gap = Math.min(120, (w - 64) / ((N - 1) * (1 + 0.4 * Math.max(0, KIND.open)) + 1));
-    const base = crown.y - 40;
-    // (over him, but kept whole on the screen however far to one side the camera has him; room left for it to open)
-    const half = ((N - 1) / 2) * gap * (1 + 0.4 * Math.max(0, KIND.open)) + gap * 0.5;
-    const cx = Math.min(Math.max(heart.x, half + 32), w - half - 32);
-    return { heart, gap, base, cx };
+    const h = canvas.value?.clientHeight || window.innerHeight;
+    // the lowest note a little over his head, the highest under the header; each being as big as the room lets it
+    const base = crown.y - 60, top = 96;
+    // on a wide screen (a computer, a phone on its side) there is no height for a stack: a row, each note a little
+    // higher than the one before it
+    if (w > h * 0.9) {
+        const gap = Math.min(250, (w - 64) / N), size = Math.max(84, Math.min(200, gap * 0.85, (base - top) * 0.8));
+        const rise = Math.max(0, Math.min(150, base - top - size));
+        const half = ((N - 1) / 2) * gap * 1.18 + size * 0.55;
+        const cx = Math.min(Math.max(heart.x, half + 16), w - half - 16);
+        return { heart, base, rise, size, gap, cx, row: true };
+    }
+    const rise = Math.max(120, Math.min(base - top - 60, N * 170, h * 0.62));
+    const size = Math.max(84, Math.min(190, w * 0.4, (rise / Math.max(1, N - 1)) * 1.25));
+    const amp = Math.max(0, Math.min(w / 2 - size * 0.55 - 12, size * 0.6));
+    const cx = Math.min(Math.max(heart.x, amp + size * 0.55 + 12), w - amp - size * 0.55 - 12);
+    return { heart, base, rise, size, amp, cx };
 }
-// a column and a note's place over him (higher notes higher)
+// a column and a note's place over him: higher notes higher, every other column to the other side (a column between
+// two, as a voice moving as the dominant resolves, goes smoothly from one side to the other); opening widens it
 const spotOf = (L, col, midi, open = 0) => ({
-    x: L.cx + (col - (N - 1) / 2) * L.gap * (1 + 0.4 * open),
-    y: L.base - (midi - lowest) * 5 - 22 * open,
+    x: L.row ? L.cx + (col - (N - 1) / 2) * L.gap * (1 + 0.18 * open) : L.cx - Math.cos(Math.PI * col) * L.amp * (N > 1 ? 1 : 0) * (1 + 0.18 * open),
+    y: L.base - ((midi - lowest) / range) * L.rise - 18 * open,
 });
 // an atom: from where it was born, round his heart, to its place, on a curve, slowing as it arrives
 const BIRTH = voices.map((v, i) => ({ a: Math.PI * (1.15 + 0.7 * (i + 0.5) / N), r: 70, bend: (Math.random() - 0.5) * 0.6 }));
@@ -150,7 +172,7 @@ const centres = voices.map(() => ({ x: 0, y: 0, u: 0, formed: 0, colour: CREAM }
 const frame = { s: -1, open: 0, move: 0, L: null };
 const TRAIL = 14, THREAD = 22, PAIRS = (N * (N - 1)) / 2;
 const HAND_COUNT = N * TRAIL + PAIRS * THREAD;
-let met = 0;
+let met = 0, meetAt = -1e9;
 // a hand's angle (0 at the top), `ago` s before now: from HANDS_AT in the chord's ratios; a dominant's, once it has
 // resolved, from RESOLVED_AT in the major chord's, all starting again together
 function handAngle(V, s, ago = 0) {
@@ -165,8 +187,8 @@ function hands(t, data) {
     const shown = s < 0 ? 0 : clamp((s - HANDS_AT) / 500) * (1 - clamp((s - GO_AT) / 600));
     const ang = voices.map((V) => handAngle(V, s));
     const pos = voices.map((V, v) => {
-        const C = centres[v], r = 24 + BEING_H * 0.3 * C.formed;
-        return { x: C.x, y: C.y - (BEING_H / 2 - 14) * C.formed, r };
+        const C = centres[v], size = frame.L?.size ?? 100, r = 26 + size * 0.36 * C.formed;
+        return { x: C.x, y: C.y - (size / 2 - 14) * C.formed, r };
     });
     let i = 0;
     const put = (x, y, size, alpha, c) => {
@@ -179,16 +201,17 @@ function hands(t, data) {
         const P = pos[v], c = mix(centres[v].colour, CREAM, 0.2);
         for (let j = 0; j < TRAIL; j++) {
             const a = handAngle(V, s, j * 0.01);
-            put(P.x + Math.sin(a) * P.r, P.y - Math.cos(a) * P.r * 0.92, (j ? 4.2 : 7.5) * (1 - j / TRAIL * 0.6), shown * (j ? 0.85 * (1 - j / TRAIL) : 1), c);
+            put(P.x + Math.sin(a) * P.r, P.y - Math.cos(a) * P.r * 0.92, (j ? 5 : 9) * (1 - j / TRAIL * 0.6), shown * (j ? 0.85 * (1 - j / TRAIL) : 1), c);
         }
     });
     // a thread of dots between two atoms, lit as their hands come together (their angles alike)
     for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) {
-        const near = (1 + Math.cos(ang[a] - ang[b])) / 2, lit = near ** 18;
+        const near = (1 + Math.cos(ang[a] - ang[b])) / 2, lit = near ** 14;
         const A = pos[a], B = pos[b], ca = centres[a].colour, cb = centres[b].colour;
         for (let j = 0; j < THREAD; j++) {
-            const k = (j + 0.5) / THREAD, sag = Math.sin(k * Math.PI) * 10;
-            put(A.x + (B.x - A.x) * k, A.y + (B.y - A.y) * k + sag, 3, shown * lit, mix(ca, cb, k));
+            // (from the rim of one to the rim of the other, bowing a little, a light running along it as it lights)
+            const k = (j + 0.5) / THREAD, sag = Math.sin(k * Math.PI) * 16, run = 0.6 + 0.4 * Math.sin(k * 9 - t * 6);
+            put(A.x + (B.x - A.x) * k + sag * 0.4, A.y + (B.y - A.y) * k + sag, 3.6 + 1.6 * lit * run, shown * lit * run, mix(ca, cb, k));
         }
     }
     // every hand together (each time the root has turned `meet` times: worked out, as a frame could step over it): the
@@ -197,13 +220,74 @@ function hands(t, data) {
     const from = resolved ? RESOLVED_AT : HANDS_AT, every = ((resolved ? RATIOS[''] : KIND).meet / TURN) * 1000;
     const n = s < from ? 0 : Math.floor((s - from) / every) + (resolved ? 1 : 0);
     if (n !== met) {
-        if (n > met && shown > 0.5 && (!dominant || resolved)) { field?.boost(0, 0.6); field?.boost(1, 1); play('star'); }
+        if (n > met && shown > 0.5 && (!dominant || resolved)) { field?.boost(M, 0.6); field?.boost(H, 1); field?.boost(G, 0.5); meetAt = s; play('star'); }
         met = n;
     }
 }
 
+// (the field's groups, in the order they are drawn: the light behind, the motes, the hands)
+const G = 0, M = 1, H = 2;
+
+// ---- the light round it all: each atom's halo, the ring as its note lands, the trail as it rises, his heart's
+// light, and far stars in the dusk ----
+const RING = 40, RISE = 30, STARS = 110, HEART_RING = 56;
+const GLOW_COUNT = N * (1 + RING + RISE) + 2 + HEART_RING + STARS;
+const SKY = Array.from({ length: STARS }, () => ({ x: Math.random(), y: Math.random() ** 1.3, size: 1 + Math.random() ** 3 * 2.4, tw: Math.random() * 6.3 }));
+function glows(t, data) {
+    const s = frame.s, L = frame.L;
+    let i = 0;
+    const put = (x, y, size, alpha, c) => {
+        data.positions[i * 3] = x; data.positions[i * 3 + 1] = y; data.sizes[i] = size; data.alphas[i] = Math.max(0, alpha);
+        data.tints[i * 3] = c[0]; data.tints[i * 3 + 1] = c[1]; data.tints[i * 3 + 2] = c[2];
+        i++;
+    };
+    if (s < 0 || !L) { for (; i < GLOW_COUNT; i++) data.alphas[i] = 0; return; }
+    const w = canvas.value?.clientWidth || window.innerWidth, h = canvas.value?.clientHeight || window.innerHeight;
+    const dusk = clamp((s - 200) / 1200) * (1 - clamp((s - LAST + 500) / 1200));
+    const meet = Math.exp(-Math.max(0, s - meetAt) / 450);
+    voices.forEach((V, v) => {
+        const C = centres[v], here = clamp(C.u * 1.4 - 0.2) * (1 - clamp((s - GO_AT - RETURN[v]) / (GO * 0.7)));
+        const land = s - NOTE(v), flash = land > 0 ? Math.exp(-land / 500) : 0;
+        // its halo: as big as its being, breathing, brighter as its note lands and as the hands meet
+        const big = 40 + (L.size * 1.25 - 40) * Math.max(0.35, C.formed);
+        put(C.x, C.y - (L.size / 2 - 10) * C.formed, big * (1 + 0.05 * Math.sin(t * 1.6 + v * 1.9)) * (1 + 0.25 * flash),
+            here * (0.16 + 0.22 * flash + 0.14 * meet), mix(C.colour, CREAM, 0.15));
+        // the ring as its note lands (and a softer one each time every hand meets)
+        const k = clamp(land / 1100), kk = clamp((s - meetAt) / 1100);
+        for (let j = 0; j < RING; j++) {
+            const a = (j / RING) * Math.PI * 2 + v;
+            const r = 14 + L.size * 0.75 * ease(k), r2 = 14 + L.size * 0.55 * ease(kk);
+            const show = land > 0 && k < 1 ? (1 - k) ** 1.5 : 0, show2 = kk < 1 ? (1 - kk) ** 2 * 0.6 * here : 0;
+            const use2 = show2 > show;
+            const rr = use2 ? r2 : r, cy = C.y - (use2 ? (L.size / 2 - 10) * C.formed : 0);
+            put(C.x + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.9, use2 ? 3.4 : 4.4, use2 ? show2 : show, mix(C.colour, CREAM, 0.3));
+        }
+        // the trail behind it as it rises out of his heart, fading once it has landed
+        const left = 1 - clamp((s - NOTE(v)) / 900);
+        for (let j = 0; j < RISE; j++) {
+            const u = C.u * (j / RISE), q = 1 - u;
+            const x = q * q * C.bx + 2 * q * u * C.mx + u * u * C.sx, y = q * q * C.by + 2 * q * u * C.my + u * u * C.sy;
+            put(x, y, 2.2 + 2.6 * (j / RISE), C.u > 0.01 ? left * (j / RISE) ** 1.5 * 0.85 : 0, mix(CREAM, C.colour, j / RISE));
+        }
+    });
+    // his heart's light: soft while it gives, beating as each comes home, and a ring at the last
+    const hx = L.heart.x, hy = L.heart.y;
+    let beat = 0;
+    voices.forEach((_, v) => { const d = s - HOME(v); if (d > 0) beat = Math.max(beat, Math.exp(-d / 260)); });
+    const out = clamp(s / 600) * (1 - clamp((s - LAST - 300) / 600));
+    put(hx, hy, 60 + 70 * beat, out * (0.22 + 0.5 * beat), mix(CREAM, [1, 0.85, 0.7], 0.4));
+    put(hx, hy, 18 + 20 * beat, out * (0.5 + 0.5 * beat), CREAM);
+    const kr = clamp((s - LAST) / 1000);
+    for (let j = 0; j < HEART_RING; j++) {
+        const a = (j / HEART_RING) * Math.PI * 2, r = 10 + 150 * ease(kr);
+        put(hx + Math.cos(a) * r, hy + Math.sin(a) * r * 0.8, 3, s > LAST && kr < 1 ? (1 - kr) ** 1.6 : 0, voices.length ? centres[j % N].colour : CREAM);
+    }
+    // far stars in the dusk
+    for (const st of SKY) put(st.x * w, st.y * h, st.size, dusk * (0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t * 1.3 + st.tw))), CREAM);
+}
+
 function startMotes() {
-    const phone = window.innerWidth < 600, count = phone ? 1700 : 2100;
+    const phone = window.innerWidth < 600, count = phone ? 2200 : 2600;
     const motes = Array.from({ length: count }, (_, i) => {
         const r = Math.random();
         return {
@@ -221,7 +305,7 @@ function startMotes() {
         const move = dominant ? ease(clamp((s - MOVE_AT) / MOVE)) : 0;
         // the tension: from the start of it to the resolution, and gone as they move
         const tension = dominant ? clamp((s - TENSE_AT) / (RESOLVE_AT - TENSE_AT)) * (1 - move) : 0;
-        const back = (m) => ease(clamp((s - GO_AT - m.late * 400) / GO));
+        const back = (m) => ease(clamp((s - GO_AT - RETURN[m.v] - m.late * 260) / GO));
         frame.s = s; frame.open = open; frame.move = move; frame.L = L;
         for (let v = 0; v < N; v++) {
             const V = voices[v];
@@ -242,7 +326,7 @@ function startMotes() {
                 ? clamp((s - BEINGS_AT) / FORM) * (dominant ? 1 - clamp((s - TENSE_AT) / 600) : 1)
                 : clamp((s - REFORM_AT) / FORM);
             const colour = V.toN != null ? mix(tintOf(V), TINTS[V.toN], move) : tintOf(V);
-            Object.assign(centres[v], { x: ax, y: ay, u, formed, colour });
+            Object.assign(centres[v], { x: ax, y: ay, u, formed, colour, bx, by, mx, my, sx: spot.x, sy: spot.y });
         }
         for (let i = 0; i < motes.length; i++) {
             const m = motes[i], V = voices[m.v];
@@ -262,8 +346,9 @@ function startMotes() {
                     const sh = m.shell, S = sh ? SHELLS[m.v][sh - 1] : null;
                     const opened = sh ? ease(clamp((u - (sh - 1) * 0.28) / 0.25)) : 0;
                     // (the shells widen as the chord opens, and spin faster with the tension)
-                    const wide = 1 + 0.35 * open + 0.25 * tension;
-                    const nr = (2 + 3.5 * u) * m.core;
+                    // (and are as big as the room the layout gives a being: an atom never met stands for one)
+                    const wide = (1 + 0.35 * open + 0.25 * tension) * Math.max(1, Math.min(1.8, L.size / 100));
+                    const nr = (2 + 3.5 * u) * m.core * Math.max(1, Math.min(1.5, L.size / 110));
                     let px = Math.cos(m.a + t * 0.8) * nr, py = Math.sin(m.a + t * 0.8) * nr;
                     if (S && opened > 0) {
                         const oa = m.a + t * S.w * (1 + 2 * tension), rx = Math.cos(oa) * S.r * wide, ry = Math.sin(oa) * S.r * S.flat * wide;
@@ -286,17 +371,24 @@ function startMotes() {
                     }
                     if (shape?.length && k2 > 0) {
                         const [px0, py0] = shape[Math.floor(m.pick * shape.length)];
-                        const f = Math.min(1, (L.gap * 0.98) / shape.width) * (1 + 0.15 * open);
-                        const tx = ax + px0 * f, ty = ay + 14 + py0 * f;
+                        // (as big as the layout lets it, narrower where it is wide, and breathing)
+                        const breathe = 1 + 0.035 * Math.sin(t * 1.6 + m.v * 1.9);
+                        const f = Math.min(L.size / BEING_H, (L.size * 1.1) / shape.width) * (1 + 0.12 * open) * breathe;
+                        const tx = ax + px0 * f, ty = ay + L.size / 2 + py0 * f;
                         x += (tx - x) * k2; y += (ty - y) * k2;
-                        size = size + (3 + 1.2 * m.r - size) * k2;
+                        size = size + (3.2 + 1.4 * m.r - size) * k2;
                     }
                     if (open > 0) size *= 1 + 0.25 * open * (0.8 + 0.2 * Math.sin(t * 5 + m.r * 6));
                 }
             }
             // back into his heart
             const k3 = back(m);
-            if (k3 > 0) { x += (hx - x) * k3; y += (hy - y) * k3; alpha *= 1 - k3 * k3; size *= 1 - 0.5 * k3; }
+            if (k3 > 0) {
+                // (on a spiral: turning about his heart as it closes in)
+                const a = k3 * Math.PI * (m.v % 2 ? -1.1 : 1.1), c = Math.cos(a), sn = Math.sin(a), dx = (x - hx) * (1 - k3), dy = (y - hy) * (1 - k3);
+                x = hx + dx * c - dy * sn; y = hy + dx * sn + dy * c;
+                alpha *= 1 - k3 ** 4; size *= 1 - 0.45 * k3;
+            }
             data.positions[i * 3] = x; data.positions[i * 3 + 1] = y;
             data.sizes[i] = size; data.alphas[i] = alpha;
             data.tints[i * 3] = tint[0]; data.tints[i * 3 + 1] = tint[1]; data.tints[i * 3 + 2] = tint[2];
@@ -304,6 +396,8 @@ function startMotes() {
     };
     field = startStardust(canvas.value, {
         groups: [
+            // (under the motes and the hands, so the halos light them from behind)
+            { look: 'soft', dynamic: { count: GLOW_COUNT, update: glows }, drift: 0, jitter: 0, twinkle: 0, reach: 0, parallax: 0 },
             { look: 'soft', dynamic: { count: motes.length, update }, drift: 1.5, jitter: 0.4, twinkle: 0.2, reach: 0, parallax: 0 },
             { look: 'hard', dynamic: { count: HAND_COUNT, update: hands }, drift: 0, jitter: 0.2, twinkle: 0, reach: 0, parallax: 0 },
         ],
@@ -311,16 +405,16 @@ function startMotes() {
 }
 
 onMounted(() => {
-    veil.value = { '--hold': `${GO_AT}ms` };
+    veil.value = { '--hold': `${LAST - 500}ms` };
     startMotes();
     begun = performance.now();
     play('sprout');
     // each note sounds as its atom lands, from the root up
-    voices.forEach((v, i) => after(NOTE(i), () => { play('garden', { midi: v.midi, level: 0.9 }); field?.boost(0, 0.35); }));
+    voices.forEach((v, i) => after(NOTE(i), () => { play('garden', { midi: v.midi, level: 0.9 }); field?.boost(M, 0.35); }));
     if (dominant) {
         after(RESOLVE_AT, () => play('resolve'));
-        after(MOVE_AT, () => field?.boost(0, 0.8));
-    } else after(OPEN_AT, () => { play(KIND.open > 0 ? 'converge' : 'inhale'); field?.boost(0, 0.8); });
+        after(MOVE_AT, () => field?.boost(M, 0.8));
+    } else after(OPEN_AT, () => { play(KIND.open > 0 ? 'converge' : 'inhale'); field?.boost(M, 0.8); });
     after(END, () => emit('done'));
 });
 onBeforeUnmount(() => { timers.forEach(clearTimeout); field?.destroy(); });

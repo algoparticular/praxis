@@ -16,7 +16,7 @@ import { THOUGHTS, SPEAKS } from './thoughts.js';
 import { FRAGMENTS, PARAGRAPHS } from './story.js';
 import { HERBARIUM, kindOf } from './herbarium.js';
 import { CONSTELLATIONS } from './constellations.js';
-import { BEINGS, beingOfCritter, chordInfo, figure } from './score.js';
+import { BEINGS, beingOfCritter, chordBeings, chordInfo, figure } from './score.js';
 import Overture from './Overture.vue';
 import Rulito from '../components/Rulito.vue';
 import SidHead from './house/SidHead.vue';
@@ -774,16 +774,29 @@ function portalWon() { portal.won = true; }
 
 // The chord of the place, formed over him as he sits there before its card opens (ChordBloom.vue, its own chunk): at
 // each of the seven places of the scale (first tried at Hogar, Sacca, Khanti and Pañña, December 2026); once formed it
-// goes into the score (heardChord). Once ever at each place
+// goes into the score (heardChord). Once at each place, until he meets another of its beings
 // (`memory.blooms`, kept once it has formed whole): getting up before takes it away, and it forms again next time.
 const ChordBloom = defineAsyncComponent(() => import('./ChordBloom.vue'));
 const CHORD_BLOOM = new Set([25, 5, 4, 8, 6, 3, 31]);
 const bloom = reactive({ card: null, done: false });
 const bloomAt = () => ({ heart: sowAt.heart, crown: sidCrown });
+// It forms again at a place once he has met a being of its chord he had not met when it last formed there, so the
+// atoms he saw become the beings he knows now (`memory.bloomSaw`; kept before it was, it forms once more).
+// `/sid?acorde` forms it every time he sits at a place, to try it
+const BLOOM_ALWAYS = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('acorde');
+function bloomDue(card) {
+    if (BLOOM_ALWAYS || !memory.blooms.includes(card)) return true;
+    const saw = memory.bloomSaw[card] ?? [], known = knownBeings();
+    return chordBeings(chordFor(card)).some((b) => known.has(b) && !saw.includes(b));
+}
 function bloomDone() {
     const card = bloom.card;
     bloom.card = null; bloom.done = true;
-    if (card != null && !memory.blooms.includes(card)) { memory.blooms.push(card); saveMemory(memory); }
+    if (card != null) {
+        if (!memory.blooms.includes(card)) memory.blooms.push(card);
+        memory.bloomSaw[card] = chordBeings(chordFor(card)).filter((b) => knownBeings().has(b));
+        saveMemory(memory);
+    }
     if (card != null && ui.sitting && world.placeCard(state.x, state.d) === card && portal.card == null) openPortal(card);
     heardChord(card);       // (kept; its motes fly once the card that opened is closed)
 }
@@ -1693,7 +1706,7 @@ function update(dt, now) {
     const door = card != null && PORTALS.has(card) && webgl && !ui.guide;
     if (door && !state.portalDone && portal.card == null && state.underTree >= PORTAL_AFTER) {
         // (at the places on trial its chord forms over him first, ChordBloom.vue, and the card opens once it has)
-        if (CHORD_BLOOM.has(card) && !still && !bloom.done && !memory.blooms.includes(card)) { if (bloom.card == null) bloom.card = card; }
+        if (CHORD_BLOOM.has(card) && !still && !bloom.done && bloomDue(card)) { if (bloom.card == null) bloom.card = card; }
         else openPortal(card);
     }
     if (state.underTree >= RULITO_AFTER && !state.rul && !door && !ui.guide) {
@@ -2317,7 +2330,7 @@ function loop(now) {
 }
 
 // (for trying him out from the browser's console)
-if (typeof window !== 'undefined') window.__sid = { samas, story, overture, openStory, readFragment, note, state, springs, hands, ui, world, walkTo, sit, memory, portal, portalWon, closePortal, toScreen, meditate, shoot: () => stars?.shoot(true), freeSky: () => freeSky(92, Math.min(horizon() * view.k, sidCrown.y) - 24), figure: (card) => { state.lookUp = true; state.look = 1; clearTimeout(state.figure); state.figure = setTimeout(() => {}, 1e9); requestAnimationFrame(() => requestAnimationFrame(() => stars?.constellation(constellationFigure(card), { color: RULITO_COLOURS[card] }))); } };
+if (typeof window !== 'undefined') window.__sid = { bloom, samas, story, overture, openStory, readFragment, note, state, springs, hands, ui, world, walkTo, sit, memory, portal, portalWon, closePortal, toScreen, meditate, shoot: () => stars?.shoot(true), freeSky: () => freeSky(92, Math.min(horizon() * view.k, sidCrown.y) - 24), figure: (card) => { state.lookUp = true; state.look = 1; clearTimeout(state.figure); state.figure = setTimeout(() => {}, 1e9); requestAnimationFrame(() => requestAnimationFrame(() => stars?.constellation(constellationFigure(card), { color: RULITO_COLOURS[card] }))); } };
 
 onMounted(() => {
     document.body.classList.add('lab-page');

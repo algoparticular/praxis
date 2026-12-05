@@ -92,6 +92,15 @@ export function chordInfo(name) {
     };
 }
 
+// The beings a chord shows as it forms over him (ChordBloom.vue): its own, and, for a dominant seventh, those of the
+// major chord a fifth below it resolves to
+export function chordBeings(name) {
+    const ids = new Set(chordInfo(name).notes.map((n) => n.being.id));
+    const [, root, , kind] = /^([A-G])([#b]?)(maj7|m7|m|7)?$/.exec(name ?? '') ?? [];
+    if (kind === '7') for (const n of chordInfo(LETTERS[(LETTERS.indexOf(root) + 3) % 7]).notes) ids.add(n.being.id);
+    return [...ids];
+}
+
 // The overture's words, written by hand one after another (the first as the landing's; the rest a draft: Belén and Juan
 // have the last word on them)
 export const OVERTURE = {
