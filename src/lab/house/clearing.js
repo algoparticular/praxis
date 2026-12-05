@@ -231,7 +231,19 @@ function glow(c, p, r, rgb, a) {
 // A shape lying flat on the ground, an ellipse round (x, d) (rx across, rd in depth), as points
 const floorEllipse = (cam, x, d, rx, rd, n = 40) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return P(cam, x + Math.cos(a) * rx, d + Math.sin(a) * rd); });
 function fillPts(c, pts, fill) { c.fillStyle = fill; c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.closePath(); c.fill(); }
-function shadow(c, cam, x, d, rx, rd, a = 0.22) { fillPts(c, floorEllipse(cam, x, d, rx, rd, 28), `rgba(8,22,30,${a})`); }
+// A soft shape lying on the ground: an ellipse round (x, d), rx across and rd in depth, as it is seen there (narrower
+// and flatter into the distance), dark or light in its middle and nothing at its edge
+function floorGlow(c, cam, x, d, rx, rd, rgb, a, core = 0.35) {
+    const p = P(cam, x, d), w = rx * cam.scaleAt(d), h = Math.max(1, (cam.groundAt(d - rd) - cam.groundAt(d + rd)) / 2);
+    c.save();
+    c.translate(p.x, p.y); c.scale(1, h / w);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, w);
+    g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(core, `rgba(${rgb},${a * 0.8})`); g.addColorStop(1, `rgba(${rgb},0)`);
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, w, 0, Math.PI * 2); c.fill();
+    c.restore();
+}
+// (under what stands: a soft shadow round its foot, as the moon is high, flat on the ground)
+const shadow = (c, cam, x, d, rx, rd, a = 0.42) => floorGlow(c, cam, x, d, rx, rd, '8,22,30', a, 0.25);
 
 // Belleza's scene, as its card is, without the two in their embrace: the clearing lies in its wood. Its sky (the teal
 // of its canopy, with its free leaves) and its meadow are its flat colours; its far woods, its trees in three planes
@@ -322,16 +334,13 @@ export function drawGround(c, cam, view, t) {
         fillPts(c, [P(cam, R.x0 - 900, d0 - 40), P(cam, R.x0 + 260, d0 + 40), P(cam, R.x0 + 260, d1 - 40), P(cam, R.x0 - 900, d1 + 40)], 'rgba(150,185,165,0.13)');
     }
     // the dew: each patch a silver haze with its drops glinting now and then (the meadow on the path too)
-    for (const p of DEW) {
-        const pts = Array.from({ length: 28 }, (_, i) => { const a = i / 28 * Math.PI * 2, r = 0.92 + 0.12 * Math.sin(a * 5 + p.x) + 0.06 * Math.sin(a * 11 + p.d); return P(cam, p.x + Math.cos(a) * p.rx * r, p.d + Math.sin(a) * p.rd * r); });
-        fillPts(c, pts, 'rgba(200,238,232,0.2)');
-    }
+    for (const p of DEW) floorGlow(c, cam, p.x, p.d, p.rx * 1.15, p.rd * 1.15, '205,240,234', 0.22, 0.4);
     for (const g of DEW_DOTS) {
         const q = P(cam, g.x, g.d), s = cam.scaleAt(g.d), tw = Math.max(0, Math.sin(t * 1.7 + g.ph)) ** 4;
         dot(c, q, g.r * s * (0.8 + 0.4 * tw), `rgba(225,250,246,${0.45 + 0.5 * tw})`);
     }
     // what stands on the ground casts a soft shadow (the moon is high)
-    for (const o of [...SPOTS, ...DECOR]) shadow(c, cam, o.x + 20, o.d - 10, o.w / 2 + 30, o.dd / 2 + 40);
+    for (const o of [...SPOTS, ...DECOR]) shadow(c, cam, o.x, o.d + o.dd * 0.1, o.w * 0.5, o.dd * 0.42);
 }
 
 
