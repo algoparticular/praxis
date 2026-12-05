@@ -2,22 +2,106 @@
 // who meditates in Vipassana's world (LabSid.vue), or straight with `/sid?escondidas`. The moon and the stars over a
 // line of trees at the back, trunks along its sides with a way in on the left (a path out of a dewy meadow), a ring of
 // little glowing mushrooms round a bed of moss in its middle, fireflies; its eight hiding places are things of the wood
-// big enough for a Sid: the hollow of a great tree, a fallen log, a big fern, a rock, a clump of great mushrooms, tall
-// grass, a bush and a pile of stones. Its dew is the room's old sand: they come in along the path with wet feet, and a
+// big enough for a Sid, each a piece drawn by the illustrator or by Juan for a card, taken from its layers (PIECES): a
+// pink tree of Celebración, Fe's fallen log (whole, with its mushrooms and stones), Celebración's fern, Upekkha's yellow mushrooms, Belleza's bush with its
+// stone and its pile of stones, Paciencia's pine cone and Juan's fan. Its dew is the room's old sand: they come in along the path with wet feet, and a
 // wet foot leaves a print that glints in the moonlight on the moss, fainter each step; a few patches of dew (lying
 // somewhere else each turn) wet them again; on the bed of moss nothing shows. Drawn in code as by hand (every line
-// wavers a little, the same way each frame), a sketch to draw over.
+// wavers a little, the same way each frame); the pieces a little darker, as by night.
 //
 // Coordinates as in the world: x across (0 in the middle), d into the distance (0 near the front), up in px over the
 // ground. A camera `cam` ({ x0, cam, groundAt(d), scaleAt(d), perDepth }) puts a point on the screen. `ROOM` is the
 // clearing (its trees at x0, x1 and d1, as tall as `wall`), `BOUNDS` where they can walk.
 
+import { assetUrl } from '../../assetUrl.js';
+import shroomsUrl from '../suelo/pondShrooms-colour.webp?url';
+import coneUrl from '../suelo/pacCone-colour.webp?url';
+import fanUrl from '../anima/anSunFan-colour.webp?url';
+
 export const INK = '#102A34';
+// The pieces drawn for the cards, as the clearing uses them: each one or more pictures (`parts`, each with its box in
+// px of its card's art, where the card's scene puts it; a picture may be stored smaller than its box) and its foot, the
+// middle of where it stands on the ground in the same px; `h`: how tall it stands in the clearing (a Sid standing is
+// about 700). Celebración's trees end in the crowns borrowed from Belleza (scripts/make-celebracion-crowns.mjs)
+const pic = (src) => (typeof Image !== 'undefined' ? Object.assign(new Image(), { src }) : null);
+const layer = (path) => pic(assetUrl(`/assets/${path}.webp`));
+const PIECES = {
+    tree: { parts: [['celebracion/crownRight', [1009, -635, 1161, 641]], ['celebracion/tipRight', [1974, -238, 345, 244]], ['celebracion/treeRight', [1538, 0, 557, 1190]]], foot: [1816, 1190], h: 1500 },
+    treeL: { parts: [['celebracion/crownLeft', [27, -438, 811, 444]], ['celebracion/tipLeft', [480, -133, 193, 139]], ['celebracion/treeLeft', [0, 0, 599, 1279]]], foot: [300, 1279], h: 1550 },
+    // (Fe's log whole: its layer and, over it, its pure copy, which has the part the card's blue lies over)
+    log: { parts: [['fe/log', [0, 0, 723, 305]], ['fe/log-pure', [0, 0, 723, 305]]], foot: [362, 300], h: 360 },
+    fern: { parts: [['celebracion/fern', [0, 0, 620, 669]]], foot: [310, 666], h: 640 },
+    shrooms: { parts: [[shroomsUrl, [0, 0, 313, 233]]], foot: [156, 231], h: 470 },
+    bush: { parts: [['belleza/bush', [0, 0, 573, 277]]], foot: [290, 270], h: 330 },
+    stones: { parts: [['belleza/cairn', [0, 0, 274, 203]]], foot: [137, 197], h: 470 },
+    cone: { parts: [[coneUrl, [0, 0, 248, 338]]], foot: [124, 336], h: 520 },
+    fan: { parts: [[fanUrl, [0, 0, 506, 465]]], foot: [253, 461], h: 540 },
+    logs: { parts: [['celebracion/logs', [0, 0, 486, 191]]], foot: [243, 186], h: 170 },
+    glow: { parts: [['belleza/mushrooms', [0, 0, 545, 183]]], foot: [272, 178], h: 150 },
+    grove: { parts: [['belleza/treesMid', [0, 0, 1711, 939]]], foot: [855, 939], h: 1100 },
+};
+// (each part: its picture, its box in art px, and what of the picture to take, in its own px, if not all of it)
+for (const P of Object.values(PIECES)) P.parts = P.parts.map(([src, box, crop]) => ({ img: src.includes('/') && !src.startsWith('/') && !src.includes('.') ? layer(src) : pic(src), box, crop }));
+// One palette for the collage: pieces from many cards, each in its own colours, would not belong together, so each is
+// mapped through the clearing's own night colours by how light it is (a gradient map: its lines to the ink, its fills
+// along the night's teal to the cream of the moon), mixed with what it was (`KEEP`: how much of its own colour stays,
+// more for the pine cone, a light). Made once per picture, as it loads
+const MAP = [[0, [15, 38, 48]], [0.3, [38, 74, 78]], [0.55, [86, 128, 112]], [0.78, [178, 186, 170]], [1, [243, 235, 200]]];
+const KEEP = { cone: 0.6, default: 0.35 };
+function mapped(L) {
+    for (let i = 1; i < MAP.length; i++) {
+        if (L <= MAP[i][0]) { const [l0, a] = MAP[i - 1], [l1, b] = MAP[i], t = (L - l0) / (l1 - l0); return a.map((v, k) => v + (b[k] - v) * t); }
+    }
+    return MAP[MAP.length - 1][1];
+}
+function harmonize(img, keep) {
+    const cv = document.createElement('canvas');
+    cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+    const c = cv.getContext('2d', { willReadFrequently: true });
+    c.drawImage(img, 0, 0);
+    try {
+        const data = c.getImageData(0, 0, cv.width, cv.height), px = data.data;
+        for (let i = 0; i < px.length; i += 4) {
+            if (!px[i + 3]) continue;
+            const L = (0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]) / 255, m = mapped(L);
+            for (let k = 0; k < 3; k++) px[i + k] = px[i + k] * keep + m[k] * (1 - keep);
+        }
+        c.putImageData(data, 0, 0);
+    } catch { return img; }   // (a picture that cannot be read: as it is)
+    return cv;
+}
+const ready = (part, name) => {
+    if (part.ready) return part.ready;
+    if (!part.img?.complete || !part.img.naturalWidth) return null;
+    part.ready = typeof document === 'undefined' ? part.img : harmonize(part.img, KEEP[name] ?? KEEP.default);
+    return part.ready;
+};
+// the trees at the back darker, as silhouettes, and those along the sides a little darker than the hiding places
+const NIGHT = 'none', FAR = 'brightness(0.5)', SIDE = 'brightness(0.78)';
+// A piece standing at (x, d) on the ground: `lean` (radians, about its foot), `dx` (moved across), `flip`
+function piece(c, cam, name, x, d, { lean = 0, dx = 0, flip = false, filter = NIGHT, h = null } = {}) {
+    const P = PIECES[name], base = P_(cam, x + dx, d), s = cam.scaleAt(d), k = (h ?? P.h) / tallOf(P) * s;
+    c.save();
+    c.translate(base.x, base.y); c.rotate(lean); if (flip) c.scale(-1, 1);
+    c.filter = filter;
+    for (const part of P.parts) {
+        const img = ready(part, name), { box, crop } = part;
+        if (!img) continue;
+        const [bx, by, bw, bh] = box, iw = img.width, ih = img.height, ax = iw / bw, ay = ih / bh;
+        const [cx, cy, cw, ch] = crop ?? [0, 0, bw, bh];
+        c.drawImage(img, cx * ax, cy * ay, cw * ax, ch * ay, (bx + cx - P.foot[0]) * k, (by + cy - P.foot[1]) * k, cw * k, ch * k);
+    }
+    c.restore();
+}
+// how tall a piece is in its art (from the top of its highest part to its foot), and how wide for its height
+const tallOf = (P) => P.foot[1] - Math.min(...P.parts.map((q) => q.box[1] + (q.crop?.[1] ?? 0)));
+const wideOf = (P) => { const xs = P.parts.flatMap((q) => { const x0 = q.box[0] + (q.crop?.[0] ?? 0); return [x0, x0 + (q.crop?.[2] ?? q.box[2])]; }); return (Math.max(...xs) - Math.min(...xs)) / tallOf(P) * P.h; };
+const P_ = (cam, x, d, up = 0) => { const s = cam.scaleAt(d); return { x: cam.x0 + (x - cam.cam) * s, y: cam.groundAt(d) - up * s }; };
 const C = {
     skyTop: '#0B1A2E', skyLow: '#24435E', star: '#F7F1D6', moon: '#F3EBC8', moonDark: '#D8CFA6',
     treeFar: '#173149', treeFarLight: '#21425C', ground: '#3D6862', groundFar: '#2F5452', tick: 'rgba(16,42,52,0.35)',
     path: '#5C7E72', bark: '#6A5140', barkDark: '#4A3829', hollow: '#140E0A', crown: '#24584E', crownLight: '#2F6E5F',
-    fern: '#4E9C7E', fernDark: '#2F6E5A', rock: '#8D95A3', rockDark: '#6A7180', moss: '#5E9C74', mossDark: '#477E5C',
+    fern: '#4E9C7E', fernDark: '#2F6E5A', rock: '#8D95A3', rockDark: '#6A7180', moss: '#46735C', mossDark: '#3A6350',
     cap: '#E86A6A', capPink: '#F2A0B4', capDark: '#B94A55', stem: '#F4EAD6', grass: '#5E9A6E', grassDark: '#3E7454',
     bush: '#3C8063', bushDark: '#2B634C', berry: '#FF6F61', glow: '#BFF3E2', firefly: '255,236,150', stone: '#A7AA9E', stoneDark: '#7F8378',
 };
@@ -30,31 +114,31 @@ const C = {
 // the ground, how wide, how deep, how high; where a Sid stands to go into it or to look in it, `spot`), and what only
 // stands there (a stump, a few glowing mushrooms: in the way, not a hiding place)
 const NAMES = {
-    tree: ['el hueco del árbol', 'the hollow tree'], fern: ['el helecho', 'the fern'], log: ['el tronco caído', 'the fallen log'],
-    rock: ['la roca', 'the rock'], bush: ['el arbusto', 'the bush'], shrooms: ['los hongos', 'the mushrooms'],
-    stones: ['la pila de piedras', 'the pile of stones'], grass: ['el pastizal', 'the tall grass'],
+    tree: ['el árbol', 'the tree'], fern: ['el helecho', 'the fern'], log: ['el tronco caído', 'the fallen log'],
+    cone: ['la piña', 'the pine cone'], bush: ['el arbusto', 'the bush'], shrooms: ['los hongos', 'the mushrooms'],
+    stones: ['la pila de piedras', 'the pile of stones'], fan: ['el abanico', 'the fan'],
 };
-// [id, x, d, w, dd, h, spot x, spot d]
+// [id, x, d, w, dd, h, spot x, spot d] (w and dd: what it takes of the ground, in the way; h: how tall it stands, PIECES)
 const LAYOUTS = {
     tall: {
         room: { x0: -1150, x1: 1150, d0: -300, d1: 2500 }, bounds: { x0: -1070, x1: 1070, d0: -230, d1: 2410 },
         door: { d: 1150 }, rug: { x: 0, d: 1050, rx: 420, rd: 360 },
         dew: [[-150, 190, 220, 130], [60, 1800, 170, 140], [-320, 2100, 180, 110]],
-        spots: [['tree', -680, 2420, 380, 280, 1150, -680, 2180], ['fern', 760, 2420, 460, 200, 600, 760, 2200],
-            ['log', 720, 1650, 560, 260, 230, 720, 1400], ['rock', -640, 1720, 380, 280, 440, -640, 1460],
-            ['bush', 760, 900, 380, 300, 400, 760, 670], ['shrooms', -120, 620, 440, 300, 480, -120, 360],
-            ['stones', 720, 280, 340, 240, 380, 720, 60], ['grass', -720, 180, 440, 160, 520, -720, -50]],
-        decor: [['stump', 1010, 2300, 170, 150, 170], ['glow', 300, 2350, 200, 140, 120]],
+        spots: [['tree', -640, 2400, 300, 200, -640, 2200], ['fern', 760, 2420, 460, 220, 760, 2200],
+            ['log', 700, 1650, 560, 200, 700, 1430], ['cone', -640, 1720, 300, 220, -640, 1500],
+            ['bush', 720, 900, 560, 240, 720, 680], ['shrooms', -120, 620, 420, 240, -120, 380],
+            ['stones', 720, 280, 380, 220, 720, 60], ['fan', -700, 180, 420, 180, -700, -50]],
+        decor: [['logs', 960, 2330, 380, 140], ['glow', 280, 2380, 420, 120]],
     },
     wide: {
         room: { x0: -1750, x1: 1750, d0: -300, d1: 1700 }, bounds: { x0: -1670, x1: 1670, d0: -230, d1: 1610 },
         door: { d: 650 }, rug: { x: 200, d: 650, rx: 430, rd: 330 },
         dew: [[-650, 540, 220, 140], [480, 1300, 200, 130], [950, -90, 200, 110]],
-        spots: [['tree', -1150, 1620, 380, 280, 1150, -1150, 1380], ['fern', 760, 1620, 460, 200, 600, 760, 1400],
-            ['log', 1250, 1000, 560, 260, 230, 1250, 750], ['rock', -550, 1150, 380, 280, 440, -550, 890],
-            ['bush', 820, 560, 380, 300, 400, 820, 330], ['shrooms', -1100, 330, 440, 300, 480, -1100, 70],
-            ['stones', 1350, 130, 340, 240, 380, 1350, -90], ['grass', -250, 150, 440, 160, 520, -250, -90]],
-        decor: [['stump', 1560, 1500, 170, 150, 170], ['glow', 300, 1560, 200, 140, 120]],
+        spots: [['tree', -1150, 1600, 300, 200, -1150, 1400], ['fern', 760, 1620, 460, 220, 760, 1400],
+            ['log', 1250, 1000, 560, 200, 1250, 780], ['cone', -550, 1150, 300, 220, -550, 930],
+            ['bush', 820, 560, 560, 240, 820, 340], ['shrooms', -1100, 330, 420, 240, -1100, 90],
+            ['stones', 1350, 130, 380, 220, 1350, -90], ['fan', -250, 150, 420, 180, -250, -80]],
+        decor: [['logs', 1500, 1500, 380, 140], ['glow', 300, 1560, 420, 120]],
     },
 };
 export const ROOM = { wall: 1150 };
@@ -82,9 +166,9 @@ export function setLayout(name) {
     Object.assign(ROOM, L.room); Object.assign(BOUNDS, L.bounds); Object.assign(DOOR, L.door); Object.assign(MOSS, L.rug);
     Object.assign(ENTRY.from, { x: ROOM.x0 - 60, d: DOOR.d + DOOR.w / 2 }); Object.assign(ENTRY.to, { x: ROOM.x0 + 210, d: DOOR.d + DOOR.w / 2 - 40 });
     SPOTS.length = 0;
-    for (const [id, x, d, w, dd, h, sx, sd] of L.spots) SPOTS.push({ id, es: NAMES[id][0], en: NAMES[id][1], x, d, w, dd, h, spot: { x: sx, d: sd } });
+    for (const [id, x, d, w, dd, sx, sd] of L.spots) SPOTS.push({ id, es: NAMES[id][0], en: NAMES[id][1], x, d, w, dd, h: PIECES[id].h, spot: { x: sx, d: sd } });
     DECOR.length = 0;
-    for (const [id, x, d, w, dd, h] of L.decor) DECOR.push({ id, x, d, w, dd, h });
+    for (const [id, x, d, w, dd] of L.decor) DECOR.push({ id, x, d, w, dd, h: PIECES[id].h });
     DEW.length = 0;
     DEW.push({ x: ROOM.x0 + 120, d: DOOR.d + DOOR.w / 2, rx: 170, rd: 200, mat: true });
     for (const [x, d, rx, rd] of L.dew) DEW.push({ x, d, rx, rd });
@@ -93,11 +177,12 @@ export function setLayout(name) {
     TICKS = Array.from({ length: Math.round(W * D / 9000) }, () => ({ x: ROOM.x0 - 600 + rand() * W, d: ROOM.d0 + rand() * D, a: (rand() - 0.5) * 0.7, l: 14 + rand() * 16 }));
     // the trees round it: a line of them at the back, and trunks along both sides (none where the path comes in)
     TREES = [];
-    for (let x = ROOM.x0 - 700; x < ROOM.x1 + 700; x += 260 + rand() * 160) TREES.push({ x, d: ROOM.d1 + 60 + rand() * 120, h: ROOM.wall * (0.75 + rand() * 0.35), r: 230 + rand() * 120, far: true });
+    for (let x = ROOM.x0 - 1400, i = 0; x < ROOM.x1 + 1400; x += 1300 + rand() * 300, i++) TREES.push({ x, d: ROOM.d1 + 150 + rand() * 150, h: 900 + rand() * 300, far: true, flip: i % 2 === 1 });
     for (const side of [-1, 1]) {
-        for (let d = ROOM.d0 + 350; d < ROOM.d1; d += 420 + rand() * 160) {
-            if (side < 0 && d > DOOR.d - 160 && d < DOOR.d + DOOR.w + 160) continue;
-            TREES.push({ x: (side < 0 ? ROOM.x0 : ROOM.x1) + side * (40 + rand() * 80), d, h: ROOM.wall * (0.9 + rand() * 0.3), r: 200 + rand() * 90, side });
+        let i = 0;
+        for (let d = ROOM.d0 + 380; d < ROOM.d1; d += 560 + rand() * 200, i++) {
+            if (side < 0 && d > DOOR.d - 260 && d < DOOR.d + DOOR.w + 260) continue;
+            TREES.push({ x: (side < 0 ? ROOM.x0 : ROOM.x1) + side * (60 + rand() * 90), d, h: 1300 + rand() * 400, side, kind: (i + (side > 0 ? 1 : 0)) % 2 ? 'tree' : 'treeL', flip: side > 0 });
         }
     }
     TREES.sort((a, b) => b.d - a.d);
@@ -190,31 +275,10 @@ function glow(c, p, r, rgb, a) {
     g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
     c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, r, 0, Math.PI * 2); c.fill();
 }
-// A shape standing up at depth d, facing us: its points [u across, up] about x
-const flat = (cam, x, d, pts) => pts.map(([u, up]) => P(cam, x + u, d, up));
-// a round shape standing up at depth d (rx across, ry up, its middle `cy` up), a little lumpy (`lump`)
-const lumpy = (cam, x, d, rx, ry, cy, lump = 0.08, n = 22, seed = 0) => Array.from({ length: n }, (_, i) => {
-    const a = i / n * Math.PI * 2, k = 1 + lump * Math.sin(a * 5 + seed) + lump * 0.6 * Math.sin(a * 9 + seed * 2);
-    return P(cam, x + Math.cos(a) * rx * k, d, cy + Math.sin(a) * ry * k);
-});
-// her hatching: a few short strokes from a point down and in
-function hatch(c, pts, way, s, n = 4) {
-    c.strokeStyle = INK; c.lineCap = 'round';
-    pts.slice(0, n).forEach((p, i) => { c.lineWidth = (5 - i * 0.6) * s; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x + way * 20 * s, p.y + 8 * s); c.stroke(); });
-}
 // A shape lying flat on the ground, an ellipse round (x, d) (rx across, rd in depth), as points
 const floorEllipse = (cam, x, d, rx, rd, n = 40) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return P(cam, x + Math.cos(a) * rx, d + Math.sin(a) * rd); });
 function fillPts(c, pts, fill) { c.fillStyle = fill; c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.closePath(); c.fill(); }
 function shadow(c, cam, x, d, rx, rd, a = 0.22) { fillPts(c, floorEllipse(cam, x, d, rx, rd, 28), `rgba(8,22,30,${a})`); }
-
-// A tree: its trunk (flaring at its roots) and its crown, a few lumps of leaves; `hollow`: the dark hollow at its foot
-function tree(c, cam, x, d, h, r, s, far) {
-    const tw = r * 0.28;
-    poly(c, flat(cam, x, d, [[-tw * 1.6, 0], [-tw, 60], [-tw * 0.9, h * 0.7], [tw * 0.9, h * 0.7], [tw, 60], [tw * 1.6, 0]]), far ? C.treeFar : C.bark, (far ? 5 : 8) * s);
-    for (const [dx, dy, k] of [[-0.45, 0.72, 0.7], [0.45, 0.74, 0.7], [0, 0.9, 0.85]]) {
-        poly(c, lumpy(cam, x + dx * r, d, r * k, r * k * 0.8, h * dy, 0.1, 20, x * 0.01 + dx), far ? C.treeFarLight : C.crown, (far ? 5 : 8) * s);
-    }
-}
 
 // The clearing itself: the night sky, the moon and the stars, the line of trees at the back, the ground in the
 // moonlight with its grass, the path and its dewy meadow, the patches of dew, the bed of moss in its ring of glowing
@@ -246,7 +310,7 @@ export function drawGround(c, cam, view, t) {
     // (the moonlight on it, brightest in the middle of the clearing)
     glow(c, P(cam, 0, (R.d0 + R.d1) / 2), (R.x1 - R.x0) * 0.55 * cam.scaleAt((R.d0 + R.d1) / 2), '200,230,215', 0.16);
     // the far trees, behind everything
-    for (const tr of TREES) if (tr.far) tree(c, cam, tr.x, tr.d, tr.h, tr.r, cam.scaleAt(tr.d), true);
+    for (const tr of TREES) if (tr.far) piece(c, cam, 'grove', tr.x, tr.d, { h: tr.h, flip: tr.flip, filter: FAR });
     // the grass: short ticks of ink
     c.strokeStyle = C.tick; c.lineCap = 'round';
     for (const g of TICKS) {
@@ -271,7 +335,7 @@ export function drawGround(c, cam, view, t) {
     {
         const s = cam.scaleAt(MOSS.d);
         poly(c, floorEllipse(cam, MOSS.x, MOSS.d, MOSS.rx, MOSS.rd), C.moss, 7 * s);
-        c.fillStyle = 'rgba(46,96,70,0.5)';
+        c.fillStyle = 'rgba(30,70,52,0.45)';
         for (let i = 0; i < 46; i++) { const a = i * 2.4, r = Math.sqrt((i + 0.5) / 46) * 0.9, q = P(cam, MOSS.x + Math.cos(a) * MOSS.rx * r, MOSS.d + Math.sin(a) * MOSS.rd * r); c.beginPath(); c.arc(q.x, q.y, 9 * s, 0, Math.PI * 2); c.fill(); }
         for (const m of RING) {
             const x = MOSS.x + Math.cos(m.a) * (MOSS.rx + 50), d = MOSS.d + Math.sin(m.a) * (MOSS.rd + 40), sm = cam.scaleAt(d), b = P(cam, x, d), breathe = 0.6 + 0.4 * Math.sin(t * 1.2 + m.a * 3);
@@ -333,126 +397,31 @@ export function drawThings(c, cam, spots, t, between, hider = null) {
         last = it.d;
         if (it.s) drawSpot(c, cam, it.s, t, hider);
         else if (it.o) drawDecor(c, cam, it.o, t);
-        else tree(c, cam, it.tr.x, it.tr.d, it.tr.h, it.tr.r, cam.scaleAt(it.tr.d), false);
+        else piece(c, cam, it.tr.kind, it.tr.x, it.tr.d, { h: it.tr.h, flip: it.tr.flip, filter: SIDE, lean: 0.012 * Math.sin(t * 0.5 + it.tr.d) });
     }
     between(-Infinity, last);
 }
 
 function drawDecor(c, cam, o, t) {
-    const s = cam.scaleAt(o.d);
-    if (o.id === 'stump') {
-        // a stump, its top cut flat with its rings
-        poly(c, flat(cam, o.x, o.d, [[-o.w / 2 - 20, 0], [-o.w / 2, o.h], [o.w / 2, o.h], [o.w / 2 + 20, 0]]), C.bark, 8 * s);
-        poly(c, floorEllipse(cam, o.x, o.d, o.w / 2, o.dd / 2, 20).map((p) => ({ x: p.x, y: p.y - o.h * s })), '#B08A62', 6 * s);
-        c.strokeStyle = 'rgba(16,42,52,0.5)'; c.lineWidth = 3 * s;
-        for (const k of [0.6, 0.3]) { const q = P(cam, o.x, o.d, o.h); c.beginPath(); c.ellipse(q.x, q.y, o.w / 2 * k * s, o.dd / 2 * k * s * 0.55, 0, 0, Math.PI * 2); c.stroke(); }
-    } else if (o.id === 'glow') {
-        // a few little mushrooms that glow, breathing their light
-        const b = 0.6 + 0.4 * Math.sin(t * 1.1);
-        glow(c, P(cam, o.x, o.d, 60), 300 * s, '191,243,226', 0.35 * b);
-        for (const [dx, dd, h] of [[-50, 10, 90], [20, -20, 120], [70, 20, 70]]) {
-            const x = o.x + dx, d = o.d + dd, sm = cam.scaleAt(d);
-            stroke(c, [P(cam, x, d), P(cam, x + 6, d, h)], 12 * sm, C.stem);
-            const cap = P(cam, x + 6, d, h);
-            c.fillStyle = C.glow; c.strokeStyle = INK; c.lineWidth = 6 * sm;
-            c.beginPath(); c.ellipse(cap.x, cap.y, 42 * sm, 30 * sm, 0, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
-        }
-    }
+    // (the little glowing mushrooms glow, breathing)
+    if (o.id === 'glow') glow(c, P(cam, o.x, o.d, 60), 320 * cam.scaleAt(o.d), '230,240,170', 0.3 * (0.6 + 0.4 * Math.sin(t * 1.1)));
+    piece(c, cam, o.id, o.x, o.d);
 }
 
+// How each hiding place moves as it is looked in (`open`, 0..1): it leans aside about its foot, the way away from the
+// middle of the clearing (the tree only sways: Sid goes round its trunk); the log rolls a little
+const OPEN = { tree: 0.03, fern: 0.22, log: 0.06, cone: 0.2, bush: 0.16, shrooms: 0.2, stones: 0.16, fan: 0.24 };
 function drawSpot(c, cam, sp, t, hider) {
     const s = cam.scaleAt(sp.d), shake = sp.shake > 0 ? Math.sin(t * 46) * 7 * Math.min(1, sp.shake * 2) : 0;
-    const o = sp.open, x = sp.x + shake, d0 = sp.d - sp.dd / 2, w = sp.w, h = sp.h, sway = Math.sin(t * 0.9 + sp.x * 0.01);
+    const o = sp.open, d0 = sp.d - sp.dd / 2, h = sp.h, w = wideOf(PIECES[sp.id]), way = sp.x < 0 ? -1 : 1;
     c.save();
     // (just touched: a warm glow round it)
-    if (sp.lit > 0.01) glow(c, P(cam, sp.x, d0, h * 0.5), Math.max(w, h) * 0.75 * s, '255,240,200', 0.55 * sp.lit);
-    if (sp.id === 'tree') {
-        // a great old tree with a hollow at its foot, big enough for a Sid; looked in, a little light comes on in it
-        const d = sp.d, tw = w * 0.42;
-        poly(c, flat(cam, x, d, [[-tw - 90, 0], [-tw, 90], [-tw * 0.85, h * 0.78], [tw * 0.85, h * 0.78], [tw, 90], [tw + 90, 0]]), C.bark, 10 * s);
-        for (const [u, a, b] of [[-0.5, 120, 520], [0.1, 300, 760], [0.55, 80, 420]]) stroke(c, flat(cam, x, d, [[tw * u, a], [tw * u + 10, (a + b) / 2], [tw * u - 6, b]]), 4 * s);
-        const mouth = flat(cam, x, d, [[-110, 0], [-115, 160], [-80, 290], [0, 340], [80, 290], [115, 160], [110, 0]]);
-        poly(c, mouth, C.hollow, 8 * s);
-        if (o > 0.02) glow(c, P(cam, x, d, 150), 140 * s, '255,214,150', 0.6 * o);
-        for (const [dx, dy, k] of [[-0.55, 0.78, 0.62], [0.55, 0.8, 0.62], [0, 0.98, 0.8], [-0.2, 0.9, 0.5]]) {
-            poly(c, lumpy(cam, x + dx * w * 1.1 + sway * 6, d, w * k, w * k * 0.75, h * dy, 0.1, 22, dx * 3), dy > 0.9 ? C.crownLight : C.crown, 9 * s);
-        }
-    } else if (sp.id === 'fern') {
-        // a big fern: its fronds arching out of one root; looked behind, they part to the sides
-        const d = sp.d, n = 11;
-        for (let i = 0; i < n; i++) {
-            const k = (i / (n - 1)) * 2 - 1, open = k * (1 + 0.9 * o), len = h * (0.75 + 0.25 * (1 - Math.abs(k)));
-            const tip = [open * w * 0.85 + sway * 10, len * (0.95 - 0.35 * Math.abs(open))], mid = [open * w * 0.35, len * 0.8];
-            const spine = flat(cam, x, d, [[0, 0], mid, tip]);
-            stroke(c, spine, 9 * s, C.fernDark);
-            // (its leaflets, short strokes on both sides)
-            for (let j = 1; j < 7; j++) {
-                const u = j / 7, bz = (k) => (1 - u) ** 2 * spine[0][k] + 2 * u * (1 - u) * spine[1][k] + u * u * spine[2][k], q = { x: bz('x'), y: bz('y') };
-                const l = (1 - u * 0.7) * 80 * s;
-                stroke(c, [q, { x: q.x - l, y: q.y - l * 0.4 }], 15 * s, C.fern);
-                stroke(c, [q, { x: q.x + l, y: q.y - l * 0.4 }], 15 * s, C.fern);
-            }
-        }
-    } else if (sp.id === 'log') {
-        // a fallen log, hollow: its end, a dark mouth, towards us; looked in, a little light in it
-        const d = d0 + 20, x0 = x - w / 2, x1 = x + w / 2;
-        poly(c, flat(cam, 0, d + sp.dd * 0.4, [[x0 + 60, 0], [x0 + 60, h], [x1, h * 0.92], [x1 + 20, 0]]), C.barkDark, 9 * s);
-        poly(c, flat(cam, 0, d, [[x0, 0], [x0, h], [x1 - 40, h * 0.95], [x1 - 30, 0]]), C.bark, 9 * s);
-        for (const u of [0.35, 0.55, 0.75]) stroke(c, flat(cam, 0, d, [[x0 + w * u, 20], [x0 + w * u + 30, h * 0.5], [x0 + w * u + 10, h - 20]]), 4 * s);
-        // (moss on its back)
-        poly(c, lumpy(cam, x + 30, d, w * 0.3, 30, h + 6, 0.2, 16, 2), C.moss, 6 * s);
-        const end = lumpy(cam, x0, d - 10, h * 0.55, h * 0.5, h * 0.5, 0.05, 20, 1);
-        poly(c, end, '#B08A62', 8 * s);
-        poly(c, lumpy(cam, x0, d - 12, h * 0.38, h * 0.34, h * 0.48, 0.06, 18, 4), C.hollow, 6 * s);
-        if (o > 0.02) glow(c, P(cam, x0, d - 12, h * 0.48), 100 * s, '255,214,150', 0.55 * o);
-    } else if (sp.id === 'rock') {
-        // a big rock, rounded, with her hatching on its shaded side and a cap of moss; looked behind, it leans a touch
-        const d = sp.d, pivot = P(cam, x + w / 2, d, 0);
-        c.translate(pivot.x, pivot.y); c.rotate(0.08 * o); c.translate(-pivot.x, -pivot.y);
-        const pts = flat(cam, x, d, [[-w / 2 - 20, 0], [-w / 2, h * 0.55], [-w * 0.25, h * 0.95], [w * 0.1, h], [w * 0.4, h * 0.8], [w / 2 + 10, h * 0.35], [w / 2 + 30, 0]]);
-        poly(c, pts, C.rock, 10 * s);
-        hatch(c, flat(cam, x, d, [[w * 0.38, h * 0.7], [w * 0.42, h * 0.55], [w * 0.44, h * 0.4], [w * 0.45, h * 0.25]]), -1, s);
-        poly(c, lumpy(cam, x - w * 0.12, d, w * 0.3, 34, h * 0.93, 0.25, 16, 3), C.moss, 6 * s);
-    } else if (sp.id === 'bush') {
-        // a round bush with coral berries; looked in, its two halves part
-        const d = sp.d, part = 60 * o;
-        for (const [dx, dy, k, side] of [[-0.25, 0.45, 0.55, -1], [0.25, 0.45, 0.55, 1], [-0.15, 0.72, 0.45, -1], [0.18, 0.75, 0.42, 1]]) {
-            const cx = x + dx * w + side * part + sway * 4;
-            poly(c, lumpy(cam, cx, d, w * k * 0.9, h * k * 0.75, h * dy, 0.14, 22, dx * 5), dy > 0.6 ? C.bush : C.bushDark, 8 * s);
-        }
-        for (let i = 0; i < 7; i++) dot(c, P(cam, x + Math.sin(i * 2.4) * w * 0.35 + (Math.sin(i * 2.4) > 0 ? part : -part), d, h * (0.35 + 0.45 * ((i * 0.37) % 1))), 11 * s, C.berry);
-    } else if (sp.id === 'shrooms') {
-        // a clump of great mushrooms, coral and pink caps on cream stems; looked behind, they lean apart
-        const d = sp.d;
-        for (const [dx, hk, rk, col, way] of [[-0.3, 0.75, 0.42, C.capPink, -1], [0.3, 0.62, 0.36, C.capPink, 1], [0, 1, 0.55, C.cap, 0]]) {
-            const lean = way * 0.25 * o + 0.03 * Math.sin(t * 0.8 + dx * 4), base = P(cam, x + dx * w, d, 0);
-            c.save(); c.translate(base.x, base.y); c.rotate(lean); c.translate(-base.x, -base.y);
-            const hh = h * hk, sw = w * 0.09;
-            poly(c, flat(cam, x + dx * w, d, [[-sw * 1.3, 0], [-sw, hh * 0.9], [sw, hh * 0.9], [sw * 1.3, 0]]), C.stem, 8 * s);
-            const r = w * rk;
-            poly(c, flat(cam, x + dx * w, d, [[-r, hh * 0.86], [-r * 0.85, hh * 1.02], [-r * 0.4, hh * 1.14], [0, hh * 1.17], [r * 0.4, hh * 1.14], [r * 0.85, hh * 1.02], [r, hh * 0.86]]), col, 9 * s);
-            for (const [u, v] of [[-0.45, 1.02], [0.1, 1.1], [0.5, 0.98]]) dot(c, P(cam, x + dx * w + u * r, d, hh * v), 10 * s, C.stem);
-            c.restore();
-        }
-    } else if (sp.id === 'grass') {
-        // tall grass, many blades swaying; looked in, they part down the middle
-        const d = sp.d, n = 26;
-        for (let i = 0; i < n; i++) {
-            const k = (i / (n - 1)) * 2 - 1, away = Math.sign(k) * o * (1 - Math.abs(k)) * 140, bh = h * (0.7 + 0.3 * Math.abs(Math.sin(i * 1.7)));
-            const b0 = [k * w * 0.5, 0], tip = [k * w * 0.55 + away + Math.sin(t * 1.3 + i) * 14, bh];
-            stroke(c, flat(cam, x, d + (i % 3) * 20 - 20, [b0, [k * w * 0.5 + away * 0.4, bh * 0.5], tip]), (i % 2 ? 9 : 7) * s, i % 3 ? C.grass : C.grassDark);
-        }
-    } else if (sp.id === 'stones') {
-        // a pile of big round stones; looked behind, the top one tips aside
-        const d = sp.d;
-        const stones = [[-0.25, 0, 0.32, 0.3], [0.22, 0, 0.3, 0.28], [0, 0.42, 0.34, 0.26], [0, 0.78, 0.22, 0.18]];
-        stones.forEach(([dx, up, rk, hk], i) => {
-            const top = i === stones.length - 1, tip = top ? o : 0;
-            const cx = x + dx * w + tip * 90, cy = h * up + h * hk * 0.5 - tip * 20;
-            poly(c, lumpy(cam, cx, d, w * rk, h * hk * 0.8, cy, 0.06, 20, i * 2), i % 2 ? C.stone : C.stoneDark, 9 * s);
-        });
-    }
-    c.restore();
+    if (sp.lit > 0.01) glow(c, P(cam, sp.x, d0, h * 0.45), Math.max(w, h) * 0.7 * s, '255,240,200', 0.55 * sp.lit);
+    // (the pine cone glows, as in its card, breathing)
+    if (sp.id === 'cone') glow(c, P(cam, sp.x, sp.d, h * 0.45), h * 0.9 * s, '250,236,120', 0.22 + 0.08 * Math.sin(t * 1.3));
+    const breeze = (sp.id === 'fern' || sp.id === 'fan' || sp.id === 'tree' ? 0.015 : 0) * Math.sin(t * 0.8 + sp.x * 0.01);
+    piece(c, cam, sp.id, sp.x, sp.d, { lean: way * OPEN[sp.id] * o + breeze + shake * 0.004, dx: shake + way * 40 * o });
+        c.restore();
     // hidden in a hurry: a foot shows at its foot, in his colours
     if (sp.sloppy && hider && o < 0.3) {
         const f = P(cam, sp.x + sp.w * 0.18, d0 - 12, 0), fs = s;
@@ -460,7 +429,7 @@ function drawSpot(c, cam, sp, t, hider) {
         c.beginPath(); c.ellipse(f.x, f.y - 12 * fs, 30 * fs, 16 * fs, 0, 0, Math.PI * 2); c.fill(); c.stroke();
     }
     // where it is on the screen, for a touch on it (its box from its front's foot up to its top)
-    const x0 = sp.x - w / 2, x1 = sp.x + w / 2, a = P(cam, x0, d0, 0), b = P(cam, x1, d0, 0), top = P(cam, sp.x, sp.d, Math.min(h, 700));
+    const x0 = sp.x - w / 2, x1 = sp.x + w / 2, a = P(cam, x0, sp.d, 0), b = P(cam, x1, sp.d, 0), top = P(cam, sp.x, sp.d, Math.min(h, 800));
     sp.box = { x0: Math.min(a.x, b.x) - 14, x1: Math.max(a.x, b.x) + 14, y0: top.y - 14, y1: Math.max(a.y, b.y) + 24 };
     // looked in and found empty: a ring of faint dots on the ground where one stands to look
     if (sp.seen) {
