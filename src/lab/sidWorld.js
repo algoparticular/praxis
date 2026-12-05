@@ -218,9 +218,9 @@ const CRITTERS = {
     // between his trots), and Aura, the jellyfish, floating over the grass on a slow loop (speed, as the Samas')
     fox: { dx: -0.12, dd: 0.3, roam: [260, 120], wander: [4, 9], stop: 550 },
     aura: { dx: 0.24, dd: 0.36, roam: [230, 140], speed: 0.16, stop: 600 },
-    // Huit, the bird (5/12/2026): on the ground, hopping from spot to spot as birds do (hop: s between hops), pecking now
-    // and then in between
-    huit: { dx: 0.18, dd: -0.2, roam: [200, 90], hop: [3, 7], stop: 500 },
+    // Huit, the bird (5/12/2026): half flying, as Aura floats: low over the grass on a loop (speed, as hers, a little
+    // quicker), fluttering, and now and then dropping to the grass to peck
+    huit: { dx: 0.18, dd: -0.2, roam: [240, 110], speed: 0.22, stop: 500 },
 };
 // Each lives only in its own world, the world of its note (December 2026): the Samas in Khanti (Re), the kitten, Kätus,
 // in Viriya (Mi), the fox, Vulpes, in Metta (Fa), Aura in Sacca (Sol) and the bird, Huit, in Pañña (La). Hogar's being,
@@ -1195,9 +1195,11 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             const sv = Math.hypot(nx - l.sx, nd - l.sd);
             l.sHeading = turnAngle(l.sHeading ?? h0, sv > dt * 6 ? Math.atan2(nd - l.sd, nx - l.sx) : l.aim ?? h0, dt * 5);
             l.sx = nx; l.sd = nd;
-        } else if (item.critter === 'aura') {
-            // (Aura: a slow loop over the grass, still while he is near; she floats, bobbing, in drawCritter)
-            l.t = (l.t ?? item.phase) + dt * C.speed * (1 - l.still);
+        } else if (item.critter === 'aura' || item.critter === 'huit') {
+            // (Aura and Huit: a slow loop over the grass, still while he is near; they float, bobbing, in drawCritter;
+            // Huit stops on the loop while he is down on the grass pecking, `down`)
+            if (item.critter === 'huit') l.down = Math.max(0, Math.sin(time * 0.45 + item.phase * 2)) ** 14;
+            l.t = (l.t ?? item.phase) + dt * C.speed * (1 - l.still) * (1 - Math.min(1, (l.down ?? 0) * 3));
             item.x = b.x + C.roam[0] * Math.sin(l.t); item.d = b.d + C.roam[1] * Math.sin(l.t * 1.3 + 1);
         } else if (item.critter === 'fox') {
             // (the fox: now and then a trot to a spot near home, at his own pace; between them he sniffs about)
@@ -1582,13 +1584,18 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             return;
         }
         if (item.critter === 'huit') {
-            // Huit, the bird: he hops from spot to spot (roam, as the kitten), bobs his head as birds do, pecks at the
-            // grass now and then between hops, his curled tail flicking, breathing and blinking
+            // Huit, the bird: half flying, as Aura floats (roam): low over the grass, fluttering (a quick little rise
+            // and fall, squashing and stretching with each beat), leaning into his way, and now and then dropping to
+            // the grass to peck; his shadow on the grass under him, smaller the higher he is
             const fx = FEET.huit, g = FEET.huitGround, breathe = 1 + 0.03 * a * Math.sin(t * 2.2 + ph);
-            const peck = l.jump ? 0 : Math.max(0, Math.sin(t * 0.9 + ph * 2)) ** 10, bob = 0.05 * a * Math.sin(t * 5.3 + ph) * (1 - peck);
-            c.save(); c.scale(l.turn ?? 1, 1); c.translate(0, -lift - hop);     // (drawn facing right, as the kitten)
-            const [bx, by, bw, bh] = at('huitBody', fx, g), px = bx + bw * 0.45, py = by + bh;
-            c.save(); c.translate(px, py); c.rotate(0.35 * a * peck + bob); c.scale(1 / Math.sqrt(breathe), breathe); c.translate(-px, -py);
+            const down = l.down ?? 0, peck = down * Math.max(0, Math.sin(t * 7 + ph)) ** 2;
+            const beat = Math.sin(t * 15 + ph), flap = (1 - down) * a;
+            const float = ((110 + 30 * Math.sin(t * 1.1 + ph)) * (1 - down) + 8 * beat * flap) * a + hop;
+            const lean = 0.12 * a * (l.moving ?? 0.6) * (1 - down), bob = 0.04 * a * Math.sin(t * 5.3 + ph) * down;
+            c.save(); c.fillStyle = css(screen.ink); c.globalAlpha *= 0.14 * a; c.beginPath(); c.ellipse(0, 4, 70 * (1 - float / 400), 10, 0, 0, Math.PI * 2); c.fill(); c.restore();
+            c.save(); c.scale(l.turn ?? 1, 1); c.translate(0, -lift - float);     // (drawn facing right, as the kitten)
+            const [bx, by, bw, bh] = at('huitBody', fx, g), px = bx + bw * 0.45, py = by + bh, sq = 1 + 0.05 * beat * flap;
+            c.save(); c.translate(px, py); c.rotate(0.35 * a * peck + bob + lean); c.scale(1 / Math.sqrt(breathe * sq), breathe * sq); c.translate(-px, -py);
             put('huitBody', fx, g);
             eyesOf('huit', fx, g, l.eyes, Math.sign(l.turn ?? 1));
             c.restore();
