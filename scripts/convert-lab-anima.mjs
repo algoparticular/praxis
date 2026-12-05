@@ -13,7 +13,8 @@
 // plants), to change here.
 // The originals are not kept in the repo once converted (they are in its history: the first set in commit 5888fc7,
 // the second, originales/anima/anima 2, in 6afde88, the third, originales/anima 3, in 83ad898; Aura and Vulpes, in the
-// same uploads, wait in originales/aura and originales/vulpes to be animated).
+// same uploads, were in originales/aura and originales/vulpes until converted; Huit, the bird, was uploaded at the root of
+// originales in 72b5052 and moved to originales/huit to convert it: put it back there to run it again).
 // Usage: git checkout 5888fc7 -- originales/anima && git checkout 6afde88 -- 'originales/anima/anima 2' &&
 // git checkout 83ad898 -- 'originales/anima 3' && node scripts/convert-lab-anima.mjs
 // Only some pieces, merged into the anima.json already there: node scripts/convert-lab-anima.mjs auraBell foxTail ...
@@ -24,7 +25,7 @@ import sharp from 'sharp';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const source = path.join(root, 'originales', 'anima');
-const sourceOf = (from) => (['anima 3', 'aura', 'vulpes'].includes(from) ? path.join(root, 'originales', from) : path.join(source, from ?? ''));
+const sourceOf = (from) => (['anima 3', 'aura', 'vulpes', 'huit'].includes(from) ? path.join(root, 'originales', from) : path.join(source, from ?? ''));
 const target = path.join(root, 'src', 'lab', 'anima');
 const SCALE = 0.75;           // the drawing at 2880 x 1620: a pixel of it is 0.86 px of the world, sharp up to 1.5 times
 const UNIT = 708 / (1100 * SCALE);   // world px a pixel of the pictures (Sid: 1100 px in the drawing, 708 in his world)
@@ -47,6 +48,8 @@ const CAT = { fill: '#F5E7AE' };
 // chakras' colours (throat, heart), as the Samas' peach and the kitten's yellow are of theirs, to be checked with Juan
 const AURA = { fill: '#B8E7EB', shade: { colour: '#7FD3DB', width: 0.3 } };
 const FOX = { fill: '#CBEBD2', shade: { colour: '#93D2A3', width: 0.3 } };
+// Huit, the bird (the third eye, La), in originales/huit (5/12/2026): a pale version of its chakra's blue, as the others'
+const HUIT = { fill: '#D2E1FD', shade: { colour: '#A6C3FB', width: 0.3 } };
 const PIECES = {
     // the big Sama: its furry body with its antennae, its closed eyes, the mark on its forehead, its feet, its arms and its staff
     samaBody: { layers: [15], ...SAMA },
@@ -76,6 +79,9 @@ const PIECES = {
     foxBody: { from: 'vulpes', layers: [1], ...FOX },
     foxEyes: { from: 'vulpes', layers: [2], ...FOX },
     foxTail: { from: 'vulpes', layers: [3], ...FOX },
+    // Huit: his body with his wing's hatching and his curled tail, and his eyes
+    huitBody: { from: 'huit', layers: [1], ...HUIT },
+    huitEyes: { from: 'huit', layers: [2], ...HUIT },
     // the stones (a cairn of three on two big ones, with grass): the world paints them in its zone's stones
     anStones: { layers: [10], fill: '#D9D4C7', own: false },
     // the plants, for the herbarium (sidWorld.js SEED_PLANTS: Celebración's mushrooms, Metta's fan, Paciencia's frond)

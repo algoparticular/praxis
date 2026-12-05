@@ -133,9 +133,8 @@ function readFragment(i) {
 //   once one of its kind has been planted (those planted since it was last seen, memory.herbSeen, come in out of a
 //   warm light)
 // - Partitura: what sounds behind the world (score.js). The seven notes rising as a scale, each a being in its chakra's
-//   colour, those not met yet as faint stars (Sporá once something is planted, the Samas, Kätus, Vulpes and Aura the
-//   first time each speaks to him, `memory.met`; Particular, Sid himself, from the start; Huit, the bird, still to be
-//   drawn); a touch on one sings its note and tells its chakra and its motto. Under them the chord of every zone he has
+//   colour, those not met yet as their atoms (Sporá once something is planted or her tree speaks to him, the Samas,
+//   Kätus, Vulpes, Aura and Huit the first time each speaks to him, `memory.met`; Particular, Sid himself, from the start); a touch on one sings its note and tells its chakra and its motto. Under them the chord of every zone he has
 //   walked in (`memory.chords`): its notes, its kind and what it gives, and who leads it; a touch plays it. What came in
 //   since it was last seen (`memory.scoreSeen`) comes in out of a warm light
 const story = reactive({ dir: '', hold: false, open: false, tab: 'bitacora', herbSing: new Map(), found: 0, fresh: false, shown: false, have: new Set(), order: new Map(), herb: new Set(), herbNew: new Map(),
@@ -301,21 +300,21 @@ const scoreChords = computed(() => story.chords.map((id) => {
 const BeingBloom = defineAsyncComponent(() => import('./BeingBloom.vue'));
 const met = reactive({ being: null, at: null });
 function meet(item) {
-    const b = beingOfCritter(item.critter);
+    const who = item.who ?? item.critter, b = beingOfCritter(who);
     if (!b) return;
-    const first = !memory.met.includes(item.critter);
+    const first = !memory.met.includes(who);
     if (!first) { play('garden', { midi: b.midi, level: 0.7 }); return; }
-    memory.met.push(item.critter); saveMemory(memory);
+    memory.met.push(who); saveMemory(memory);
     visit?.beingMet(b.id, memory.met.length);
     if (!story.shown) holdNotebook();
     const into = (at) => { refreshStory(); if (!gone) intoNotebook(at, b.colour, 18); };
     // (one at a time; without WebGL or with reduced motion, its note and a spark of its colour, as before)
     if (still || !webgl || met.being) {
         play('garden', { midi: b.midi, level: 0.7 });
-        setTimeout(() => into(toScreen(item.x, item.d, 140)), 900);
+        setTimeout(() => into(toScreen(item.x, item.d, item.up ?? 140)), 900);
         return;
     }
-    Object.assign(met, { being: b, at: () => toScreen(item.x, item.d, 600), into });
+    Object.assign(met, { being: b, at: () => toScreen(item.x, item.d, (item.up ?? 140) + 460), into });
 }
 function beingFormed(at) {
     const into = met.into;
@@ -426,7 +425,7 @@ function think(dt) {
     // one of the sentences of the cards of their chakra at random, over them as they go, once each time he comes)
     // (a few steps away it keeps its words, SAMAS_FAR, so walking about by it does not cut them off; and coming back
     // within SAID_KEEP it says the same again, said: what each said and when)
-    const speaking = /^(samas|cat|fox|aura):/.test(thinkKey ?? '');
+    const speaking = /^(samas|cat|fox|aura|huit|spora|particular):/.test(thinkKey ?? '');
     let samas = portal.card == null && !waiting ? world.speakerNear(state.x, state.d, speaking ? SAMAS_FAR : SAMAS_NEAR) : null;
     if (samas && samas.key !== thinkKey && Math.hypot(samas.x - state.x, (samas.d - state.d) * 1.6) > SAMAS_NEAR) samas = null;
     if (samas) {
@@ -435,14 +434,14 @@ function think(dt) {
         if (performance.now() - thinkAt > THOUGHT_SHOW) thought.on = false;
         if (samas.key === thinkKey || ui.sitting || teaching.on || performance.now() < thoughtQuiet) return;
         thinkKey = samas.key; thinkAt = performance.now();
-        const says = SPEAKS[samas.critter], before = said.get(samas.key);
+        const says = SPEAKS[samas.who], before = said.get(samas.key);
         const line = before && thinkAt - before.at < SAID_KEEP ? before.line : says[Math.floor(Math.random() * says.length)];
         said.set(samas.key, { line, at: before?.line === line ? before.at : thinkAt });
         Object.assign(thought, line, { on: true });
         meet(samas);
         return;
     }
-    if (/^(samas|cat|fox|aura):/.test(thinkKey ?? '')) { thinkKey = null; thought.on = false; }
+    if (/^(samas|cat|fox|aura|huit|spora|particular):/.test(thinkKey ?? '')) { thinkKey = null; thought.on = false; }
     const near = portal.card == null && !waiting ? world.placeNear(state.x, state.d, THOUGHT_KEEP) : null;
     if (!near) { thinkKey = null; thought.on = false; return; }
     thinkPlace = near;
@@ -466,7 +465,9 @@ function placeThought() {
     const half = Math.min(el.offsetWidth / 2, view.w / 2 - 16), x = Math.max(16 + half, Math.min(view.w - 16 - half, toScreen(thinkPlace.x, thinkPlace.d).x));
     let y = Math.max(84, horizon() * view.k * 0.42);
     // (a place that reaches high, as Sacca's floating boat: its thought goes higher, over it, as far as the screen lets it)
-    if (thinkPlace.top) y = Math.max(60, Math.min(y, toScreen(thinkPlace.x, thinkPlace.d, thinkPlace.top).y - el.offsetHeight - 10));
+    // (as her tree, or Particular meditating: what speaks from up high has its words over its head)
+    const top = thinkPlace.top ?? (thinkPlace.speaker ? thinkPlace.up : null);
+    if (top) y = Math.max(60, Math.min(y, toScreen(thinkPlace.x, thinkPlace.d, top).y - el.offsetHeight - 10));
     el.style.transform = `translate(${(x - half).toFixed(1)}px, ${y.toFixed(1)}px)`;
 }
 

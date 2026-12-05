@@ -218,19 +218,23 @@ const CRITTERS = {
     // between his trots), and Aura, the jellyfish, floating over the grass on a slow loop (speed, as the Samas')
     fox: { dx: -0.12, dd: 0.3, roam: [260, 120], wander: [4, 9], stop: 550 },
     aura: { dx: 0.24, dd: 0.36, roam: [230, 140], speed: 0.16, stop: 600 },
+    // Huit, the bird (5/12/2026): on the ground, hopping from spot to spot as birds do (hop: s between hops), pecking now
+    // and then in between
+    huit: { dx: 0.18, dd: -0.2, roam: [200, 90], hop: [3, 7], stop: 500 },
 };
 // Each lives only in its own world, the world of its note (December 2026): the Samas in Khanti (Re), the kitten, Kätus,
-// in Viriya (Mi), the fox, Vulpes, in Metta (Fa), and Aura in Sacca (Sol). Hogar's being, Sporá, is her tree (and every
-// plant); Pañña's, Huit, waits for his drawing; Vipassana's is Particular, meditating somewhere in it (MEDITATOR)
-const HOME = { samas: 'khanti', cat: 'viriya', fox: 'metta', aura: 'sacca' };
+// in Viriya (Mi), the fox, Vulpes, in Metta (Fa), Aura in Sacca (Sol) and the bird, Huit, in Pañña (La). Hogar's being,
+// Sporá, is her tree (and every plant); Vipassana's is Particular, meditating somewhere in it (MEDITATOR). The tree and
+// Particular speak too, as the others do (`speaker`): speakerNear finds them all
+const HOME = { samas: 'khanti', cat: 'viriya', fox: 'metta', aura: 'sacca', huit: 'panna' };
 // Particular meditating in Vipassana's world (Si, the crown: Sid himself, in lotus): Upekkha's Sid (vpSid, made by
 // scripts/convert-lab-suelo.mjs), on the other side of its place than its mark, breathing, his eyes shut
 const MEDITATOR = { card: 'vipassana', name: 'vpSid', dx: -0.28, dd: -0.1 };
 // (what each says to him as he comes near: SPEAKS in thoughts.js, by kind; the name its order goes by)
-const CRITTER_NAME = { samas: 'samaBody', cat: 'catBody', fox: 'foxBody', aura: 'auraBell' };
-const CRITTER_SEED = { samas: 5, cat: 17, fox: 23, aura: 29 };
+const CRITTER_NAME = { samas: 'samaBody', cat: 'catBody', fox: 'foxBody', aura: 'auraBell', huit: 'huitBody' };
+const CRITTER_SEED = { samas: 5, cat: 17, fox: 23, aura: 29, huit: 37 };
 // where each stands on the ground in Juan's drawing (px of the pictures: the middle of its feet, and the ground)
-const FEET = { sama: 1845, samita: 2085, cat: 2430, ground: 1468, aura: 1257, auraGround: 1477, fox: 1380, foxGround: 1490 };
+const FEET = { sama: 1845, samita: 2085, cat: 2430, ground: 1468, aura: 1257, auraGround: 1477, fox: 1380, foxGround: 1490, huit: 757, huitGround: 553 };
 // Their eyes, drawn in code (in place of the eyes' pieces), as Sid's: where each one's are (px of Juan's drawing, from
 // their pieces), how big a dot open and how wide a closed arc, and whether they start closed (the big Sama and Aura,
 // as drawn). Open they blink and look about, and at him as he comes; now and then they close a while in that calm
@@ -241,6 +245,7 @@ const EYES_AT = {
     cat: { at: [[2436, 1239], [2481, 1236]], r: 10, w: 13 },
     fox: { at: [[1400, 1186], [1435, 1179]], r: 9.5, w: 11 },
     aura: { at: [[1242, 1112], [1289, 1114]], r: 10, w: 20, calm: true },
+    huit: { at: [[776, 377], [803, 371]], r: 7.5, w: 10 },
 };
 // (Aura's tentacles: where each hangs from under her bell, px of the drawing, and the fox's tail: where it leaves his body)
 const TAIL = { fox: [1305, 1452] };
@@ -872,7 +877,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         const near = placesNear(index * STRETCH - 2500, (index + 1) * STRETCH + 2500, row * PATCH + PATCH_OFF - 1200, (row + 1) * PATCH + PATCH_OFF + 1200);
         for (const { P, x, d } of near) {
             if (x < index * STRETCH || x >= (index + 1) * STRETCH || row !== Math.floor((d - PATCH_OFF) / PATCH)) continue;
-            if (P.kind === 'tree') add({ kind: 'tree', x, d, reach: 700, place: P });
+            if (P.kind === 'tree') add({ kind: 'tree', x, d, reach: 700, place: P, ...(P.quiet ? { speaker: 'spora', up: 1250 } : {}) });
             else add({ kind: 'place', x, d, reach: P.reach, place: P, scale: 1 });
         }
         // what grows round a place, where it is drawn round it ([name, across, back from its foot, size (below 0:
@@ -1012,7 +1017,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         // the Samas and the kitten, where they live in this stretch (with the kitten its mushrooms, which take their colour
         // with it)
         for (const { kind, x, d } of critterSpots(index * STRETCH, (index + 1) * STRETCH, row * PATCH + PATCH_OFF, (row + 1) * PATCH + PATCH_OFF)) {
-            if (kind === 'meditator') { add({ kind: 'being', name: MEDITATOR.name, x, d, home: '', phase: 0, reach: 300 }); continue; }
+            if (kind === 'meditator') { add({ kind: 'being', name: MEDITATOR.name, x, d, home: '', phase: 0, reach: 300, speaker: 'particular', up: 420 }); continue; }
             const rc = random(cellKey(index, row) * 31 + CRITTER_SEED[kind]);
             add({ kind: 'being', critter: kind, name: CRITTER_NAME[kind], x, d, base: { x, d }, home: '',
                 phase: rc() * 10, reach: 700, role: 'bead', pick: 0.5 });
@@ -1567,6 +1572,20 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             c.save(); c.translate(px, py); c.rotate(0.16 * a * sniff + 0.02 * a * Math.sin(t * 0.8 + ph)); c.scale(1 / Math.sqrt(breathe), breathe); c.translate(-px, -py);
             put('foxBody', fx, g);
             eyesOf('fox', fx, g, l.eyes, Math.sign(l.turn ?? 1));
+            c.restore();
+            c.restore();
+            return;
+        }
+        if (item.critter === 'huit') {
+            // Huit, the bird: he hops from spot to spot (roam, as the kitten), bobs his head as birds do, pecks at the
+            // grass now and then between hops, his curled tail flicking, breathing and blinking
+            const fx = FEET.huit, g = FEET.huitGround, breathe = 1 + 0.03 * a * Math.sin(t * 2.2 + ph);
+            const peck = l.jump ? 0 : Math.max(0, Math.sin(t * 0.9 + ph * 2)) ** 10, bob = 0.05 * a * Math.sin(t * 5.3 + ph) * (1 - peck);
+            c.save(); c.scale(l.turn ?? 1, 1); c.translate(0, -lift - hop);     // (drawn facing right, as the kitten)
+            const [bx, by, bw, bh] = at('huitBody', fx, g), px = bx + bw * 0.45, py = by + bh;
+            c.save(); c.translate(px, py); c.rotate(0.35 * a * peck + bob); c.scale(1 / Math.sqrt(breathe), breathe); c.translate(-px, -py);
+            put('huitBody', fx, g);
+            eyesOf('huit', fx, g, l.eyes, Math.sign(l.turn ?? 1));
             c.restore();
             c.restore();
             return;
@@ -2527,11 +2546,12 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     function speakerNear(x, d, range) {
         let best = null, bestD = range;
         for (const item of patches(x - range - 600, x + range + 600, d - range - 300, d + range + 300)) {
-            if (!item.critter || item === driven) continue;
+            if (!(item.critter || item.speaker) || item === driven) continue;
             const dist = Math.hypot(item.x - x, (item.d - d) * 1.6);
             if (dist < bestD) { bestD = dist; best = item; }
         }
-        return best && Object.assign(best, { key: `${best.critter}:${Math.round(best.base.x)},${Math.round(best.base.d)}` });
+        const who = best?.critter ?? best?.speaker, home = best?.base ?? best;
+        return best && Object.assign(best, { who, key: `${who}:${Math.round(home.x)},${Math.round(home.d)}` });
     }
 
     // The door of a house near (x, depth), within `range` of where one stands to go in: { x, d, up } or null

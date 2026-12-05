@@ -91,10 +91,6 @@ export const THOUGHTS = {
 // (Re): Dana, Khanti, Desafío, Paciencia and Transformación (their chords have their root in Re, or name the sacral,
 // cardChords.js), chosen by Juan on 29/11/2026
 export const SAMAS = [
-    // Dana (2)
-    { es: 'Hoy práctica tu altruismo y regala algo de tu tiempo y energía aquel que lo necesite.', en: 'Today practice altruism and give the gift of your time and energy to someone who really needs it.' },
-    { es: 'Los niños no saben más que amar, no conocen otra cosa que el amor.', en: "Children don't know anything more than giving love, they know nothing but love." },
-    { es: 'Tu tiempo y energía es el modo más generoso de entrega.', en: 'Your time and energy is the most generous way of giving.' },
     // Khanti (5)
     { es: 'Ser tolerante es aceptar que ningún aprendizaje es lineal.', en: 'Being tolerant is accepting that no learning is linear.' },
     { es: 'Cada uno avanza a su tiempo y modos.', en: 'Everyone advances at their own time and in their own way.' },
@@ -111,12 +107,6 @@ export const SAMAS = [
     { es: 'Hoy confia en las transiciones y ciclos de tu vida.', en: 'Today trust in the transitions and cycles of your life.' },
     { es: 'Cada día nacemos de nuevo.', en: 'Every single day we are born again.' },
     { es: 'Regálate la pausa en este instante, respira despacio.', en: 'Treat yourself to the break right now, breathe slowly.' },
-    // Compromiso (16) (a card where it is drawn)
-    { es: 'Hoy comprometete a seguir el camino de tu corazón.', en: 'Today, commit to following the path of your heart.' },
-    { es: 'Mientras la búsqueda hacia el anhelo del alma esté activa habrá paz.', en: 'While the search to reach your goal is active, there will be peace.' },
-    // Hogar (25) (a card where it is drawn)
-    { es: 'Esta semana encuentra un tiempo para descansar en ti, disfrutando de estar en contacto contigo.', en: 'This week find time to rest in you, enjoying being in contact with yourself.' },
-    { es: 'El hogar es ese lugar tuyo, único y especial, que viaja con vos vayas donde vayas.', en: 'Home is that place of yours, unique and special, that travels with you wherever you go.' },
 ];
 
 // The kitten (Kätus, the solar plexus, Mi) says one of the sentences of the cards whose chord stands on his note, as the
@@ -154,9 +144,6 @@ export const VULPES = [
     // Perdón (28)
     { es: 'El perdón es un regalo que hacemos a otros y a nosotros mismos.', en: 'Forgiveness is a gift that we give to others and ourselves.' },
     { es: 'Inhalo amor. Exhalo perdón.', en: 'I inhale love. I exhale forgiveness.' },
-    // Esperanza (30) (a card where it is drawn)
-    { es: 'Aquieta tu ansiedad al percibir la presencia de tus guías y ancestros acompañando cada paso. Recuerda, no estás solo.', en: 'Calm your anxiety by perceiving the presence of your guides and ancestors accompanying each step. Remember, you are not alone.' },
-    { es: 'Tus ancestros están detrás tuyo alentandote a seguir.', en: 'Your ancestors are behind you encouraging you to continue.' },
 ];
 
 // Aura, the jellyfish (the throat, Sol): Sila, Sacca, Comunicación, Gratitud, Honestidad and Sincronicidad
@@ -177,12 +164,66 @@ export const AURA = [
     // Sincronicidad (29)
     { es: 'Reconoce el constante fluir de las sincronicidades en tu vida.', en: 'Recognize the constant flow of synchronicities in your life.' },
     { es: 'Abre tus ojos para poder ver el fluir de la sincronicidad en tu vida.', en: 'Open your eyes to see the flow of synchronicity in your life.' },
-    // Armonía (12) (a card where it is drawn)
+];
+
+// Since 5 December 2026 every note has its speaker, one in each world, so the rule (each card said by whose note leads
+// its chord) gives the cards the Samas, Vulpes and Aura said as cards they are drawn in to the notes that lead them:
+// Hogar, Armonía and Creatividad to Sporá (Do), Compromiso to Huit (La), Dana and Esperanza to Particular (Si).
+
+// Sporá (the root, Do), spoken by her tree in Hogar's world: Hogar, Armonía and Creatividad
+export const SPORA = [
+    // Hogar (25)
+    { es: 'Esta semana encuentra un tiempo para descansar en ti, disfrutando de estar en contacto contigo.', en: 'This week find time to rest in you, enjoying being in contact with yourself.' },
+    { es: 'El hogar es ese lugar tuyo, único y especial, que viaja con vos vayas donde vayas.', en: 'Home is that place of yours, unique and special, that travels with you wherever you go.' },
+    // Armonía (12)
     { es: 'Crea un espacio armonioso y regalate un tiempo de encuentro interior.', en: 'Create a harmonious space and give yourself the gift of finding yourself within.' },
     { es: 'Para poder hacerlo el primer paso es regalarte un tiempo de silencio interior.', en: 'In order to do so, the first step is to give yourself a time of inner silence.' },
-    // Creatividad (20) (a card where it is drawn)
+    // Creatividad (20)
     { es: 'Hoy dedica al menos 1 hora a crear algo nuevo, de la forma que más disfrutes.', en: 'Today dedicate at least an hour to create something new, in the way that you most enjoy.' },
 ];
 
-// what each of Juan's characters says, by kind (sidWorld.js CRITTERS)
-export const SPEAKS = { samas: SAMAS, cat: KATUS, fox: VULPES, aura: AURA };
+// Huit, the bird (the third eye, La): Pañña, Belleza, Compromiso and Confianza
+export const HUIT = [
+    // Pañña (3)
+    { es: 'Preguntale a tu sabiduria interior, ¿Qué debo hacer frente a esta situación o persona que me esta inquietando? Escucha en silencio.', en: 'Ask your inner wisdom, "What should I do about this situation or person that is disturbing me?" Listen in silence.' },
+    { es: 'Observa la vida desde una perspectiva más amplia y desde tu sabiduría abraza la gracia y belleza que te rodea.', en: 'See life from a broader perspective and from your wisdom embrace the grace and beauty that surrounds you.' },
+    // Belleza (13)
+    { es: 'Hoy encuentra 3 aspectos bellos en ti.', en: 'Today, search for 3 beautiful aspects of yourself.' },
+    { es: 'Poder ver lo bello aún en la apariencia más desafiante es un alimento para el alma.', en: 'Being able to see beauty in even the most challenging situations is food for the soul.' },
+    // Compromiso (16)
+    { es: 'Hoy comprometete a seguir el camino de tu corazón.', en: 'Today, commit to following the path of your heart.' },
+    { es: 'Mientras la búsqueda hacia el anhelo del alma esté activa habrá paz.', en: 'While the search to reach your goal is active, there will be peace.' },
+    // Confianza (18)
+    { es: 'Detente a recordar las veces que superaste adversidades, pon valor en esas experiencias y confia en el poder que habita en ti.', en: 'Stop to remember the times you overcame adversity, put value in those experiences and trust the power that dwells in you.' },
+    { es: 'La vida es un viaje de autoconocimiento, por lo que el fin último es regresar a ti mismo, volver al hogar.', en: 'Life is a journey of self-knowledge, so the ultimate goal is to return to yourself, to return home.' },
+];
+
+// Particular (the crown, Si), meditating in Vipassana's world: Nekkhamma, Dana, Aceptación, Evolución, Fe, Esperanza and
+// Vipassana
+export const PARTICULAR = [
+    // Nekkhamma (0)
+    { es: 'Practica la renunciación, suelta alguna de esas cosas que ya no necesites y busca andar liviano.', en: 'Practice renunciation, let go of some of the things that you no longer need and seek to walk lightly.' },
+    { es: 'Nekkhamma te invita a reconocer quién sos en esencia, un alma sagrada haciendo una experiencia humana.', en: 'Nekkhamma invites you to recognize who you are in essence, a sacred soul making a human experience.' },
+    // Dana (2)
+    { es: 'Hoy práctica tu altruismo y regala algo de tu tiempo y energía aquel que lo necesite.', en: 'Today practice altruism and give the gift of your time and energy to someone who really needs it.' },
+    { es: 'Los niños no saben más que amar, no conocen otra cosa que el amor.', en: "Children don't know anything more than giving love, they know nothing but love." },
+    { es: 'Tu tiempo y energía es el modo más generoso de entrega.', en: 'Your time and energy is the most generous way of giving.' },
+    // Aceptación (11)
+    { es: 'Hoy solta el exceso de control y acepta lo que te rodea aquí y ahora.', en: 'Today let go of the control and accept what surrounds you here and now.' },
+    { es: 'Al aceptar aquello particular que habita en vos sin comparaciones ni patrones externos, te vuelves más confiado y tu ser divino se revela.', en: 'By accepting that particular thing that lives in you without comparisons or external patterns, you become more confident and your divine being is revealed.' },
+    // Evolución Espiritual (22)
+    { es: 'Pregúntate, ¿Mi camino tiene corazón?', en: 'Ask yourself, "Does my path have a heart?"' },
+    { es: 'El camino espiritual es único y personal, por lo que no lo busques en los demás, cada uno está haciendo su propio recorrido.', en: 'The spiritual path is unique and personal, so do not look for it in others, each one is making their own journey.' },
+    // Fe (23)
+    { es: 'Realiza ese paso/cambio que hace tiempo esperas con confianza en ti mismo y en la asistencia del universo.', en: 'Make that step/change that you have been waiting for a long time with confidence in yourself and in the assistance of the universe.' },
+    { es: 'Regálate una pausa de silencio, te la mereces.', en: 'Treat yourself to a silent break, you deserve it.' },
+    // Esperanza (30)
+    { es: 'Aquieta tu ansiedad al percibir la presencia de tus guías y ancestros acompañando cada paso. Recuerda, no estás solo.', en: 'Calm your anxiety by perceiving the presence of your guides and ancestors accompanying each step. Remember, you are not alone.' },
+    { es: 'Tus ancestros están detrás tuyo alentandote a seguir.', en: 'Your ancestors are behind you encouraging you to continue.' },
+    // Vipassana (31)
+    { es: 'Detente por 10’ a observarte internamente, escanea tu cuerpo de ida y vuelta, de pies a cabeza. Y volve a empezar...', en: 'Stop for 10 minutes to observe yourself internally, scan your body back and forth, from head to toe. And start again...' },
+    { es: 'Todo pasa… todo cambia constantemente.', en: 'Everything happens… everything changes constantly.' },
+];
+
+// what each of the beings out in the world says, by who speaks (sidWorld.js CRITTERS, and her tree and Particular)
+export const SPEAKS = { samas: SAMAS, cat: KATUS, fox: VULPES, aura: AURA, huit: HUIT, spora: SPORA, particular: PARTICULAR };

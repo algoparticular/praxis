@@ -13,7 +13,7 @@
 //   dust: "Cada partícula, una nota.";
 // - they arrive one after another, rising as a scale: as each lands its note sounds and its light pops with its name;
 // - each atom becomes its being, drawn in dots, and its line comes in crisp over them (all its pieces put together,
-//   figure() in score.js; Particular is Sid whole, sid/figure.js; Huit, still undrawn, stays an atom): "Cada nota, un ser.";
+//   figure() in score.js; Particular is Sid whole, sid/figure.js; Huit as Juan drew him, 5/12/2026): "Cada nota, un ser.";
 // - the beings of the chord of the zone he starts in flare and the chord sounds, the others dim: "Juntas, un mundo.";
 //   and every mote rains down into the world as the veil lifts.
 // Once it has burst, a touch (or Escape) skips the rest. Without WebGL, or with reduced motion, the lights fly out of
