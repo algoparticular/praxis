@@ -299,15 +299,18 @@ const scoreChords = computed(() => story.chords.map((id) => {
 // whose score now has it. The notebook does not open by itself: it glows until it is opened
 const BeingBloom = defineAsyncComponent(() => import('./BeingBloom.vue'));
 const met = reactive({ being: null, at: null });
-// (who was met for the first time in this visit: Sad does not ask to play the day he is met)
+// (who has just been met for the first time: Sad does not ask to play then; once Sid has walked away from him
+// (SAD_AWAY) and come back, he does)
 const metThisVisit = new Set();
+const SAD_AWAY = 1600;
 // Met for the first time, one thing after another: its atom gathers and opens into its being, and only then are its
 // words written (`then`); met before, its note sounds with its words. Returns whether its words wait
 function meet(item, then = null) {
     const who = item.who ?? item.critter, b = beingOfCritter(who);
     if (!b) { then?.(); return false; }
     const first = !memory.met.includes(who);
-    if (!first) { play('garden', { midi: b.midi, level: 0.7 }); then?.(); return false; }
+    // (met before: its note, and its words a moment after it)
+    if (!first) { play('garden', { midi: b.midi, level: 0.7 }); if (then) setTimeout(() => { if (!gone) then(); }, 700); return true; }
     memory.met.push(who); metThisVisit.add(who); saveMemory(memory);
     visit?.beingMet(b.id, memory.met.length);
     if (!story.shown) holdNotebook();
@@ -478,7 +481,8 @@ function think(dt) {
         if (performance.now() - thinkAt < THOUGHT_SHOW / 2) { thinkKey = null; memory.thoughts[near.id] = Math.max(0, (memory.thoughts[near.id] ?? 1) - 1); }
     }
     if (performance.now() - thinkAt > THOUGHT_SHOW) thought.on = false;
-    if (key === thinkKey || !list || ui.sitting || teaching.on || performance.now() < thoughtQuiet || near.dist > near.reach + THOUGHT_NEAR) return;
+    // (nor over a being being met, or over its words)
+    if (key === thinkKey || !list || ui.sitting || teaching.on || meeting() || performance.now() < thoughtQuiet || near.dist > near.reach + THOUGHT_NEAR) return;
     thinkKey = key; thinkAt = performance.now();
     const n = memory.thoughts[near.id] ?? 0;
     Object.assign(thought, list[n % list.length], { on: true });
@@ -1703,6 +1707,7 @@ function update(dt, now) {
         if (pair) joinSamas(pair);
     }
     // beside Sad, once he has spoken to him, a few seconds: Sad opens his eyes and they go to play hide and seek
+    if (metThisVisit.has('particular') && !world.sadNear(state.x, state.d, SAD_AWAY)) metThisVisit.delete('particular');
     if (seated && card == null && portal.card == null && !ui.guide && samas.phase === 'off' && !state.sadTried && !state.sowing
         && state.sitT > SAD_JOIN.after && memory.met.includes('particular') && !metThisVisit.has('particular') && !meeting()) {
         const sad = world.sadNear(state.x, state.d, SAD_JOIN.near);
