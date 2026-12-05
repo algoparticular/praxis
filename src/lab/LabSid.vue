@@ -8,7 +8,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, r
 import Header from '../components/Header.vue';
 import rig from './sid/sid.json';
 import { PIVOT, TALL, LEG, ARM, STAND, HIP, FRONT_HIP, SHOULDER, REST_HAND, spread, EYES, FRONT_EYES, FRONT_SHOULDER, FRONT_HAND, mix,
-    standsOn, lowest, gaitLegs, cycleLength, spring, step, local, map, bend, turnPace, wrap, codeBody } from './sid/rig.js';
+    standsOn, lowest, gaitLegs, cycleLength, spring, step, local, map, bend, turnPace, wrap, codeBody, LOTUS, SIT } from './sid/rig.js';
 import { CICLOS, createWorld, STAR_SEED, STAR_LIGHT, FERN_LIGHT, pieceUrl, lineUrl, plantsOf } from './sidWorld.js';
 import { createStarField, CONSTELLATION_TIME } from '../composables/useStarField.js';
 import { WORLD_RESUME } from '../composables/worldResume.js';
@@ -133,9 +133,8 @@ function readFragment(i) {
 //   once one of its kind has been planted (those planted since it was last seen, memory.herbSeen, come in out of a
 //   warm light)
 // - Partitura: what sounds behind the world (score.js). The seven notes rising as a scale, each a being in its chakra's
-//   colour, those not met yet as faint stars (Sporá once something is planted, the Samas, Kätus, Vulpes and Aura the
-//   first time each speaks to him, `memory.met`; Particular, Sid himself, from the start; Huit, the bird, still to be
-//   drawn); a touch on one sings its note and tells its chakra and its motto. Under them the chord of every zone he has
+//   colour, those not met yet as their atoms (Sporá once something is planted or her tree speaks to him, the Samas,
+//   Kätus, Vulpes, Aura and Huit the first time each speaks to him, `memory.met`; Particular, Sid himself, from the start); a touch on one sings its note and tells its chakra and its motto. Under them the chord of every zone he has
 //   walked in (`memory.chords`): its notes, its kind and what it gives, and who leads it; a touch plays it. What came in
 //   since it was last seen (`memory.scoreSeen`) comes in out of a warm light
 const story = reactive({ dir: '', hold: false, open: false, tab: 'bitacora', herbSing: new Map(), found: 0, fresh: false, shown: false, have: new Set(), order: new Map(), herb: new Set(), herbNew: new Map(),
@@ -294,28 +293,49 @@ const scoreChords = computed(() => story.chords.map((id) => {
 }));
 
 // Juan's characters, each a note (score.js): as one speaks to him it sings its note, and the first time one of a kind
-// does, it is met: a spark of its colour flies from it into the notebook (which appears with it, the first time), whose
-// score now has it
+// does, it is met, as the overture told it (one language for the overture, this, the score and the chord of a place:
+// an atom is a note not met yet, a being a note met): over it its atom gathers, sounds its note and opens into its
+// being in dots (BeingBloom.vue), whose motes then fly into the notebook (which appears with them, the first time),
+// whose score now has it. The notebook does not open by itself: it glows until it is opened
+const BeingBloom = defineAsyncComponent(() => import('./BeingBloom.vue'));
+const met = reactive({ being: null, at: null });
 function meet(item) {
-    const b = beingOfCritter(item.critter);
+    const who = item.who ?? item.critter, b = beingOfCritter(who);
     if (!b) return;
-    play('garden', { midi: b.midi, level: 0.7 });
-    if (memory.met.includes(item.critter)) return;
-    memory.met.push(item.critter); saveMemory(memory);
+    const first = !memory.met.includes(who);
+    if (!first) { play('garden', { midi: b.midi, level: 0.7 }); return; }
+    memory.met.push(who); saveMemory(memory);
     visit?.beingMet(b.id, memory.met.length);
     if (!story.shown) holdNotebook();
-    refreshStory();
-    const at = toScreen(item.x, item.d, 140);
-    setTimeout(() => { if (!gone) intoNotebook(at, b.colour, 16, () => firstOpen('score')); }, 900);
+    const into = (at) => { refreshStory(); if (!gone) intoNotebook(at, b.colour, 18); };
+    // (one at a time; without WebGL or with reduced motion, its note and a spark of its colour, as before)
+    if (still || !webgl || met.being) {
+        play('garden', { midi: b.midi, level: 0.7 });
+        setTimeout(() => into(toScreen(item.x, item.d, item.up ?? 140)), 900);
+        return;
+    }
+    Object.assign(met, { being: b, at: () => toScreen(item.x, item.d, (item.up ?? 140) + 460), into });
 }
-// The chord of every zone he walks in is kept in the score: the first time in a zone, motes in its notes' colours fly
-// from him into the notebook (only once the notebook is there: the zone he starts in is kept quietly)
+function beingFormed(at) {
+    const into = met.into;
+    into?.(at);
+    setTimeout(() => { met.being = null; met.into = null; }, 600);
+}
+// The chord of a world is kept in the score once it has really been heard: when it forms over him at its place
+// (ChordBloom.vue, bloomDone), or, where it cannot form (reduced motion, no WebGL), when its card opens or its rulito
+// is born there. Then motes in its notes' colours fly from him into the notebook (only once the notebook is there:
+// before that it is kept quietly), after its card, if one opened over the world
+let chordToFly = null;
 function heardChord(zone) {
     if (zone == null || memory.chords.includes(zone)) return;
     memory.chords.push(zone); saveMemory(memory);
     const shown = story.shown;
     refreshStory();
     if (!shown || overture.on) return;
+    if (portal.card != null) { chordToFly = zone; return; }
+    flyChord(zone);
+}
+function flyChord(zone) {
     const at = toScreen(state.x, state.d, 150);
     setTimeout(() => { if (!gone) intoNotebook(at, chordColors(chordFor(zone)), 18); }, 600);
 }
@@ -335,6 +355,7 @@ function firstOpen(tab) {
 }
 function openStory(tab = null) {
     if (!story.shown) return;
+    release();                    // (he stops where he was: the keys are the notebook's while it is open)
     story.dir = '';
     const news = storyNews();
     showTab(typeof tab === 'string' ? tab : news.bitacora ? 'bitacora' : news.herb ? 'herbarium' : news.score ? 'score' : story.found ? story.tab : 'herbarium');
@@ -411,7 +432,7 @@ function think(dt) {
     // one of the sentences of the cards of their chakra at random, over them as they go, once each time he comes)
     // (a few steps away it keeps its words, SAMAS_FAR, so walking about by it does not cut them off; and coming back
     // within SAID_KEEP it says the same again, said: what each said and when)
-    const speaking = /^(samas|cat|fox|aura):/.test(thinkKey ?? '');
+    const speaking = /^(samas|cat|fox|aura|huit|spora|particular):/.test(thinkKey ?? '');
     let samas = portal.card == null && !waiting ? world.speakerNear(state.x, state.d, speaking ? SAMAS_FAR : SAMAS_NEAR) : null;
     if (samas && samas.key !== thinkKey && Math.hypot(samas.x - state.x, (samas.d - state.d) * 1.6) > SAMAS_NEAR) samas = null;
     if (samas) {
@@ -420,14 +441,14 @@ function think(dt) {
         if (performance.now() - thinkAt > THOUGHT_SHOW) thought.on = false;
         if (samas.key === thinkKey || ui.sitting || teaching.on || performance.now() < thoughtQuiet) return;
         thinkKey = samas.key; thinkAt = performance.now();
-        const says = SPEAKS[samas.critter], before = said.get(samas.key);
+        const says = SPEAKS[samas.who], before = said.get(samas.key);
         const line = before && thinkAt - before.at < SAID_KEEP ? before.line : says[Math.floor(Math.random() * says.length)];
         said.set(samas.key, { line, at: before?.line === line ? before.at : thinkAt });
         Object.assign(thought, line, { on: true });
         meet(samas);
         return;
     }
-    if (/^(samas|cat|fox|aura):/.test(thinkKey ?? '')) { thinkKey = null; thought.on = false; }
+    if (/^(samas|cat|fox|aura|huit|spora|particular):/.test(thinkKey ?? '')) { thinkKey = null; thought.on = false; }
     const near = portal.card == null && !waiting ? world.placeNear(state.x, state.d, THOUGHT_KEEP) : null;
     if (!near) { thinkKey = null; thought.on = false; return; }
     thinkPlace = near;
@@ -451,7 +472,9 @@ function placeThought() {
     const half = Math.min(el.offsetWidth / 2, view.w / 2 - 16), x = Math.max(16 + half, Math.min(view.w - 16 - half, toScreen(thinkPlace.x, thinkPlace.d).x));
     let y = Math.max(84, horizon() * view.k * 0.42);
     // (a place that reaches high, as Sacca's floating boat: its thought goes higher, over it, as far as the screen lets it)
-    if (thinkPlace.top) y = Math.max(60, Math.min(y, toScreen(thinkPlace.x, thinkPlace.d, thinkPlace.top).y - el.offsetHeight - 10));
+    // (as her tree, or Particular meditating: what speaks from up high has its words over its head)
+    const top = thinkPlace.top ?? (thinkPlace.speaker ? thinkPlace.up : null);
+    if (top) y = Math.max(60, Math.min(y, toScreen(thinkPlace.x, thinkPlace.d, top).y - el.offsetHeight - 10));
     el.style.transform = `translate(${(x - half).toFixed(1)}px, ${y.toFixed(1)}px)`;
 }
 
@@ -738,6 +761,7 @@ let portalTimer = 0;
 let visit = null;
 function openPortal(card) {
     portal.card = card; portal.won = false;
+    heardChord(card);
     visit?.meditated(card); visit?.cardOpened(card);
     Object.assign(zoom, { on: true, x: sidOnScreen.x, y: sidOnScreen.y });
     release(); state.target = null; state.guide = null;
@@ -748,12 +772,34 @@ function openPortal(card) {
 }
 function portalWon() { portal.won = true; }
 
+// The chord of the place, formed over him as he sits there before its card opens (ChordBloom.vue, its own chunk): at
+// each of the seven places of the scale (first tried at Hogar, Sacca, Khanti and Pañña, December 2026); once formed it
+// goes into the score (heardChord). Once ever at each place
+// (`memory.blooms`, kept once it has formed whole): getting up before takes it away, and it forms again next time.
+const ChordBloom = defineAsyncComponent(() => import('./ChordBloom.vue'));
+const CHORD_BLOOM = new Set([25, 5, 4, 8, 6, 3, 31]);
+const bloom = reactive({ card: null, done: false });
+const bloomAt = () => ({ heart: sowAt.heart, crown: sidCrown });
+function bloomDone() {
+    const card = bloom.card;
+    bloom.card = null; bloom.done = true;
+    if (card != null && !memory.blooms.includes(card)) { memory.blooms.push(card); saveMemory(memory); }
+    if (card != null && ui.sitting && world.placeCard(state.x, state.d) === card && portal.card == null) openPortal(card);
+    heardChord(card);       // (kept; its motes fly once the card that opened is closed)
+}
+
 // Gratitud's house has a door (`door` of its place in sidWorld.js, a warm light breathing in it): touched, he walks to
 // it; standing at it, sent there or pushing towards it with the keys, after a moment (HOUSE_AFTER) the world zooms in on
 // him as for a card, and the house opens over it: the hide and seek, two Sids by turns on one phone (house/HideSeek.vue,
 // its own chunk, loaded only when he goes in). Its "back to the world" (or Escape, or the labyrinth in the header's
-// corner) brings him out at its door. `/sid?casa` goes straight in (to try it)
+// corner) brings him out at its door. `/sid?escondidas` goes straight in (to try it)
 const HideSeek = defineAsyncComponent(() => import('./house/HideSeek.vue'));
+// The hide and seek's way in now (December 2026; Gratitud, whose house had it, rests): sitting in lotus beside Sad, who
+// meditates in Vipassana's world, for `after` s once he has spoken to him (memory.met), he opens his eyes and looks at
+// Sid (`wakeSad` in sidWorld.js), and `wake` s later the world zooms in and the game opens; once a sitting
+// (`state.sadTried`). Coming back, Sid is still sitting beside him, and Sad closes his eyes again
+const SAD_JOIN = { near: 650, after: 3, wake: 1.4 };
+let sadItem = null;
 const house = reactive({ open: false, played: false });
 const HOUSE_AFTER = 0.3, DOOR_REACH = 90;
 let houseTimer = 0, doorT = 0;
@@ -774,10 +820,11 @@ function closeHouse() {
     const door = world.doorNear(state.x, state.d, 2000);
     if (door) { state.x = door.x; state.d = door.d - 120; state.heading = -Math.PI / 2; state.feet = [null, null]; }
     state.toDoor = false; doorT = 0;
-    // a game played in it gives a seed of Gratitud as he comes out (once a visit)
+    if (sadItem) { world.wakeSad(sadItem, false); sadItem = null; }
+    // a game played gives a seed of Vipassana, Sad's world, as he comes back (once a visit)
     if (house.played && !wonHere.has('house')) {
         wonHere.add('house');
-        setTimeout(() => { if (!gone) addSeed(PLACE_SEED[24], { x: sidOnScreen.x, y: sidOnScreen.y - 60 }); }, 1200);
+        setTimeout(() => { if (!gone) addSeed(PLACE_SEED[31], { x: sidOnScreen.x, y: sidOnScreen.y - 60 }); }, 1200);
     }
     house.played = false;
 }
@@ -796,6 +843,7 @@ function closePortal() {
     clearTimeout(portalTimer);
     paused = false; last = 0;
     state.portalDone = true;      // (not again until he gets up)
+    if (chordToFly != null) { const z = chordToFly; chordToFly = null; setTimeout(() => { if (!gone) flyChord(z); }, 900); }
     document.body.classList.remove('lab-portal');
     window.scrollTo(0, 0);
     zoom.on = false;            // (the world comes back out as the card fades)
@@ -817,10 +865,7 @@ let INK = CICLOS.ink;                            // his line and his white: thos
 // his waist), torso 181, legs 187 from his body to the floor: his legs as long as his torso, about 0.6 of his head
 // (Viriya's walker has them a little longer, 0.8). Limbs as thick as his outline.
 const SMALL = 0.48;                            // (seen from further away, as from a high camera: the world big round him)
-// his legs crossed in lotus, as in Upekkha and Ciclos: the knees well out past his body, a little up off the floor,
-// each foot under the other knee, the two shins crossing in front of him
-const LOTUS = { knee: 132, kneeUp: 26, under: 70, hands: 15, open: 1.38, low: 16 };   // (hands: how far apart in his lap, low: how far under his pelvis they show; open: how far his elbows open)
-const SIT = 48;                               // his hips over the ground, sitting with his legs crossed: his bottom on the floor
+// (his legs crossed in lotus, LOTUS, and his hips over the ground sitting so, SIT: in sid/rig.js)
 // Turned to us his near side is the one away from where he faces; with his back to us it is the one on that side (as
 // when one really turns: walking away three quarters on, the arm nearer us is on the side he goes to). `lateral()` is
 // 1 facing us, -1 with his back to us (soft through his profile, where it does not show), and `side(u)` puts a point
@@ -955,7 +1000,7 @@ const state = {
     glance: null, nextGlance: 3,
     feet: [null, null],            // his feet on the floor: { x, d, y } (y: lifted), each at its own depth
     steps: [null, null], toes: [0, 0], legTuck: [0, 0],
-    legSit: [0, 0], sitT: 9, rising: false, settled: true,
+    legSit: [0, 0], sitT: 9, rising: false, settled: true, sadTried: false,
     float: 0,                                                // floating in lotus at Vipassana's place, as in its card (0..1)
     plantT: 0, planted: false,                               // seconds sitting away from the places, and whether he planted this time
     sowing: null,                                            // the seed on its way to where it is born: { t, x, d, light }
@@ -1241,7 +1286,7 @@ function onVisibility() {
 }
 function sit(on = !ui.sitting, minutes = null) {
     if (on === ui.sitting) return;
-    if (on) samas.tried = false; else leaveSamas();
+    if (on) { samas.tried = false; state.sadTried = false; } else leaveSamas();
     keepAwake(on);
     if (on) { satThisVisit = true; clearTimeout(hintTimer); learn('sat'); }
     ui.hint = false;
@@ -1411,6 +1456,12 @@ function press(key, on) {
     if (on) { state.target = null; if (ui.sitting) sit(false); }
 }
 function onKey(e) {
+    // (letting go of a walking key always counts, whatever is open over the world: a key let go while the notebook, a
+    // card, the house or the overture had the keys would stay held, and he would walk that way for ever)
+    if (e.type === 'keyup') {
+        const held = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+        if (held) { state.keys[held] = false; samas.keys[held] = false; }
+    }
     if (overture.on) return;                    // (the overture has its own: Escape skips it)
     // (in a card's scene the keys are not his; Escape goes back to the world)
     if (portal.card != null) { if (e.key === 'Escape' && e.type === 'keydown') closePortal(); return; }
@@ -1544,6 +1595,7 @@ function update(dt, now) {
     if (!ui.sitting) {
         if (state.sowing && !state.planted) ui.seeds = memory.seeds.length;   // (he got up before it was born: it stays his)
         state.plantT = 0; state.planted = false; state.sowing = null; state.portalDone = false; state.tending = null;
+        bloom.card = null; bloom.done = false;
     } else if (ui.guide) {
         // (a meditation: nothing is planted and nothing grows)
     } else if (seated && !card && !state.planted && (state.tending ??= world.plantBy(state.x, state.d))) {
@@ -1618,6 +1670,16 @@ function update(dt, now) {
         const pair = world.samasNear(state.x, state.d, SAMAS_JOIN.near);
         if (pair) joinSamas(pair);
     }
+    // beside Sad, once he has spoken to him, a few seconds: Sad opens his eyes and they go to play hide and seek
+    if (seated && card == null && portal.card == null && !ui.guide && samas.phase === 'off' && !state.sadTried && !state.sowing
+        && state.sitT > SAD_JOIN.after && memory.met.includes('particular')) {
+        const sad = world.sadNear(state.x, state.d, SAD_JOIN.near);
+        if (sad) {
+            state.sadTried = true; sadItem = sad;
+            world.wakeSad(sad); play('star');
+            setTimeout(() => { if (!gone && ui.sitting && !house.open && portal.card == null) enterHouse(); else world.wakeSad(sad, false); }, SAD_JOIN.wake * 1000);
+        }
+    }
     if (card != null) learn('place');
     // Standing at a place, a ring of light under his feet, in its rulito's colour: here, sitting, something happens;
     // and until he has sat at one once, the button calls while he stands there
@@ -1629,11 +1691,16 @@ function update(dt, now) {
     } else state.placeCall = 0.5;
     // at a door to a card, the card's scene instead of the rulito here
     const door = card != null && PORTALS.has(card) && webgl && !ui.guide;
-    if (door && !state.portalDone && portal.card == null && state.underTree >= PORTAL_AFTER) openPortal(card);
+    if (door && !state.portalDone && portal.card == null && state.underTree >= PORTAL_AFTER) {
+        // (at the places on trial its chord forms over him first, ChordBloom.vue, and the card opens once it has)
+        if (CHORD_BLOOM.has(card) && !still && !bloom.done && !memory.blooms.includes(card)) { if (bloom.card == null) bloom.card = card; }
+        else openPortal(card);
+    }
     if (state.underTree >= RULITO_AFTER && !state.rul && !door && !ui.guide) {
         state.rul = { age: 0, head: 0, tail: 0, pop: 0, full: false, card };
         rulitoColour.value = RULITO_COLOURS[card] ?? RULITO_COLOURS[15];
         rulito.value?.reshape();
+        heardChord(card);
     }
     // at a house's door, sent there or pushing into it: he goes in
     if (!house.open && !zoom.on && !ui.sitting && portal.card == null) {
@@ -1644,7 +1711,7 @@ function update(dt, now) {
     }
     // the music moves to the chord of the card of the zone he is in (src/data/cardChords.js), as on a card's page
     const zone = world.zoneCard();
-    if (zone !== state.zone) { state.zone = zone; setCardChord(chordFor(zone)); visit?.zone(zone); heardChord(zone); }
+    if (zone !== state.zone) { state.zone = zone; setCardChord(chordFor(zone)); visit?.zone(zone); }
     think(dt);
     nightSecrets(dt, seated && samas.phase === 'off');
     callNotebook(dt);
@@ -2270,7 +2337,7 @@ onMounted(() => {
     if (!overture.on) { scheduleHint(); tell('intro', 1400); }
     // (where he is, every few seconds)
     whereTimer = setInterval(keepWhere, 5000);
-    if (new URLSearchParams(window.location.search).has('casa')) enterHouse(true);
+    if (new URLSearchParams(window.location.search).has('escondidas')) enterHouse(true);
     // where they came from: the page before this one in the app (the landing's labyrinth), or nothing (a link)
     const back = window.history.state?.back;
     const standalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
@@ -2309,6 +2376,10 @@ onBeforeUnmount(() => {
         <!-- the rulito draws itself on its own canvas, which this scene lays over his head -->
         <Rulito ref="rulito" class="offstage" :color="rulitoColour" />
         <canvas ref="canvas" :style="zoomStyle" @pointermove="onMove" @pointerdown="onDown" @pointerup="onUp" @pointercancel="onUp"></canvas>
+        <!-- a being met, as the overture told it: its atom over it, opening into the being in dots -->
+        <BeingBloom v-if="met.being" :being="met.being" :at="met.at" @done="beingFormed" />
+        <!-- the chord of the place where he sits, forming over him before its card opens (on trial at two places) -->
+        <ChordBloom v-if="bloom.card != null" :card="bloom.card" :at="bloomAt" :known="knownBeings()" @done="bloomDone" />
         <!-- what a place thinks as he comes near (thoughts.js), over it in the sky -->
         <Transition name="thought">
             <p v-if="thought.on" ref="thoughtEl" class="thought glass" :class="{ light: teaching.light }" :style="{ color: teaching.light ? null : teaching.ink }">
@@ -2383,6 +2454,8 @@ onBeforeUnmount(() => {
                             <span class="figure" :key="story.beingSing.get(b.id) ?? 0" :class="{ sing: story.beingSing.has(b.id) }">
                                 <span v-if="figOf[b.id]" class="line" :style="{ '--a': figOf[b.id].aspect }"><span v-for="p in figOf[b.id].parts" :key="p.name" class="part" :style="partStyle(p)"></span></span>
                                 <span v-else-if="b.sid" class="line sid"><SidFigure :colour="b.colour" /></span>
+                                <!-- (not met yet: its atom, as in the overture and the chord of a place) -->
+                                <span v-if="!story.known.has(b.id)" class="atom"><i></i><i></i><i></i></span>
                             </span>
                             <span class="dot"></span>
                             <span class="note">{{ b[$i18n.locale === 'en' ? 'en' : 'es'].note }}</span>
@@ -3134,7 +3207,8 @@ canvas {
     100% { filter: drop-shadow(0 0 10px rgba(255, 240, 200, 0.35)); }
 }
 @keyframes herb-name { 0%, 40% { opacity: 0; } 100% { opacity: 1; } }
-/* the score: the seven notes rising as a scale, each a being in its colour; not met yet, a faint star */
+/* the score: the seven notes rising as a scale, each a being in its colour; not met yet, its atom (one language with the
+   overture, a being met in the world and the chord of a place: an atom is a note not met yet, a being a note met) */
 .score .scale {
     list-style: none;
     margin: 6px 0 0;
@@ -3175,7 +3249,42 @@ canvas {
     mask: var(--line) center / 100% 100% no-repeat;
 }
 .score .line.sid { width: auto; height: 56px; aspect-ratio: auto; }
-.score li:not(.known) .figure { opacity: 0; }
+.score li:not(.known) .figure .line { display: none; }
+.score .figure { position: relative; }
+.score .atom {
+    position: absolute;
+    left: 50%;
+    bottom: 10px;
+    width: 34px;
+    height: 34px;
+    transform: translateX(-50%);
+    opacity: 0.75;
+    filter: drop-shadow(0 0 5px color-mix(in srgb, var(--c) 60%, transparent));
+}
+.score .atom::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    margin: -3px 0 0 -3px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #FFF8E6 0 30%, var(--c) 70%);
+}
+.score .atom i {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 1.5px dotted var(--c);
+    transform: rotate(var(--r)) scaleY(0.36);
+    animation: atom-turn var(--t) linear infinite;
+}
+.score .atom i:nth-child(1) { --r: 0deg; --t: 7s; }
+.score .atom i:nth-child(2) { --r: 60deg; --t: 9s; inset: 4px; }
+.score .atom i:nth-child(3) { --r: 120deg; --t: 11s; inset: 8px; }
+@keyframes atom-turn { to { transform: rotate(calc(var(--r) + 360deg)) scaleY(0.36); } }
+@media (prefers-reduced-motion: reduce) { .score .atom i { animation: none; } }
 .score .dot {
     width: 13px;
     height: 13px;
@@ -3183,7 +3292,7 @@ canvas {
     background: radial-gradient(circle, #FFF8E6 0 25%, var(--c) 62%);
     box-shadow: 0 0 10px 3px color-mix(in srgb, var(--c) 60%, transparent);
 }
-.score li:not(.known) .dot { background: rgba(255, 244, 214, 0.5); box-shadow: none; transform: scale(0.45); animation: frag-breathe 3.6s ease-in-out infinite alternate; }
+.score li:not(.known) .dot { background: color-mix(in srgb, var(--c) 45%, rgba(255, 244, 214, 0.4)); box-shadow: none; transform: scale(0.45); animation: frag-breathe 3.6s ease-in-out infinite alternate; }
 .score li.on .dot { box-shadow: 0 0 14px 6px color-mix(in srgb, var(--c) 85%, transparent), 0 0 30px 10px color-mix(in srgb, var(--c) 30%, transparent); }
 .score .note {
     font-family: Caveat, cursive;

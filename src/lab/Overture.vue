@@ -13,7 +13,7 @@
 //   dust: "Cada partícula, una nota.";
 // - they arrive one after another, rising as a scale: as each lands its note sounds and its light pops with its name;
 // - each atom becomes its being, drawn in dots, and its line comes in crisp over them (all its pieces put together,
-//   figure() in score.js; Particular is Sid whole, sid/figure.js; Huit, still undrawn, stays an atom): "Cada nota, un ser.";
+//   figure() in score.js; Particular is Sid whole, sid/figure.js; Huit as Juan drew him, 5/12/2026): "Cada nota, un ser.";
 // - the beings of the chord of the zone he starts in flare and the chord sounds, the others dim: "Juntas, un mundo.";
 //   and every mote rains down into the world as the veil lifts.
 // Once it has burst, a touch (or Escape) skips the rest. Without WebGL, or with reduced motion, the lights fly out of
@@ -26,7 +26,8 @@ import { hasWebGL } from '../composables/useLayerStage.js';
 import { BEINGS, chordInfo, figure, OVERTURE } from './score.js';
 import { lineUrl } from './sidWorld.js';
 import SidFigure from './sid/SidFigure.vue';
-import { SID_FIGURE, sidFigurePoints } from './sid/figure.js';
+import { SID_FIGURE } from './sid/figure.js';
+import { loadShape, SID_H } from './beingShapes.js';
 
 const props = defineProps({ chord: { type: Function, required: true } });
 const emit = defineEmits(['done']);
@@ -58,8 +59,6 @@ const figOf = Object.fromEntries(BEINGS.map((b) => [b.id, figure(b)]));
 // (as big as its dots are drawn, so the line lands on them: BEING_H tall, narrower where a phone has no room)
 const vw = ref(typeof window !== 'undefined' ? window.innerWidth : 390);
 const onResize = () => { vw.value = window.innerWidth; };
-// (Sid whole: as tall as the others, from his crown to his feet)
-const SID_H = SID_FIGURE.box[3] - 40;
 function sidBox() {
     const k = BEING_H / SID_H, wide = SID_FIGURE.box[2] * k, f = Math.min(1, (vw.value * 0.76 / 6 * 1.05) / ((SID_FIGURE.box[2] - 80) * k));
     return { width: `${wide * f}px`, height: `${(SID_FIGURE.box[3]) * BEING_H / SID_H * f}px`, bottom: `${16 - 20 * BEING_H / SID_H * f}px` };
@@ -79,34 +78,8 @@ const TINTS = BEINGS.map((b) => rgb(b.colour));
 // each being's shape, as points round (0, 0) at the middle of its feet, in px of a being BEING_H tall
 const BEING_H = 92;
 const shapes = BEINGS.map(() => null);
-// (its pieces drawn where they go, figure() in score.js, and every pixel of their lines read)
-function sample(fig, imgs) {
-    const k = BEING_H / fig.h, h = BEING_H, w = Math.max(1, Math.round(fig.w * k));
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    const g = c.getContext('2d', { willReadFrequently: true });
-    fig.parts.forEach((p, i) => g.drawImage(imgs[i], p.x * k, p.y * k, p.pw * k, p.ph * k));
-    const px = g.getImageData(0, 0, w, h).data, out = [];
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3] > 110) out.push([x - w / 2, y - h]);
-    return out;
-}
-// (with how wide it is, so on a narrow screen it is drawn narrower and does not run into its neighbours)
-function fitted(points) {
-    let lo = Infinity, hi = -Infinity;
-    for (const [x] of points) { lo = Math.min(lo, x); hi = Math.max(hi, x); }
-    return Object.assign(points, { width: hi - lo });
-}
 function loadShapes() {
-    BEINGS.forEach((b, n) => {
-        if (b.sid) { shapes[n] = Object.assign(fitted(sidFigurePoints(BEING_H / SID_H)), { line: true }); return; }
-        const fig = figure(b);
-        if (!fig) return;
-        Promise.all(fig.parts.map((p) => new Promise((ok, fail) => {
-            const img = new Image();
-            img.onload = () => ok(img); img.onerror = fail;
-            img.src = lineUrl(p.name);
-        }))).then((imgs) => { shapes[n] = Object.assign(fitted(sample(fig, imgs)), { line: true }); }).catch(() => {});
-    });
+    BEINGS.forEach((b, n) => loadShape(b, BEING_H).then((points) => { if (points) shapes[n] = points; }));
 }
 
 
