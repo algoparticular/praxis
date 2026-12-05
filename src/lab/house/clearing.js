@@ -134,11 +134,11 @@ const LAYOUTS = {
         room: { x0: -1750, x1: 1750, d0: -300, d1: 1700 }, bounds: { x0: -1670, x1: 1670, d0: -230, d1: 1610 },
         door: { d: 650 }, rug: { x: 200, d: 650, rx: 430, rd: 330 },
         dew: [[-650, 540, 220, 140], [480, 1300, 200, 130], [950, -90, 200, 110]],
-        spots: [['lotus', -1150, 1600, 340, 220, -1150, 1400], ['fern', 760, 1620, 460, 220, 760, 1400],
-            ['log', 1250, 1000, 560, 200, 1250, 780], ['cone', -550, 1150, 300, 220, -550, 930],
-            ['bush', 820, 560, 560, 240, 820, 340], ['shrooms', -1100, 330, 420, 240, -1100, 90],
-            ['stones', 1350, 130, 380, 220, 1350, -90], ['fan', -250, 150, 420, 180, -250, -80]],
-        decor: [['logs', 1500, 1500, 380, 140], ['glow', 300, 1560, 420, 120]],
+        spots: [['lotus', -1050, 1600, 340, 220, -1050, 1400], ['fern', 760, 1620, 460, 220, 760, 1400],
+            ['log', 1050, 1000, 560, 200, 1050, 780], ['cone', -550, 1150, 300, 220, -550, 930],
+            ['bush', 820, 560, 560, 240, 820, 340], ['shrooms', -1000, 330, 420, 240, -1000, 90],
+            ['stones', 1100, 130, 380, 220, 1100, -90], ['fan', -250, 150, 420, 180, -250, -80]],
+        decor: [['logs', 1350, 1500, 380, 140], ['glow', 300, 1560, 420, 120]],
     },
 };
 export const ROOM = { wall: 1150 };
@@ -283,32 +283,53 @@ const BELLEZA = {
 const bellezaParts = BELLEZA.layers.map(([name, box]) => ({ img: layer(`belleza/${name}`), box }));
 const bellezaLeaves = { img: layer('belleza/canopy'), box: [0, 0, 1024, 185] };
 const night = (rgb, keep = KEEP.default) => { const m = mapped((0.3 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2]) / 255); return `rgb(${rgb.map((v, k) => Math.round(v * keep + m[k] * (1 - keep))).join(',')})`; };
+// Belleza's card cut in three upright strips: its big tree on the left with its branches (EDGE[0]), its big trees on
+// the right (EDGE[1]), each at its own edge of the screen, and between them a strip of its middle, where there are only
+// its far woods and its meadow (MIDDLE), again and again, every other one mirrored so no seam shows: the clearing lies
+// between its trees, not in front of them. Its horizon at the back of the clearing
+const EDGE = [[0, 560], [1580, 2160]], MIDDLE = [900, 1300], EDGE_MOST = 0.18;
 function drawBelleza(c, cam, view, t) {
-    const hy = cam.groundAt(ROOM.d1), k = Math.max(view.W / 2160, hy / BELLEZA.horizon), x0 = (view.W - 2160 * k) / 2, y0 = hy - BELLEZA.horizon * k;
+    const hy = cam.groundAt(ROOM.d1), k = Math.max(hy / BELLEZA.horizon, view.H / 2700), y0 = hy - BELLEZA.horizon * k;
     // (by night: a little darker than the hiding places, so they stand out of it)
     c.save(); c.filter = 'brightness(0.72)';
     c.fillStyle = night(BELLEZA.sky); c.fillRect(0, 0, view.W, hy + 1);
     c.fillStyle = night(BELLEZA.ground); c.fillRect(0, hy, view.W, view.H - hy);
-    for (const part of bellezaParts) {
-        const img = ready(part, 'belleza');
-        if (!img) continue;
-        const [x, y, w, h] = part.box;
-        c.drawImage(img, x0 + x * k, y0 + y * k, w * k, h * k);
-    }
     const atlas = ready(bellezaLeaves, 'belleza');
-    if (atlas) {
-        const ax = atlas.width / 1024, ay = atlas.height / 185;
-        BELLEZA.leaves.forEach(([x, y, w, h, sx, sy], i) => {
-            const dx = Math.sin(t * 0.5 + i * 1.7) * 6 * k;
-            c.drawImage(atlas, sx * ax, sy * ay, w * ax, h * ay, x0 + x * k + dx, y0 + y * k, w * k, h * k);
-        });
-    }
+    // a strip of the card, from x a to b in its px, drawn from `at` on the screen (mirrored: `flip`)
+    const strip = (a, b, at, flip = false) => {
+        c.save();
+        c.beginPath(); c.rect(at, 0, (b - a) * k, view.H); c.clip();
+        if (flip) { c.translate(at * 2 + (b - a) * k, 0); c.scale(-1, 1); }
+        const ox = at - a * k;
+        for (const part of bellezaParts) {
+            const img = ready(part, 'belleza');
+            if (!img) continue;
+            const [x, y, w, h] = part.box;
+            if (x + w < a || x > b) continue;
+            c.drawImage(img, ox + x * k, y0 + y * k, w * k, h * k);
+        }
+        if (atlas) {
+            const ax = atlas.width / 1024, ay = atlas.height / 185;
+            BELLEZA.leaves.forEach(([x, y, w, h, sx, sy], i) => {
+                if (x + w < a || x > b) return;
+                c.drawImage(atlas, sx * ax, sy * ay, w * ax, h * ay, ox + x * k + Math.sin(t * 0.5 + i * 1.7) * 6 * k, y0 + y * k, w * k, h * k);
+            });
+        }
+        c.restore();
+    };
+    const left = (EDGE[0][1] - EDGE[0][0]) * k, right = (EDGE[1][1] - EDGE[1][0]) * k, mw = (MIDDLE[1] - MIDDLE[0]) * k;
+    // (each tree takes at most EDGE_MOST of the screen's width at its edge: on a narrow screen only its inner side shows,
+    // its trunk going off the screen)
+    const most = view.W * EDGE_MOST, lx = Math.min(0, most - left), rx = Math.max(view.W - right, view.W - most);
+    // the middle first, from the left tree to the right one (a little under each, so no gap shows)
+    for (let x = lx + left - 2, n = 0; x < rx + 2; x += mw, n++) strip(MIDDLE[0], MIDDLE[1], x, n % 2 === 1);
+    strip(EDGE[0][0], EDGE[0][1], lx);
+    strip(EDGE[1][0], EDGE[1][1], rx);
     c.restore();
 }
 
-// The clearing itself: the night sky, the moon and the stars, the line of trees at the back, the ground in the
-// moonlight with its grass, the path and its dewy meadow, the patches of dew, the bed of moss in its ring of glowing
-// mushrooms, the trees along its sides, and the shadows of what stands on it
+// The clearing itself: Belleza's wood round it, the moonlight on its meadow, the path and its dewy meadow, the patches
+// of dew, the bed of moss in its ring of glowing mushrooms, and the shadows of what stands on it
 export function drawGround(c, cam, view, t) {
     const R = ROOM;
     drawBelleza(c, cam, view, t);

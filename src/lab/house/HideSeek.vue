@@ -147,7 +147,8 @@ function fit() {
     const wallTop = (ROOM.wall + 70) * cam.scaleAt(ROOM.d1);
     const kWorld = 0.48 * Math.min((touch ? view.h * 0.55 : view.h * 0.62) / SID_TALL, view.w * 0.9 / 420);
     // (on a phone its side walls touch the screen's edges, the strip under the front past them; on a computer it is framed)
-    view.margin = touch ? 0 : 80;
+    // (on a computer it is framed by Belleza's big trees at both edges, clearing.js: the clearing lies between them)
+    view.margin = touch ? 0 : (ROOM.x1 - ROOM.x0) * 0.7;
     const kWide = view.w / ((ROOM.x1 - ROOM.x0 + view.margin) * cam.scaleAt(ROOM.d0));
     const kTall = view.h * 0.8 / (0.62 * SPAN + wallTop);
     view.k = Math.min(kWorld, kWide, kTall);
