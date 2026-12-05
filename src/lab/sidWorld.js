@@ -219,6 +219,13 @@ const CRITTERS = {
     fox: { dx: -0.12, dd: 0.3, roam: [260, 120], wander: [4, 9], stop: 550 },
     aura: { dx: 0.24, dd: 0.36, roam: [230, 140], speed: 0.16, stop: 600 },
 };
+// Each lives only in its own world, the world of its note (December 2026): the Samas in Khanti (Re), the kitten, Kätus,
+// in Viriya (Mi), the fox, Vulpes, in Metta (Fa), and Aura in Sacca (Sol). Hogar's being, Sporá, is her tree (and every
+// plant); Pañña's, Huit, waits for his drawing; Vipassana's is Particular, meditating somewhere in it (MEDITATOR)
+const HOME = { samas: 'khanti', cat: 'viriya', fox: 'metta', aura: 'sacca' };
+// Particular meditating in Vipassana's world (Si, the crown: Sid himself, in lotus): Upekkha's Sid (vpSid, made by
+// scripts/convert-lab-suelo.mjs), on the other side of its place than its mark, breathing, his eyes shut
+const MEDITATOR = { card: 'vipassana', name: 'vpSid', dx: -0.28, dd: -0.1 };
 // (what each says to him as he comes near: SPEAKS in thoughts.js, by kind; the name its order goes by)
 const CRITTER_NAME = { samas: 'samaBody', cat: 'catBody', fox: 'foxBody', aura: 'auraBell' };
 const CRITTER_SEED = { samas: 5, cat: 17, fox: 23, aura: 29 };
@@ -649,6 +656,10 @@ const PLACES = [
         vivid: ['vpCell0', 'vpCell1', 'vpCell2'], block: { r: 1, rd: 1 }, sit: 480, clear: { w: 1300, front: 500, back: 650 } },
     // (her tree, Ciclos's place, rests with Ciclos for now)
     { card: 'ciclos', kind: 'tree', id: 15, dd: 0 },
+    // her tree in Hogar's world (December 2026): Hogar's being is Sporá, every plant and mushroom, and her tree stands
+    // for it as the others' beings walk theirs, off to one side of its place (dx across, by its row's side, as Juan's
+    // characters) and back; only a tree there: no card opens under it and it thinks nothing aloud (`quiet`)
+    { card: 'hogar', kind: 'tree', id: 25, dx: -0.3, dd: 0.12 * ZONE_D, quiet: true },
     { card: 'metta', kind: 'nest', id: 8, dd: 0, reach: 1100, anchor: [1082, 1729], depthK: 1.1,
         parts: ['nest'], crowd: ['metta0', 'metta1', 'metta2', 'metta3', 'metta4', 'metta5', 'mettaFox', 'mettaKitten'],
         block: { r: 330 }, sit: 350, clear: { w: 1150, front: 420, back: 620 } },
@@ -717,7 +728,9 @@ function placesNear(x0, x1, d0, d1) {
         for (const P of PLACES) {
             const d = middle + P.dd;
             if (d < d0 || d > d1) continue;
-            const k = zoneOrder.findIndex((z) => z.card === P.card), x = ZONE_START + ZONE * (mod(k - SHIFT * j, n) + 0.5);
+            const k = zoneOrder.findIndex((z) => z.card === P.card);
+            if (k < 0) continue;
+            const x = ZONE_START + ZONE * (mod(k - SHIFT * j, n) + 0.5) + (mod(j, 2) ? 1 : -1) * (P.dx ?? 0) * ZONE;
             for (let c = Math.ceil((x0 - x) / CYCLE_W), xx = x + c * CYCLE_W; xx <= x1; c++, xx = x + c * CYCLE_W) out.push({ P, x: xx, d });
         }
     }
@@ -809,8 +822,13 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             for (let j = Math.floor((d0 - D_START) / ZONE_D) - 1; j <= Math.floor((d1 - D_START) / ZONE_D) + 1; j++) {
                 const side = mod(j, 2) ? 1 : -1, mx = ZONE_START + ZONE * (i + 0.5), md = D_START + ZONE_D * (j + 0.5);
                 for (const [kind, C] of Object.entries(CRITTERS)) {
+                    if (zoneOfCell(i, j).card !== HOME[kind]) continue;
                     const x = mx + side * C.dx * ZONE, d = md + C.dd * ZONE_D;
                     if (x >= x0 && x < x1 && d >= d0 && d < d1) out.push({ kind, x, d });
+                }
+                if (zoneOfCell(i, j).card === MEDITATOR.card) {
+                    const x = mx + side * MEDITATOR.dx * ZONE, d = md + MEDITATOR.dd * ZONE_D;
+                    if (x >= x0 && x < x1 && d >= d0 && d < d1) out.push({ kind: 'meditator', x, d });
                 }
             }
         }
@@ -894,7 +912,8 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         // roots come forward
         // (nor where Juan's characters walk and sit, as far as they go, and a little round it)
         const homes = critterSpots(index * STRETCH - 800, (index + 1) * STRETCH + 800, row * PATCH + PATCH_OFF - 600, (row + 1) * PATCH + PATCH_OFF + 600);
-        const clear = (p) => homes.every(({ kind, x, d }) => Math.abs(p.x - x) > CRITTERS[kind].roam[0] + 260 || Math.abs(p.d - d) > CRITTERS[kind].roam[1] + 220)
+        const roamOf = (kind) => CRITTERS[kind]?.roam ?? [140, 90];      // (Particular meditating does not roam: a little room round him)
+        const clear = (p) => homes.every(({ kind, x, d }) => Math.abs(p.x - x) > roamOf(kind)[0] + 260 || Math.abs(p.d - d) > roamOf(kind)[1] + 220)
             && near.every(({ P, x, d }) => P.kind === 'tree'
                 ? Math.abs(p.x - x) > 640 || p.d > d + 140 || p.d < d - 420
                 : Math.abs(p.x - x) > P.clear.w || p.d > d + P.clear.back || p.d < d - P.clear.front);
@@ -993,6 +1012,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         // the Samas and the kitten, where they live in this stretch (with the kitten its mushrooms, which take their colour
         // with it)
         for (const { kind, x, d } of critterSpots(index * STRETCH, (index + 1) * STRETCH, row * PATCH + PATCH_OFF, (row + 1) * PATCH + PATCH_OFF)) {
+            if (kind === 'meditator') { add({ kind: 'being', name: MEDITATOR.name, x, d, home: '', phase: 0, reach: 300 }); continue; }
             const rc = random(cellKey(index, row) * 31 + CRITTER_SEED[kind]);
             add({ kind: 'being', critter: kind, name: CRITTER_NAME[kind], x, d, base: { x, d }, home: '',
                 phase: rc() * 10, reach: 700, role: 'bead', pick: 0.5 });
@@ -2312,6 +2332,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     function placeAt(x, d) {
         for (const near of placesNear(x - 1500, x + 1500, d - 1500, d + 1500)) {
             const { P } = near;
+            if (P.quiet) continue;
             if (P.kind === 'tree') {
                 const crown = boxOf('crown'), middle = near.x + (crown[0] + crown[2] / 2 - TREE.foot.x) * TREE.scale;
                 if (Math.abs(x - middle) < crown[2] * TREE.scale * 0.42 && d > near.d - 520 && d < near.d + 200) return near;
@@ -2473,6 +2494,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     function placeNear(x, d, range) {
         let best = null, bestD = Infinity;
         for (const { P, x: px, d: pd } of placesNear(x - range - 2000, x + range + 2000, d - range, d + range)) {
+            if (P.quiet) continue;
             const dist = Math.hypot(px - x, (pd - d) * 1.6);
             if (dist < bestD) { bestD = dist; best = { id: P.id, x: px, d: pd, reach: P.reach ?? 700, dist, top: P.top ?? 0 }; }
         }
