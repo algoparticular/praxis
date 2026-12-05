@@ -335,6 +335,7 @@ function firstOpen(tab) {
 }
 function openStory(tab = null) {
     if (!story.shown) return;
+    release();                    // (he stops where he was: the keys are the notebook's while it is open)
     story.dir = '';
     const news = storyNews();
     showTab(typeof tab === 'string' ? tab : news.bitacora ? 'bitacora' : news.herb ? 'herbarium' : news.score ? 'score' : story.found ? story.tab : 'herbarium');
@@ -1426,6 +1427,12 @@ function press(key, on) {
     if (on) { state.target = null; if (ui.sitting) sit(false); }
 }
 function onKey(e) {
+    // (letting go of a walking key always counts, whatever is open over the world: a key let go while the notebook, a
+    // card, the house or the overture had the keys would stay held, and he would walk that way for ever)
+    if (e.type === 'keyup') {
+        const held = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+        if (held) { state.keys[held] = false; samas.keys[held] = false; }
+    }
     if (overture.on) return;                    // (the overture has its own: Escape skips it)
     // (in a card's scene the keys are not his; Escape goes back to the world)
     if (portal.card != null) { if (e.key === 'Escape' && e.type === 'keydown') closePortal(); return; }
