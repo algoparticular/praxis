@@ -749,10 +749,11 @@ function openPortal(card) {
 function portalWon() { portal.won = true; }
 
 // The chord of the place, formed over him as he sits there before its card opens (ChordBloom.vue, its own chunk): on
-// trial at Hogar (C major, it opens) and Sacca (G7, a tension that resolves), December 2026. Once ever at each place
+// trial at Hogar (C major, it opens), Sacca (G7, a tension that resolves), Khanti (Dmaj7, with two sharps) and Pañña
+// (Am7, it draws in), December 2026. Once ever at each place
 // (`memory.blooms`, kept once it has formed whole): getting up before takes it away, and it forms again next time.
 const ChordBloom = defineAsyncComponent(() => import('./ChordBloom.vue'));
-const CHORD_BLOOM = new Set([25, 6]);
+const CHORD_BLOOM = new Set([25, 6, 5, 3]);
 const bloom = reactive({ card: null, done: false });
 const bloomAt = () => ({ heart: sowAt.heart, crown: sidCrown });
 function bloomDone() {

@@ -12,6 +12,18 @@
 //   tension), and the chord resolves a fifth below (`resolve`): each voice moves to its nearest note of C major (B up to
 //   C, the octave's step; F down to E; D down to C, so two voices become one; G stays), taking its being's colour, and
 //   the beings of C come out of them;
+// - from the moment the last note lands, each atom has a hand, a bright mote going round it as fast as its note
+//   sounds against the root, in the just ratios of its chord (as John Whitney's differential motion, Digital Harmony,
+//   1980: things turning at speeds in harmonic ratios meet again now and then, the more often the simpler the ratio):
+//   major 4:5:6, minor 10:12:15, major seventh 8:10:12:15, minor seventh 10:12:15:18, dominant seventh 36:45:54:64
+//   (its tritone, 45:64, the tension). They all start together at the top; a thread of dots lights between two atoms
+//   whose hands come together, and when every hand meets at once the chord flashes and strums (`star`): a major chord
+//   meets every 2 s, a major seventh every 4, a minor seventh every 5, a dominant seventh never: it meets only once it
+//   has resolved, in the major chord a fifth below, whose hands set off together again;
+// - an accidental (Fa#, Do#...) keeps its being (docs/teoria.md) but sits between two chakras (docs/musica.md: a
+//   sharp is of the one below, a flat of the one above): its colour leans a third of the way to the next one;
+// - major and major seventh open (`converge`; the seventh more slowly, "it opens calmly"), minor and minor seventh
+//   draw in (`inhale`, "it looks inwards");
 // - everything goes back into his heart and the card opens (`done`).
 // His sitting is all it waits for: getting up takes it away (LabSid.vue unmounts it).
 import { onBeforeUnmount, onMounted, ref } from 'vue';
@@ -39,7 +51,21 @@ const kind = /^[A-G][#b]?(maj7|m7|m|7)?$/.exec(name)?.[1] ?? '';
 const dominant = kind === '7';
 const info = chordInfo(name);
 // its voices, from the root up, each a being (the index in BEINGS), its note and its column over him
-const voices = info.notes.map((n, i) => ({ n: BEINGS.indexOf(n.being), midi: n.midi, col: i }));
+const voices = info.notes.map((n, i) => {
+    const b = BEINGS.indexOf(n.being), sharp = n.es.endsWith('#') ? 1 : n.es.endsWith('♭') ? -1 : 0;
+    return { n: b, midi: n.midi, col: i, lean: sharp ? (b + sharp + 7) % 7 : null };
+});
+// each kind's just ratios against its root (a voice's hand turns that much faster than the root's), how many turns of
+// the root until every hand meets again, and how it opens (1) or draws in (below 0), and how slowly
+const RATIOS = {
+    '': { r: [1, 5 / 4, 3 / 2], meet: 4, open: 1, slow: 1200 },
+    m: { r: [1, 6 / 5, 3 / 2], meet: 10, open: -0.35, slow: 1600 },
+    maj7: { r: [1, 5 / 4, 3 / 2, 15 / 8], meet: 8, open: 0.75, slow: 2200 },
+    m7: { r: [1, 6 / 5, 3 / 2, 9 / 5], meet: 10, open: -0.35, slow: 1800 },
+    7: { r: [1, 5 / 4, 3 / 2, 16 / 9], meet: 36, open: 0, slow: 1200 },
+};
+const KIND = RATIOS[kind] ?? RATIOS[''];
+const TURN = 2;                   // (the root's hand: turns a second)
 // a dominant seventh resolves a fifth below: each voice to the nearest note of that major chord (as `resolve` in synth.js
 // sounds it), and so to its being; voices that land on the same note go to the same place
 if (dominant) {
@@ -56,7 +82,9 @@ if (dominant) {
     };
     for (const v of voices) {
         v.to = near(v.midi);
-        v.toN = triad.find((t) => t.pc === v.to % 12).letter;
+        const j = triad.findIndex((t) => t.pc === v.to % 12);
+        v.toN = triad[j].letter;
+        v.toR = RATIOS[''].r[j];          // (its hand, once resolved: as fast as its note in the new major chord)
     }
     for (const v of voices) {
         const same = voices.filter((o) => o.to === v.to);
@@ -70,11 +98,13 @@ const lowest = Math.min(...voices.map((v) => v.midi), ...voices.map((v) => v.to 
 const GATHER = 800;
 const NOTE = (i) => 1500 + i * 520;
 const BEINGS_AT = NOTE(N - 1) + 800, FORM = 1100;
-// major: it opens
-const OPEN_AT = BEINGS_AT + 1300, OPEN = 1200;
+// it opens (or draws in); the hands set off as the last note lands, and it waits for every hand to meet at least once
+const OPEN_AT = BEINGS_AT + 1300, OPEN = KIND.slow, HANDS_AT = NOTE(N - 1);
+const MEET = (KIND.meet / TURN) * 1000;
 // dominant: the tension, then the resolution
 const TENSE_AT = BEINGS_AT + 1300, RESOLVE_AT = TENSE_AT + 1500, MOVE_AT = RESOLVE_AT + 750, MOVE = 900, REFORM_AT = RESOLVE_AT + 1700;
-const GO_AT = dominant ? RESOLVE_AT + 3600 : OPEN_AT + 2600, GO = 1100, END = GO_AT + 1500;
+const RESOLVED_AT = MOVE_AT + MOVE;
+const GO_AT = dominant ? RESOLVED_AT + (RATIOS[''].meet / TURN) * 1000 + 700 : Math.max(OPEN_AT + 2600, HANDS_AT + MEET + 900), GO = 1100, END = GO_AT + 1500;
 
 const ease = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2);
 const clamp = (k) => Math.max(0, Math.min(1, k));
@@ -82,6 +112,8 @@ const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 25
 const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const CREAM = [1, 0.97, 0.88];
 const TINTS = BEINGS.map((b) => rgb(b.colour));
+// a voice's colour: its being's, leaning towards the next chakra's if it is an accidental
+const tintOf = (V) => (V.lean != null ? mix(TINTS[V.n], TINTS[V.lean], 0.35) : TINTS[V.n]);
 
 // ---- the beings, as points ----
 const BEING_H = 74;
@@ -108,6 +140,63 @@ const spotOf = (L, col, midi, open = 0) => ({
 const BIRTH = voices.map((v, i) => ({ a: Math.PI * (1.15 + 0.7 * (i + 0.5) / N), r: 70, bend: (Math.random() - 0.5) * 0.6 }));
 const SHELLS = voices.map(() => [1, 2, 3].map((j) => ({ r: 4 + 6 * j, w: (2.4 / j) * (Math.random() < 0.5 ? 1 : -1), tilt: Math.random() * Math.PI, flat: 0.28 + Math.random() * 0.25 })));
 
+// ---- the hands (Whitney) and the threads between the atoms whose hands meet ----
+const centres = voices.map(() => ({ x: 0, y: 0, u: 0, formed: 0, colour: CREAM }));
+const frame = { s: -1, open: 0, move: 0, L: null };
+const TRAIL = 14, THREAD = 22, PAIRS = (N * (N - 1)) / 2;
+const HAND_COUNT = N * TRAIL + PAIRS * THREAD;
+let met = 0;
+// a hand's angle (0 at the top), `ago` s before now: from HANDS_AT in the chord's ratios; a dominant's, once it has
+// resolved, from RESOLVED_AT in the major chord's, all starting again together
+function handAngle(V, s, ago = 0) {
+    const resolved = dominant && s >= RESOLVED_AT;
+    const since = (s - (resolved ? RESOLVED_AT : HANDS_AT)) / 1000 - ago;
+    const r = resolved ? V.toR : KIND.r[V.col];
+    return Math.PI * 2 * TURN * r * Math.max(0, since);
+}
+function hands(t, data) {
+    const s = frame.s;
+    // (they show once the last note has landed, and go with everything else into his heart)
+    const shown = s < 0 ? 0 : clamp((s - HANDS_AT) / 500) * (1 - clamp((s - GO_AT) / 600));
+    const ang = voices.map((V) => handAngle(V, s));
+    const pos = voices.map((V, v) => {
+        const C = centres[v], r = 20 + 18 * C.formed;
+        return { x: C.x, y: C.y - 26 * C.formed, r };
+    });
+    let i = 0;
+    const put = (x, y, size, alpha, c) => {
+        data.positions[i * 3] = x; data.positions[i * 3 + 1] = y; data.sizes[i] = size; data.alphas[i] = alpha;
+        data.tints[i * 3] = c[0]; data.tints[i * 3 + 1] = c[1]; data.tints[i * 3 + 2] = c[2];
+        i++;
+    };
+    // each hand, with a short trail behind it
+    voices.forEach((V, v) => {
+        const P = pos[v], c = mix(centres[v].colour, CREAM, 0.2);
+        for (let j = 0; j < TRAIL; j++) {
+            const a = handAngle(V, s, j * 0.01);
+            put(P.x + Math.sin(a) * P.r, P.y - Math.cos(a) * P.r * 0.92, (j ? 4.2 : 7.5) * (1 - j / TRAIL * 0.6), shown * (j ? 0.85 * (1 - j / TRAIL) : 1), c);
+        }
+    });
+    // a thread of dots between two atoms, lit as their hands come together (their angles alike)
+    for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) {
+        const near = (1 + Math.cos(ang[a] - ang[b])) / 2, lit = near ** 18;
+        const A = pos[a], B = pos[b], ca = centres[a].colour, cb = centres[b].colour;
+        for (let j = 0; j < THREAD; j++) {
+            const k = (j + 0.5) / THREAD, sag = Math.sin(k * Math.PI) * 10;
+            put(A.x + (B.x - A.x) * k, A.y + (B.y - A.y) * k + sag, 3, shown * lit, mix(ca, cb, k));
+        }
+    }
+    // every hand together (each time the root has turned `meet` times: worked out, as a frame could step over it): the
+    // chord flashes and strums; a dominant's hands never meet, until it has resolved
+    const resolved = dominant && s >= RESOLVED_AT;
+    const from = resolved ? RESOLVED_AT : HANDS_AT, every = ((resolved ? RATIOS[''] : KIND).meet / TURN) * 1000;
+    const n = s < from ? 0 : Math.floor((s - from) / every) + (resolved ? 1 : 0);
+    if (n !== met) {
+        if (n > met && shown > 0.5 && (!dominant || resolved)) { field?.boost(0, 0.6); field?.boost(1, 1); play('star'); }
+        met = n;
+    }
+}
+
 function startMotes() {
     const phone = window.innerWidth < 600, count = phone ? 1150 : 1400;
     const motes = Array.from({ length: count }, (_, i) => {
@@ -123,11 +212,33 @@ function startMotes() {
         const w = canvas.value?.clientWidth || window.innerWidth;
         const s = begun ? performance.now() - begun : -1;
         const L = layout(w), hx = L.heart.x, hy = L.heart.y;
-        const open = dominant ? 0 : ease(clamp((s - OPEN_AT) / OPEN));
+        const open = dominant ? 0 : KIND.open * ease(clamp((s - OPEN_AT) / OPEN));
         const move = dominant ? ease(clamp((s - MOVE_AT) / MOVE)) : 0;
         // the tension: from the start of it to the resolution, and gone as they move
         const tension = dominant ? clamp((s - TENSE_AT) / (RESOLVE_AT - TENSE_AT)) * (1 - move) : 0;
         const back = (m) => ease(clamp((s - GO_AT - m.late * 400) / GO));
+        frame.s = s; frame.open = open; frame.move = move; frame.L = L;
+        for (let v = 0; v < N; v++) {
+            const V = voices[v];
+            const u = ease(clamp((s - GATHER) / (NOTE(v) - GATHER)));
+            const from = spotOf(L, V.col, V.midi, open);
+            const spot = V.to != null ? spotOf(L, V.col + (V.toCol - V.col) * move, V.midi + (V.to - V.midi) * move) : from;
+            const B = BIRTH[v], bx = hx + Math.cos(B.a) * B.r, by = hy + Math.sin(B.a) * B.r * 0.8;
+            const mx = (bx + spot.x) / 2 + B.bend * (spot.y - by), my = (by + spot.y) / 2 - B.bend * (spot.x - bx), q = 1 - u;
+            let ax = q * q * bx + 2 * q * u * mx + u * u * spot.x, ay = q * q * by + 2 * q * u * my + u * u * spot.y;
+            // (the tension trembles it: the seventh and the leading note most)
+            if (tension > 0) {
+                const amp = tension * (V.col === 3 ? 4.5 : V.col === 1 ? 3.4 : 2.2);
+                ax += Math.sin(t * 38 + v * 2.1) * amp; ay += Math.cos(t * 31 + v * 1.7) * amp * 0.6;
+            }
+            // (how much of a being it is now: its hand goes round the being, not through it)
+            const own = move < 0.5 ? shapes[V.n] : shapes[V.toN];
+            const formed = !own?.length ? 0 : move < 0.5
+                ? clamp((s - BEINGS_AT) / FORM) * (dominant ? 1 - clamp((s - TENSE_AT) / 600) : 1)
+                : clamp((s - REFORM_AT) / FORM);
+            const colour = V.toN != null ? mix(tintOf(V), TINTS[V.toN], move) : tintOf(V);
+            Object.assign(centres[v], { x: ax, y: ay, u, formed, colour });
+        }
         for (let i = 0; i < motes.length; i++) {
             const m = motes[i], V = voices[m.v];
             if (s < 0) { data.alphas[i] = 0; data.positions[i * 3] = hx; data.positions[i * 3 + 1] = hy; continue; }
@@ -142,17 +253,7 @@ function startMotes() {
                 const g = ease(clamp((s - GATHER - m.late * 900) / 1100));
                 if (g > 0) {
                     // its atom, rising to its place, more complex as it goes
-                    const u = ease(clamp((s - GATHER) / (NOTE(m.v) - GATHER)));
-                    const from = spotOf(L, V.col, V.midi, open);
-                    const spot = V.to != null ? spotOf(L, V.col + (V.toCol - V.col) * move, V.midi + (V.to - V.midi) * move) : from;
-                    const B = BIRTH[m.v], bx = hx + Math.cos(B.a) * B.r, by = hy + Math.sin(B.a) * B.r * 0.8;
-                    const mx = (bx + spot.x) / 2 + B.bend * (spot.y - by), my = (by + spot.y) / 2 - B.bend * (spot.x - bx), q = 1 - u;
-                    let ax = q * q * bx + 2 * q * u * mx + u * u * spot.x, ay = q * q * by + 2 * q * u * my + u * u * spot.y;
-                    // (the tension trembles it: the seventh and the leading note most)
-                    if (tension > 0) {
-                        const amp = tension * (V.col === 3 ? 4.5 : V.col === 1 ? 3.4 : 2.2);
-                        ax += Math.sin(t * 38 + m.v * 2.1) * amp; ay += Math.cos(t * 31 + m.v * 1.7) * amp * 0.6;
-                    }
+                    const C = centres[m.v], u = C.u, ax = C.x, ay = C.y;
                     const sh = m.shell, S = sh ? SHELLS[m.v][sh - 1] : null;
                     const opened = sh ? ease(clamp((u - (sh - 1) * 0.28) / 0.25)) : 0;
                     // (the shells widen as the chord opens, and spin faster with the tension)
@@ -166,8 +267,7 @@ function startMotes() {
                     }
                     x += (ax + px - x) * g; y += (ay + py - y) * g;
                     size = size + (2 + (sh ? 0.7 : 2) * m.r - size) * g;
-                    const colour = V.toN != null ? mix(TINTS[V.n], TINTS[V.toN], move) : TINTS[V.n];
-                    tint = mix(CREAM, colour, g * Math.min(1, 0.3 + u));
+                    tint = mix(CREAM, C.colour, g * Math.min(1, 0.3 + u));
                     alpha = 1;
                     // and into its being, drawn in dots (only the beings he has met): the chord's, and, once it has
                     // resolved, the new one's; with the tension they come undone again
@@ -198,7 +298,10 @@ function startMotes() {
         }
     };
     field = startStardust(canvas.value, {
-        groups: [{ look: 'soft', dynamic: { count: motes.length, update }, drift: 1.5, jitter: 0.4, twinkle: 0.2, reach: 0, parallax: 0 }],
+        groups: [
+            { look: 'soft', dynamic: { count: motes.length, update }, drift: 1.5, jitter: 0.4, twinkle: 0.2, reach: 0, parallax: 0 },
+            { look: 'hard', dynamic: { count: HAND_COUNT, update: hands }, drift: 0, jitter: 0.2, twinkle: 0, reach: 0, parallax: 0 },
+        ],
     });
 }
 
@@ -213,7 +316,7 @@ onMounted(() => {
     if (dominant) {
         after(RESOLVE_AT, () => play('resolve'));
         after(MOVE_AT, () => field?.boost(0, 0.8));
-    } else after(OPEN_AT, () => { play('converge'); field?.boost(0, 0.8); });
+    } else after(OPEN_AT, () => { play(KIND.open > 0 ? 'converge' : 'inhale'); field?.boost(0, 0.8); });
     after(END, () => emit('done'));
 });
 onBeforeUnmount(() => { timers.forEach(clearTimeout); field?.destroy(); });
