@@ -1,14 +1,12 @@
 // Where the hide and seek is played (HideSeek.vue): a clearing in Belleza's wood, by night. Reached from Sad, the Sid in
 // lilac who meditates in Vipassana's world (LabSid.vue), or straight with `/sid?escondidas`. Its ambience is Belleza's
-// scene as its card is, without the two in their embrace (drawBelleza); in it a path out of a dewy meadow on the left,
-// a ring of little glowing mushrooms round a bed of moss in its middle, fireflies; its eight hiding places are things
-// big enough for a Sid, each a piece drawn by the illustrator or by Juan for a card, taken from its layers (PIECES):
+// scene as its card is, without the two in their embrace (drawBelleza); in it a path out of a dewy meadow on the left
+// and fireflies; its eight hiding places are things big enough for a Sid, each a piece drawn by the illustrator or by Juan for a card, taken from its layers (PIECES):
 // Fe's lotus and its fallen log (each whole), Celebración's fern, Upekkha's yellow mushrooms, Belleza's bush with its
 // stone and its pile of stones, Paciencia's pine cone and Juan's fan; everything through one set of night colours
 // (harmonize), a collage in one palette. Its dew is the room's old sand: they come in along the path with wet feet, and
 // a wet foot leaves a print that glints, fainter each step; a few patches of dew (lying somewhere else each turn) wet
-// them again; on the bed of moss nothing shows. What is in code is drawn as by hand (every line wavers a little, the
-// same way each frame).
+// them again.
 //
 // Coordinates as in the world: x across (0 in the middle), d into the distance (0 near the front), up in px over the
 // ground. A camera `cam` ({ x0, cam, groundAt(d), scaleAt(d), perDepth }) puts a point on the screen. `ROOM` is the
@@ -110,7 +108,7 @@ const C = {
 // upright (`tall`), and wide on a computer or a phone on its side (`wide`); the same eight hiding places, put where
 // each shape has room. `setLayout` chooses one (HideSeek.vue does it only between turns, so nothing moves while
 // someone is hidden). Each: the clearing, where they can walk (a little in from its trees), the way in on the left
-// (from d to d + w), the bed of moss (soft: nobody leaves a footprint on it), the hiding places (each: its middle on
+// (from d to d + w), the hiding places (each: its middle on
 // the ground, how wide, how deep, how high; where a Sid stands to go into it or to look in it, `spot`), and what only
 // stands there (a stump, a few glowing mushrooms: in the way, not a hiding place)
 const NAMES = {
@@ -122,7 +120,7 @@ const NAMES = {
 const LAYOUTS = {
     tall: {
         room: { x0: -1150, x1: 1150, d0: -300, d1: 2500 }, bounds: { x0: -1070, x1: 1070, d0: -230, d1: 2410 },
-        door: { d: 1150 }, rug: { x: 0, d: 1050, rx: 420, rd: 360 },
+        door: { d: 1150 },
         dew: [[-150, 190, 220, 130], [60, 1800, 170, 140], [-320, 2100, 180, 110]],
         spots: [['lotus', -640, 2400, 340, 220, -640, 2200], ['fern', 760, 2420, 460, 220, 760, 2200],
             ['log', 700, 1650, 560, 200, 700, 1430], ['cone', -640, 1720, 300, 220, -640, 1500],
@@ -132,7 +130,7 @@ const LAYOUTS = {
     },
     wide: {
         room: { x0: -1750, x1: 1750, d0: -300, d1: 1700 }, bounds: { x0: -1670, x1: 1670, d0: -230, d1: 1610 },
-        door: { d: 650 }, rug: { x: 200, d: 650, rx: 430, rd: 330 },
+        door: { d: 650 },
         dew: [[-650, 540, 220, 140], [480, 1300, 200, 130], [950, -90, 200, 110]],
         spots: [['lotus', -1050, 1600, 340, 220, -1050, 1400], ['fern', 760, 1620, 460, 220, 760, 1400],
             ['log', 1050, 1000, 560, 200, 1050, 780], ['cone', -550, 1150, 300, 220, -550, 930],
@@ -145,10 +143,8 @@ export const ROOM = { wall: 1150 };
 export const BOUNDS = {};
 export const DOOR = { w: 330 };
 export const ENTRY = { from: {}, to: {} };
-export const MOSS = {};
 export const SPOTS = [];
 const DECOR = [];
-export const onMoss = (x, d) => ((x - MOSS.x) / MOSS.rx) ** 2 + ((d - MOSS.d) / MOSS.rd) ** 2 < 1;
 // The dew: a meadow of it on the path in (they come in from it with wet feet) and a few patches in the clearing,
 // where stepping wets the feet again (HideSeek.vue: a wet foot leaves a print, fainter each step, and is dry again
 // after a few)
@@ -158,12 +154,12 @@ let DEW_DOTS = [];
 export let layout = null;
 const rand = (() => { let n = 7; return () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; })();
 // (what is made again for each shape: the fireflies and the ring of mushrooms)
-let FLIES = [], RING = [];
+let FLIES = [];
 export function setLayout(name) {
     if (name === layout) return false;
     layout = name;
     const L = LAYOUTS[name];
-    Object.assign(ROOM, L.room); Object.assign(BOUNDS, L.bounds); Object.assign(DOOR, L.door); Object.assign(MOSS, L.rug);
+    Object.assign(ROOM, L.room); Object.assign(BOUNDS, L.bounds); Object.assign(DOOR, L.door);
     Object.assign(ENTRY.from, { x: ROOM.x0 - 60, d: DOOR.d + DOOR.w / 2 }); Object.assign(ENTRY.to, { x: ROOM.x0 + 210, d: DOOR.d + DOOR.w / 2 - 40 });
     SPOTS.length = 0;
     for (const [id, x, d, w, dd, sx, sd] of L.spots) SPOTS.push({ id, es: NAMES[id][0], en: NAMES[id][1], x, d, w, dd, h: PIECES[id].h, spot: { x: sx, d: sd } });
@@ -174,7 +170,6 @@ export function setLayout(name) {
     for (const [x, d, rx, rd] of L.dew) DEW.push({ x, d, rx, rd });
     dewDots();
     FLIES = Array.from({ length: 9 }, () => ({ x: ROOM.x0 + rand() * (ROOM.x1 - ROOM.x0), d: ROOM.d0 + 200 + rand() * (ROOM.d1 - ROOM.d0 - 300), up: 120 + rand() * 380, ph: rand() * 10 }));
-    RING = Array.from({ length: 14 }, (_, i) => ({ a: i / 14 * Math.PI * 2 + rand() * 0.2, k: 0.7 + rand() * 0.5 }));
     return true;
 }
 setLayout('tall');
@@ -188,13 +183,12 @@ function dewDots() {
 }
 
 // The dew lies somewhere else each turn (HideSeek.vue, startTurn), so where to wet the feet is not learnt by heart: as
-// many patches as the layout has, on the open ground (off the things, the moss, the meadow and the place where one
+// many patches as the layout has, on the open ground (off the things, the meadow and the place where one
 // stands to hide in each thing, apart from each other and in sight); a patch that finds no room keeps the layout's
 export function scatterDew(random = Math.random) {
     const L = LAYOUTS[layout], mat = DEW[0], keep = [mat];
     const clear = (x, d, rx, rd) =>
         [...SPOTS, ...DECOR].every((o) => ((x - o.x) / (o.w / 2 + rx + 40)) ** 2 + ((d - o.d) / (o.dd / 2 + rd + 40)) ** 2 >= 1)
-        && ((x - MOSS.x) / (MOSS.rx + rx)) ** 2 + ((d - MOSS.d) / (MOSS.rd + rd)) ** 2 >= 1
         && SPOTS.every((o) => Math.hypot(x - o.spot.x, d - o.spot.d) > Math.max(rx, rd) + 120)
         && keep.every((p) => Math.hypot(x - p.x, d - p.d) > (p.mat ? 520 : 620))
         // (and in sight: not behind a thing nearer to us that stands tall enough to hide it)
@@ -223,38 +217,10 @@ export function createSpots() {
     return SPOTS.map((s) => ({ ...s, open: 0, openTo: 0, shake: 0, seen: false, lit: 0, sloppy: null, box: null }));
 }
 
-// --- Drawing by hand ---
-// Every line wavers a little, the same way each frame: each shape drawn takes the next number of a sequence that starts
-// again every frame (beginFrame), so as the drawing does not change, neither does its wavering
-let seq = 0;
-export function beginFrame() { seq = 0; }
-const wob = (n, i) => Math.sin(n * 12.9898 + i * 78.233) * 0.6 + Math.sin(n * 4.1 + i * 2.7) * 0.4;
-function handPath(c, pts, closed, amount) {
-    const n = ++seq;
-    c.beginPath();
-    const count = closed ? pts.length : pts.length - 1;
-    c.moveTo(pts[0].x, pts[0].y);
-    let k = 0;
-    for (let e = 0; e < count; e++) {
-        const a = pts[e], b = pts[(e + 1) % pts.length], len = Math.hypot(b.x - a.x, b.y - a.y), steps = Math.max(1, Math.round(len / 34));
-        const nx = -(b.y - a.y) / (len || 1), ny = (b.x - a.x) / (len || 1);
-        for (let j = 1; j <= steps; j++) {
-            const t = j / steps, off = j === steps ? 0 : wob(n, k++) * amount;
-            c.lineTo(a.x + (b.x - a.x) * t + nx * off, a.y + (b.y - a.y) * t + ny * off);
-        }
-    }
-    if (closed) c.closePath();
-}
+// --- Drawing ---
+// (each frame starts here: nothing to reset now that nothing is drawn as by hand; kept for HideSeek.vue)
+export function beginFrame() {}
 const P = (cam, x, d, up = 0) => { const s = cam.scaleAt(d); return { x: cam.x0 + (x - cam.cam) * s, y: cam.groundAt(d) - up * s }; };
-function poly(c, pts, fill, line = 9, stroke = INK) {
-    handPath(c, pts, true, Math.min(2.6, 0.9 + line * 0.18));
-    if (fill) { c.fillStyle = fill; c.fill(); }
-    if (line) { c.strokeStyle = stroke; c.lineWidth = line; c.lineJoin = 'round'; c.lineCap = 'round'; c.stroke(); }
-}
-function stroke(c, pts, w, colour = INK) {
-    handPath(c, pts, false, Math.min(2, 0.6 + w * 0.15));
-    c.strokeStyle = colour; c.lineWidth = w; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke();
-}
 const dot = (c, p, r, fill = INK) => { c.fillStyle = fill; c.beginPath(); c.arc(p.x, p.y, r, 0, Math.PI * 2); c.fill(); };
 function glow(c, p, r, rgb, a) {
     const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
@@ -343,7 +309,7 @@ function drawBelleza(c, cam, view, t) {
 }
 
 // The clearing itself: Belleza's wood round it, the moonlight on its meadow, the path and its dewy meadow, the patches
-// of dew, the bed of moss in its ring of glowing mushrooms, and the shadows of what stands on it
+// of dew, and the shadows of what stands on it
 export function drawGround(c, cam, view, t) {
     const R = ROOM;
     drawBelleza(c, cam, view, t);
@@ -363,21 +329,6 @@ export function drawGround(c, cam, view, t) {
         const q = P(cam, g.x, g.d), s = cam.scaleAt(g.d), tw = Math.max(0, Math.sin(t * 1.7 + g.ph)) ** 4;
         dot(c, q, g.r * s * (0.8 + 0.4 * tw), `rgba(225,250,246,${0.45 + 0.5 * tw})`);
     }
-    // the bed of moss in the middle, round, and its ring of little glowing mushrooms
-    {
-        const s = cam.scaleAt(MOSS.d);
-        poly(c, floorEllipse(cam, MOSS.x, MOSS.d, MOSS.rx, MOSS.rd), 'rgba(52,100,80,0.4)', 0);
-        c.fillStyle = 'rgba(30,70,52,0.3)';
-        for (let i = 0; i < 46; i++) { const a = i * 2.4, r = Math.sqrt((i + 0.5) / 46) * 0.9, q = P(cam, MOSS.x + Math.cos(a) * MOSS.rx * r, MOSS.d + Math.sin(a) * MOSS.rd * r); c.beginPath(); c.arc(q.x, q.y, 9 * s, 0, Math.PI * 2); c.fill(); }
-        for (const m of RING) {
-            const x = MOSS.x + Math.cos(m.a) * (MOSS.rx + 50), d = MOSS.d + Math.sin(m.a) * (MOSS.rd + 40), sm = cam.scaleAt(d), b = P(cam, x, d), breathe = 0.6 + 0.4 * Math.sin(t * 1.2 + m.a * 3);
-            glow(c, P(cam, x, d, 24 * m.k), 60 * sm, '191,243,226', 0.35 * breathe);
-            stroke(c, [b, P(cam, x, d, 26 * m.k)], 6 * sm, C.stem);
-            const cap = P(cam, x, d, 28 * m.k);
-            c.fillStyle = C.glow; c.strokeStyle = INK; c.lineWidth = 4 * sm;
-            c.beginPath(); c.ellipse(cap.x, cap.y, 18 * m.k * sm, 12 * m.k * sm, 0, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
-        }
-    }
     // what stands on the ground casts a soft shadow (the moon is high)
     for (const o of [...SPOTS, ...DECOR]) shadow(c, cam, o.x + 20, o.d - 10, o.w / 2 + 30, o.dd / 2 + 40);
 }
@@ -393,7 +344,7 @@ export function drawAir(c, cam, t) {
     }
 }
 
-// The footprints of the one hiding (HideSeek.vue): wet, as drops of dew that glint in the moonlight on the moss, in the
+// The footprints of the one hiding (HideSeek.vue): wet, as drops of dew that glint in the moonlight, in the
 // shape of his little sole and heel, the right foot and the left mirrored; as a print dries (`alpha`, 0..1: how wet his
 // foot still was, and how long ago) its drops go one by one, not all of it at once
 const SOLE = (() => {

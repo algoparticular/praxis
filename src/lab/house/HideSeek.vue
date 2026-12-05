@@ -7,7 +7,7 @@
 // he goes into it; a touch on the ground only walks him; a new touch while he walks there changes his mind), and he
 // comes in out of a dewy meadow with wet feet: every step leaves a print that glints, fainter each step, and after
 // DUST steps his feet are dry, so the trail shows which way he went, not where he ended; stepping on a patch of dew (a
-// few of them) wets them again (none on the bed of moss). He can keep off the dew, or cross it on the way to another
+// few of them) wets them again. He can keep off the dew, or cross it on the way to another
 // place, to mislead. The clearing is long on a phone held upright and wide on a computer (clearing.js, `setLayout`,
 // chosen between turns only), and the dew lies somewhere else each turn (`scatterDew`). Time up, no touch changes where
 // he goes any more. Then the other looks for him, in as few looks as he can: a touch on a thing walks him there and he
@@ -26,7 +26,7 @@
 // (puppet.js). (Its first home was the inside of Gratitud's house, November 2026; its names keep `house`.)
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, watchEffect } from 'vue';
 import { createPuppet, SID_TALL } from '../puppet.js';
-import { BOUNDS, ENTRY, ROOM, DEW, SPOTS, beginFrame, createSpots, drawAir, drawPrints, drawGround, drawThings, obstacles, onMoss, onDew, scatterDew, setLayout, spotAt } from './clearing.js';
+import { BOUNDS, ENTRY, ROOM, DEW, SPOTS, beginFrame, createSpots, drawAir, drawPrints, drawGround, drawThings, obstacles, onDew, scatterDew, setLayout, spotAt } from './clearing.js';
 import { play, vibrate } from '../../composables/useSound.js';
 import { menuOpen } from '../../composables/menuOpen.js';
 import SidHead from './SidHead.vue';
@@ -200,7 +200,7 @@ function startHiding() {
     play('flip');
 }
 // a step while he hides, one foot then the other: on the dew his feet get wet; while they are, each step leaves a
-// print, fainter each time (none on the moss)
+// print, fainter each time
 function track(p) {
     const s = p.state;
     if (lastAt) walked += Math.hypot(s.x - lastAt.x, s.d - lastAt.d);
@@ -210,7 +210,7 @@ function track(p) {
     const a = s.heading, x = s.x - Math.sin(a) * 18 * foot, d = s.d + Math.cos(a) * 18 * foot;
     if (onDew(x, d)) { dust = DUST; return; }
     if (dust <= 0) return;
-    if (!onMoss(x, d)) prints.push({ x, d, a, side: foot, strength: dust / DUST, alpha: dust / DUST });
+    prints.push({ x, d, a, side: foot, strength: dust / DUST, alpha: dust / DUST });
     dust -= 1;
 }
 // into a hiding place: he walks there, opens it, goes in (in a hurry, a foot shows)
