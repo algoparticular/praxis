@@ -749,7 +749,8 @@ function openPortal(card) {
 function portalWon() { portal.won = true; }
 
 // The chord of the place, formed over him as he sits there before its card opens (ChordBloom.vue, its own chunk): on
-// trial at Hogar (C major, it opens) and Sacca (G7, a tension that resolves), December 2026. Getting up takes it away.
+// trial at Hogar (C major, it opens) and Sacca (G7, a tension that resolves), December 2026. Once ever at each place
+// (`memory.blooms`, kept once it has formed whole): getting up before takes it away, and it forms again next time.
 const ChordBloom = defineAsyncComponent(() => import('./ChordBloom.vue'));
 const CHORD_BLOOM = new Set([25, 6]);
 const bloom = reactive({ card: null, done: false });
@@ -757,6 +758,7 @@ const bloomAt = () => ({ heart: sowAt.heart, crown: sidCrown });
 function bloomDone() {
     const card = bloom.card;
     bloom.card = null; bloom.done = true;
+    if (card != null && !memory.blooms.includes(card)) { memory.blooms.push(card); saveMemory(memory); }
     if (card != null && ui.sitting && world.placeCard(state.x, state.d) === card && portal.card == null) openPortal(card);
 }
 
@@ -1644,7 +1646,7 @@ function update(dt, now) {
     const door = card != null && PORTALS.has(card) && webgl && !ui.guide;
     if (door && !state.portalDone && portal.card == null && state.underTree >= PORTAL_AFTER) {
         // (at the places on trial its chord forms over him first, ChordBloom.vue, and the card opens once it has)
-        if (CHORD_BLOOM.has(card) && !still && !bloom.done) { if (bloom.card == null) bloom.card = card; }
+        if (CHORD_BLOOM.has(card) && !still && !bloom.done && !memory.blooms.includes(card)) { if (bloom.card == null) bloom.card = card; }
         else openPortal(card);
     }
     if (state.underTree >= RULITO_AFTER && !state.rul && !door && !ui.guide) {
