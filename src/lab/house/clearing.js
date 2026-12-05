@@ -45,6 +45,12 @@ const PIECES = {
     treesFar: { parts: [['belleza/treesFar', [749, 648, 984, 285]]], foot: [1080, 933] },
     treesMid: { parts: [['belleza/treesMid', [0, 363, 1711, 939]]], foot: [1080, 1302] },
     treesNear: { parts: [['belleza/treesNear', [0, 71, 2160, 1807]]], foot: [1080, 1878] },
+    // (and its trees by groups, for the sides of the clearing: the near ones of its left and of its right, and the
+    // middle ones of each edge; each foot under its biggest trunk)
+    nearL: { parts: [['belleza/treesNear', [0, 0, 2160, 1807], [0, 0, 840, 1807]]], foot: [335, 1800] },
+    nearR: { parts: [['belleza/treesNear', [0, 0, 2160, 1807], [1330, 0, 830, 1807]]], foot: [1830, 1712] },
+    midL: { parts: [['belleza/treesMid', [0, 0, 1711, 939], [0, 340, 260, 599]]], foot: [140, 900] },
+    midR: { parts: [['belleza/treesMid', [0, 0, 1711, 939], [1230, 0, 481, 939]]], foot: [1570, 935] },
 };
 // (each part: its picture, its box in art px, and what of the picture to take, in its own px, if not all of it)
 for (const P of Object.values(PIECES)) P.parts = P.parts.map(([src, box, crop]) => ({ img: src.includes('/') && !src.startsWith('/') && !src.includes('.') ? layer(src) : pic(src), box, crop }));
@@ -168,7 +174,7 @@ let DEW_DOTS = [];
 export let layout = null;
 const rand = (() => { let n = 7; return () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; })();
 // (what is made again for each shape: the grass's ticks, the trees round the clearing, the stars and the fireflies)
-let TICKS = [], STARS = [], FLIES = [], RING = [];
+let TICKS = [], SIDES = [], STARS = [], FLIES = [], RING = [];
 export function setLayout(name) {
     if (name === layout) return false;
     layout = name;
@@ -185,6 +191,17 @@ export function setLayout(name) {
     dewDots();
     const W = ROOM.x1 - ROOM.x0 + 1200, D = ROOM.d1 - ROOM.d0;
     TICKS = Array.from({ length: Math.round(W * D / 9000) }, () => ({ x: ROOM.x0 - 600 + rand() * W, d: ROOM.d0 + rand() * D, a: (rand() - 0.5) * 0.7, l: 14 + rand() * 16 }));
+    // Belleza's trees along both sides: its near groups at the edge, its middle ones further out, at their depths (none
+    // where the path comes in on the left)
+    SIDES = [];
+    for (const side of [-1, 1]) {
+        let i = 0;
+        for (let d = ROOM.d0 + 250; d < ROOM.d1 + 200; d += 640 + rand() * 220, i++) {
+            if (side < 0 && d > DOOR.d - 450 && d < DOOR.d + DOOR.w + 250) continue;
+            const near = i % 2 === 0, edge = side < 0 ? ROOM.x0 : ROOM.x1;
+            SIDES.push({ name: near ? (side < 0 ? 'nearL' : 'nearR') : (side < 0 ? 'midL' : 'midR'), x: edge + side * (near ? 40 + rand() * 80 : 260 + rand() * 120), d, unit: near ? 0.95 + rand() * 0.15 : 1.9 + rand() * 0.3 });
+        }
+    }
     STARS = Array.from({ length: 70 }, () => ({ u: rand(), v: rand(), r: 1 + rand() * 2.2, ph: rand() * 6 }));
     FLIES = Array.from({ length: 9 }, () => ({ x: ROOM.x0 + rand() * (ROOM.x1 - ROOM.x0), d: ROOM.d0 + 200 + rand() * (ROOM.d1 - ROOM.d0 - 300), up: 120 + rand() * 380, ph: rand() * 10 }));
     RING = Array.from({ length: 14 }, (_, i) => ({ a: i / 14 * Math.PI * 2 + rand() * 0.2, k: 0.7 + rand() * 0.5 }));
@@ -307,7 +324,8 @@ export function drawGround(c, cam, view, t) {
     }
     // the ground, from the front to the trees at the back, and past its sides (the wood goes on)
     const gx0 = R.x0 - 2400, gx1 = R.x1 + 2400;
-    const fl = [P(cam, gx0, R.d0 - 3000), P(cam, gx1, R.d0 - 3000), P(cam, gx1, R.d1 + 300), P(cam, gx0, R.d1 + 300)];
+    // (back past the furthest of Belleza's wood, so every tree of it stands on the ground: none stands on the sky)
+    const fl = [P(cam, gx0, R.d0 - 3000), P(cam, gx1, R.d0 - 3000), P(cam, gx1, R.d1 + 1000), P(cam, gx0, R.d1 + 1000)];
     const gg = c.createLinearGradient(0, fl[2].y, 0, fl[0].y);
     gg.addColorStop(0, C.groundFar); gg.addColorStop(1, C.ground);
     fillPts(c, fl, gg);
@@ -435,13 +453,14 @@ export function drawPrints(c, cam, prints, t = 0) {
 // Each thing of the clearing, back to front, with whatever stands among them (the puppets) put in at its depth:
 // `between(d0, d1)` draws what stands between two depths
 export function drawThings(c, cam, spots, t, between, hider = null) {
-    const all = [...spots.map((s) => ({ s, d: s.d })), ...DECOR.map((o) => ({ o, d: o.d }))].sort((a, b) => b.d - a.d);
+    const all = [...spots.map((s) => ({ s, d: s.d })), ...DECOR.map((o) => ({ o, d: o.d })), ...SIDES.map((tr) => ({ tr, d: tr.d }))].sort((a, b) => b.d - a.d);
     let last = Infinity;
     for (const it of all) {
         between(it.d, last);
         last = it.d;
         if (it.s) drawSpot(c, cam, it.s, t, hider);
-        else drawDecor(c, cam, it.o, t);
+        else if (it.o) drawDecor(c, cam, it.o, t);
+        else piece(c, cam, it.tr.name, it.tr.x, it.tr.d, { unit: it.tr.unit, filter: 'brightness(0.85)', lean: 0.006 * Math.sin(t * 0.5 + it.tr.d) });
     }
     between(-Infinity, last);
 }
