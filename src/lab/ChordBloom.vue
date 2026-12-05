@@ -42,7 +42,8 @@ const props = defineProps({
 });
 const emit = defineEmits(['done']);
 const canvas = ref(null);
-// (a soft dusk round him while the chord is there, so its colours read on any ground, by day too)
+// (the world goes dark and soft behind it while the chord is there, as behind the notebook, so its colours read as
+// in the overture, on any ground and by day too)
 const veil = ref({});
 
 // ---- the chord ----
@@ -116,7 +117,7 @@ const TINTS = BEINGS.map((b) => rgb(b.colour));
 const tintOf = (V) => (V.lean != null ? mix(TINTS[V.n], TINTS[V.lean], 0.35) : TINTS[V.n]);
 
 // ---- the beings, as points ----
-const BEING_H = 74;
+const BEING_H = 100;
 const shapes = BEINGS.map(() => null);
 const want = new Set(voices.flatMap((v) => [v.n, v.toN]).filter((n) => n != null && props.known.has(BEINGS[n].id)));
 for (const n of want) loadShape(BEINGS[n], BEING_H).then((points) => { shapes[n] = points; });
@@ -127,14 +128,18 @@ const timers = [];
 const after = (ms, fn) => timers.push(setTimeout(fn, ms));
 function layout(w) {
     const { heart, crown } = props.at();
-    const gap = Math.min(92, (w * 0.86) / N);
-    const base = crown.y - 34;
-    return { heart, gap, base, cx: heart.x };
+    // (as far apart as fits the screen with the chord opened and room for the hands at its ends)
+    const gap = Math.min(120, (w - 64) / ((N - 1) * (1 + 0.4 * Math.max(0, KIND.open)) + 1));
+    const base = crown.y - 40;
+    // (over him, but kept whole on the screen however far to one side the camera has him; room left for it to open)
+    const half = ((N - 1) / 2) * gap * (1 + 0.4 * Math.max(0, KIND.open)) + gap * 0.5;
+    const cx = Math.min(Math.max(heart.x, half + 32), w - half - 32);
+    return { heart, gap, base, cx };
 }
 // a column and a note's place over him (higher notes higher)
 const spotOf = (L, col, midi, open = 0) => ({
     x: L.cx + (col - (N - 1) / 2) * L.gap * (1 + 0.4 * open),
-    y: L.base - (midi - lowest) * 4.2 - 22 * open,
+    y: L.base - (midi - lowest) * 5 - 22 * open,
 });
 // an atom: from where it was born, round his heart, to its place, on a curve, slowing as it arrives
 const BIRTH = voices.map((v, i) => ({ a: Math.PI * (1.15 + 0.7 * (i + 0.5) / N), r: 70, bend: (Math.random() - 0.5) * 0.6 }));
@@ -160,8 +165,8 @@ function hands(t, data) {
     const shown = s < 0 ? 0 : clamp((s - HANDS_AT) / 500) * (1 - clamp((s - GO_AT) / 600));
     const ang = voices.map((V) => handAngle(V, s));
     const pos = voices.map((V, v) => {
-        const C = centres[v], r = 20 + 18 * C.formed;
-        return { x: C.x, y: C.y - 26 * C.formed, r };
+        const C = centres[v], r = 24 + BEING_H * 0.3 * C.formed;
+        return { x: C.x, y: C.y - (BEING_H / 2 - 14) * C.formed, r };
     });
     let i = 0;
     const put = (x, y, size, alpha, c) => {
@@ -198,14 +203,14 @@ function hands(t, data) {
 }
 
 function startMotes() {
-    const phone = window.innerWidth < 600, count = phone ? 1150 : 1400;
+    const phone = window.innerWidth < 600, count = phone ? 1700 : 2100;
     const motes = Array.from({ length: count }, (_, i) => {
         const r = Math.random();
         return {
             v: i % N, r, dir: Math.random() * Math.PI * 2, far: 0.3 + 0.7 * Math.random() ** 0.7, swirl: (Math.random() - 0.5) * 0.8,
             dust: Math.random() < 0.12,
             shell: r < 0.34 ? 0 : r < 0.56 ? 1 : r < 0.78 ? 2 : 3, a: Math.random() * Math.PI * 2, core: Math.sqrt(Math.random()),
-            size: 1.6 + Math.random() ** 2 * 3.2, pick: Math.random(), late: Math.random(),
+            size: 2 + Math.random() ** 2 * 3.6, pick: Math.random(), late: Math.random(),
         };
     });
     const update = (t, data) => {
@@ -266,7 +271,7 @@ function startMotes() {
                         px += (rx * c - ry * sn - px) * opened; py += (rx * sn + ry * c - py) * opened;
                     }
                     x += (ax + px - x) * g; y += (ay + py - y) * g;
-                    size = size + (2 + (sh ? 0.7 : 2) * m.r - size) * g;
+                    size = size + (2.8 + (sh ? 1 : 2.4) * m.r - size) * g;
                     tint = mix(CREAM, C.colour, g * Math.min(1, 0.3 + u));
                     alpha = 1;
                     // and into its being, drawn in dots (only the beings he has met): the chord's, and, once it has
@@ -284,7 +289,7 @@ function startMotes() {
                         const f = Math.min(1, (L.gap * 0.98) / shape.width) * (1 + 0.15 * open);
                         const tx = ax + px0 * f, ty = ay + 14 + py0 * f;
                         x += (tx - x) * k2; y += (ty - y) * k2;
-                        size = size + (2.3 + 0.9 * m.r - size) * k2;
+                        size = size + (3 + 1.2 * m.r - size) * k2;
                     }
                     if (open > 0) size *= 1 + 0.25 * open * (0.8 + 0.2 * Math.sin(t * 5 + m.r * 6));
                 }
@@ -307,7 +312,7 @@ function startMotes() {
 
 onMounted(() => {
     const { crown } = props.at();
-    veil.value = { left: `${crown.x}px`, top: `${crown.y - 110}px`, '--hold': `${GO_AT}ms` };
+    veil.value = { '--hold': `${GO_AT}ms` };
     startMotes();
     begun = performance.now();
     play('sprout');
@@ -340,12 +345,12 @@ onBeforeUnmount(() => { timers.forEach(clearTimeout); field?.destroy(); });
 .chord-bloom canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .dusk {
     position: absolute;
-    width: 640px;
-    height: 460px;
-    transform: translate(-50%, -50%);
-    background: radial-gradient(closest-side, rgba(13, 35, 51, 0.58), rgba(13, 35, 51, 0.3) 50%, rgba(13, 35, 51, 0));
+    inset: 0;
+    background: rgba(13, 35, 51, 0.8);
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
     opacity: 0;
-    animation: dusk-in 1.4s ease-out 0.4s forwards, dusk-out 1.2s ease-in var(--hold) forwards;
+    animation: dusk-in 1.2s ease-out 0.2s forwards, dusk-out 1.2s ease-in var(--hold) forwards;
 }
 @keyframes dusk-in { to { opacity: 1; } }
 @keyframes dusk-out { from { opacity: 1; } to { opacity: 0; } }
