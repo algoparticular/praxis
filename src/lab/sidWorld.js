@@ -231,7 +231,7 @@ const HOME = { samas: 'khanti', cat: 'viriya', fox: 'metta', aura: 'sacca', huit
 // drawn in code sitting in lotus (drawLotus in sid/rig.js), on the other side of its place than its mark, breathing, his
 // eyes shut; in the zone's ink until Sid comes, then in his own lilac, the crown's (December 2026: Upekkha's Sid, cut
 // out of its card, looked poor there). `k`: how big, against Sid (who is drawn at 1)
-const MEDITATOR = { card: 'vipassana', name: 'sad', dx: -0.28, dd: -0.1, k: 0.85 };
+const MEDITATOR = { card: 'vipassana', name: 'sad', dx: -0.28, dd: -0.1, k: 1 };     // (as big as Sid: he is another Sid)
 export const SAD = { ink: [78, 47, 122], white: [233, 221, 251] };     // (#4E2F7A, #E9DDFB: as in HideSeek.vue)
 // (what each says to him as he comes near: SPEAKS in thoughts.js, by kind; the name its order goes by)
 const CRITTER_NAME = { samas: 'samaBody', cat: 'catBody', fox: 'foxBody', aura: 'auraBell', huit: 'huitBody' };
