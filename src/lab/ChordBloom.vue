@@ -311,7 +311,6 @@ function startMotes() {
 }
 
 onMounted(() => {
-    const { crown } = props.at();
     veil.value = { '--hold': `${GO_AT}ms` };
     startMotes();
     begun = performance.now();
