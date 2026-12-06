@@ -131,13 +131,8 @@ const arc = (cx, cy, r, from, to, n) => Array.from({ length: n }, (_, i) => {
     return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
 });
 export const CLOUD_FIGURES = {
-    // Khanti: a wave that breaks and curls over ("swimming in the waters of difference"): its curl rolling in at the
-    // top, its back running down to the water and its face falling under the curl
-    5: [
-        { points: [...spiral(0.1, 0.6, 1.25, 13).map(([x, y]) => [x - 0.2, y - 0.25]), [0.62, 0.02], [0.82, 0.36], [0.95, 0.62]], closed: false },
-        { points: [[-0.8, -0.05], [-0.72, 0.3], [-0.58, 0.62]], closed: false },
-        { points: [[-0.95, 0.66], [-0.3, 0.7], [0.3, 0.66], [0.95, 0.7]], closed: false },
-    ],
+    // Khanti: a drop of water (the sacral's water, the live pink that fills its flasks): round below, a point above
+    5: [{ points: [...arc(0, 0.3, 0.6, -35, 215, 13), [-0.3, -0.35], [0, -0.95], [0.3, -0.35]], closed: true }],
     // Viriya: a cactus of its clearing, a trunk with two arms raised
     4: [
         { points: [[0, 0.95], [0, 0.4], [0, -0.2], [0, -0.8]], closed: false, thick: 1.5 },
@@ -149,15 +144,14 @@ export const CLOUD_FIGURES = {
         { points: [[0, -0.42], [-0.3, -0.82], [-0.72, -0.74], [-0.9, -0.3], [-0.66, 0.2], [-0.32, 0.56], [0, 0.88],
             [0.32, 0.56], [0.66, 0.2], [0.9, -0.3], [0.72, -0.74], [0.3, -0.82]], closed: true },
     ],
-    // Sacca: a seashell, a conch with its pointed spire, its whorls and the lip of its mouth (where the sea's voice is
-    // heard)
+    // Sacca: a note of music, a quaver, the lookout's song: its head, its stem and its flag
     6: [
-        { points: [[0, -0.95], [0.18, -0.7], [0.34, -0.45], [0.56, -0.2], [0.62, 0.1], [0.5, 0.4], [0.28, 0.66], [0.12, 0.95],
-            [-0.04, 0.7], [-0.32, 0.5], [-0.56, 0.2], [-0.58, -0.1], [-0.4, -0.36], [-0.2, -0.62]], closed: true },
-        { points: [[-0.2, -0.62], [0.02, -0.56], [0.18, -0.7]], closed: false },
-        { points: [[-0.4, -0.36], [0, -0.26], [0.34, -0.45]], closed: false },
-        { points: [[-0.58, -0.1], [0, 0.04], [0.56, -0.2]], closed: false },
-        { points: [[0.06, 0.12], [0.3, 0.3], [0.22, 0.58]], closed: false },
+        { points: Array.from({ length: 9 }, (_, k) => {
+            const a = (k / 9) * Math.PI * 2, c = Math.cos(-0.35), sn = Math.sin(-0.35), x = Math.cos(a) * 0.3, y = Math.sin(a) * 0.2;
+            return [-0.32 + x * c - y * sn, 0.66 + x * sn + y * c];
+        }), closed: true, thick: 1.5 },
+        { points: [[-0.04, 0.6], [-0.04, 0], [-0.04, -0.95]], closed: false },
+        { points: [[-0.04, -0.95], [0.3, -0.72], [0.52, -0.42], [0.46, -0.12]], closed: false },
     ],
     // Pañña: a spiral, the one that comes down from the sun to Sid's forehead in its card: wisdom coming in
     3: [{ points: spiral(0.05, 0.95, 2.3, 22), closed: false }],
