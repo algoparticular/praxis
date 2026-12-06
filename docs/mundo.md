@@ -16,7 +16,7 @@ Está en `/sid` y en la app se llama "Sid" (hasta el 20 de noviembre de 2026 fue
 2. **Encontrar.** Semillas en el suelo, esporas de luz que pasan con el viento, los laberintitos de luz de la Bitácora, y el lugar de cada zona.
 3. **Sentarse.** Lejos de los lugares, planta la semilla que lleva; junto a una de sus plantas, la cuida; en un lugar, se abre su carta.
 4. **Jugar la carta.** Completar su juego hace nacer el rulito: Sid vuelve al mundo con él sobre la cabeza, la afirmación de la carta y una semilla de esa carta.
-5. **Crecer.** Cada planta crece cuando Sid vuelve a ella y canta su nota; la libreta se llena: la Bitácora con la historia, el Herbario con las plantas, la Partitura con los seres y los acordes.
+5. **Crecer.** Cada planta crece cuando Sid vuelve a ella, y también mientras nadie está: un paso por cada día real desde que se sembró (en una semana está grande); canta su nota; la libreta se llena: la Bitácora con la historia, el Herbario con las plantas, la Partitura con los seres y los acordes.
 6. **Volver.** Todo queda guardado en el teléfono: la próxima visita sigue donde estaba el jardín.
 
 ## Cómo se juega
@@ -88,7 +88,7 @@ El cuerpo de los Samas, sus ojos, la marca y el bastón son los dibujos de Juan;
 Si Sid medita junto a los Samas, a los 3 s una luz sale de su corazón hacia ellos y uno pasa a jugarlos: el grande camina con los mismos controles que Sid y el chico lo sigue, con una luz suave de su color. Sid se queda meditando y el mundo sigue su tiempo. Solo pasean (no juntan nada, nada crece por ellos, no abren cartas), pueden ir a cualquier parte del mundo, y saltan si se los toca. Para volver, se los lleva hasta Sid (si él queda fuera de la pantalla, su cabecita flota en el borde, del lado donde está, como la brújula de un juego, y tocarla los lleva hasta él): la semilla llama, y un toque en él, la semilla o la barra espaciadora le devuelven la luz y se levanta.
 
 ### Día, noche y secretos
-Un ciclo cada 90 s: sol y luna que salen y se ponen; de día mariposas y abejas de luz, de noche luciérnagas, esporas y estrellas fugaces. Mientras Sid medita, el tiempo del mundo casi se detiene. Sentado de noche un rato, a veces (como mucho una vez por visita) la cámara mira al cielo y las estrellas forman la constelación de la carta de la zona.
+El día y la noche son los de quien juega, en tiempo real (diciembre de 2026): con el reloj del teléfono, el sol sale a las 6:30 y se pone a las 19:30 todo el año (no se pide ubicación); `/sid?hora=22` lo abre a otra hora, para probar la noche de día. Sol y luna que salen y se ponen; de día mariposas y abejas de luz, de noche luciérnagas, esporas y estrellas fugaces. Mientras Sid medita, el tiempo del mundo casi se detiene (el viento, las nubes), pero el sol sigue al de afuera. Sentado de noche un rato, a veces (como mucho una vez por visita) la cámara mira al cielo y las estrellas forman la constelación de la carta de la zona.
 
 ## Las siete zonas
 
