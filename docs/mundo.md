@@ -137,7 +137,7 @@ Hoy se llega solo desde el laberinto del footer de Inicio y del menú: está esc
 | **Bloque propio** | Un bloque nuevo después del oráculo: Sid vivo caminando su mundo como vista previa, y un toque para entrar | Al mismo nivel que el oráculo; la vista previa lo muestra sin explicarlo | Inicio crece; dibujar a Sid vivo en Inicio suma peso y batería (habría que cargarlo solo al llegar al bloque) |
 | **Tercer modo del oráculo** | Junto a "mazo completo" y "Los Nueve", con su constelación | Ya existe el lugar y el gesto | Lo pone bajo "Deja que tu intuición te guíe", y el mundo no es sacar una carta al azar |
 | **En el hero** | La primera pantalla ya es Sid en su mundo; el oráculo viene después | Lo más visible; si el mundo es el juego, es lo que se ve primero | Cambia qué es Anima para quien llega (hoy, un oráculo); es la decisión más grande y la más cara de deshacer |
-| **Seguir en el footer, por ahora** | Como hoy, midiendo primero | No compromete nada mientras el mundo todavía no sabe qué es | Sigue escondido |
+| **Seguir en el amanecer, por ahora** | Como hoy: el amanecer coral con su título ("Y de una partícula, un mundo."), el laberinto y "Sumérgete", midiendo primero | No compromete nada mientras el mundo todavía no sabe qué es | Sigue al final de Inicio, aunque ya con título |
 
 ### Impacto visual: la obertura y el acorde (pendiente, 6/12/2026)
 
