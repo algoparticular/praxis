@@ -1138,7 +1138,7 @@ const STILLNESS = 0.05;                       // the world's pace while he medit
 const picture = (src) => (typeof Image !== 'undefined' ? Object.assign(new Image(), { src: assetUrl(src) }) : null);
 // What the world remembers on this phone (worldMemory.js): the visits, the seeds he carries and what he has planted.
 // A seed he walks over is picked up (counted on the seed button); sitting in lotus away from the places, after a moment
-// (PLANT_AFTER) he plants the first he found in front of him, one each time he sits: it does not go straight there. It
+// (PLANT_AFTER, a few breaths) he plants the first he found in front of him, one each time he sits: it does not go straight there. It
 // flies out of the button to his heart (fly(), SOW.fly), goes down through him as a light only (SOW.through), on under
 // the ground to where it is planted, a glow under the earth (SOW.under; drawSowing), and is born out of the ground
 // there with its burst (burstAt, world.plant). What he planted grows a step each time he comes back to it (onGrow)
@@ -1169,7 +1169,9 @@ const START_X = 0;                           // (where he starts across: some 20
 const FIRST_SEED = { x: START_X + 420, d: -40 };     // (a little ahead of him, nearer the front)
 const FIRST_MARK = { x: START_X + 300, d: 850 };     // (the first mark of the story: ahead of him, straight up the screen, in sight;
                                                      // not nearer: Paciencia's boat stands there when it comes first)
-const PLANT_AFTER = 1.5;
+// (after a few of his breaths, not at once: calm comes first and the planting comes of staying; meanwhile the seed shows in
+// the button, its glow growing in its own light with his breath (`--ready`), and getting up before it leaves keeps it)
+const PLANT_AFTER = 9;
 const SOW = { fly: 0.9, through: 1.3, under: 0.8 };    // (seconds of each part of its way)
 const world = createWorld({
     clouds: picture('/assets/ciclos/clouds.webp'), moon: picture('/assets/ciclos/moon.webp'),
@@ -1250,7 +1252,7 @@ const state = {
     guide: null,                   // a finger held down, guiding him ({ id, screen, t })
     mark: null,                    // where he was sent, on the floor ({ x, d, t }): a ring of dots there, fading
     action: null,                  // { name, t, dur, ... }
-    breath: 0, blink: 0, nextBlink: 2,
+    breath: 0, blink: 0, nextBlink: 2, ready: 0, split: null,
     pointer: null, pointerAt: 0,   // the pointer on the screen (px / k)
     glance: null, nextGlance: 3,
     feet: [null, null],            // his feet on the floor: { x, d, y } (y: lifted), each at its own depth
@@ -1551,6 +1553,7 @@ function sit(on = !ui.sitting, minutes = null) {
     if (on) visit?.sat({ place: world.placeCard(state.x, state.d) ?? null, zone: world.zoneCard(), night: world.night() > 0.5, minutes });
     if (!on) endGuide(false);
     ui.sitting = on; state.sitT = 0; state.settled = false; state.target = null; state.action = null;
+    if (!still) state.split = { t: 0, ...(on ? SPLIT.sit : SPLIT.rise) };
 }
 
 // Where a point of the screen is in his own world, at his depth (his world is scaled about the vanishing point)
@@ -2008,6 +2011,22 @@ function update(dt, now) {
     // seen from the front or the back, his weight goes over the foot on the ground, side to side (the far foot is down
     // for the first half of the cycle, and is on the side lateral() and his face say)
     state.shift = (Math.sign(lateral() * face) || 1) * Math.sin(Math.PI * 2 * p) * 9 * S.front.x * w;
+
+    // the seed about to be planted shows in the button: its glow grows in its own light, breathing with him, until it
+    // leaves for his heart (set on the button itself, not through Vue, as it changes every frame)
+    const readying = ui.sitting && !ui.guide && !state.planted && !state.sowing && !state.tending && memory.seeds.length > 0 && !world.placeCard(state.x, state.d);
+    const ready = readying ? Math.min(1, state.plantT / (PLANT_AFTER - SOW.fly)) : 0;
+    const shown = state.ready + (ready - state.ready) * Math.min(1, dt * (ready > state.ready ? 4 : 8));
+    if (Math.abs(shown - state.ready) > 0.002 || (shown === 0 && state.ready !== 0)) {
+        state.ready = shown < 0.004 ? 0 : shown;
+        const el = lotusEl.value;
+        if (el) {
+            if (readying) el.style.setProperty('--ready-light', world.seedLight(memory.seeds[0]).map(Math.round).join(','));
+            el.style.setProperty('--ready', (state.ready * (0.75 + 0.25 * Math.sin(now / 1000 * Math.PI * 2 * 0.16))).toFixed(3));
+        }
+    }
+    // the instant of split colours as he sits and gets up (splitWorld)
+    if (state.split) state.split.t += dt;
 
     // Breathing (slower and deeper sitting), blinking, looking
     const rate = ui.sitting ? 0.16 : 0.26;
@@ -2478,6 +2497,59 @@ function draw() {
     drawWisdom(c);
     if (state.sowing && state.sowing.t >= SOW.fly && !still) drawSowing(c, state.sowing, toScreen(state.sowing.x, state.sowing.d));
     drawButterfly(c);
+    splitWorld(el);
+}
+
+// Sitting down and getting up, the world's colours slip apart for an instant and come into focus over his first breaths:
+// the mind settling (docs/mundo.md: colours apart, out of tune; in focus, in tune). Only then, a few seconds, as it draws
+// the world three more times: red, green and blue each taken from it at half its size (so it blurs a little too) and
+// put back scaled about his heart, red a little more than green and green than blue, so he stays sharp and the edges
+// split most.
+const SPLIT = { sit: { dur: 2.6, most: 1 }, rise: { dur: 1.3, most: 0.6 }, scale: 0.022 };
+let splitCanvases = null;
+function splitWorld(el) {
+    const S = state.split;
+    if (!S) return;
+    const k = S.t / S.dur;
+    if (k >= 1) { state.split = null; return; }
+    const amount = S.most * Math.min(1, k / 0.06) * (1 - k) ** 2;
+    if (amount < 0.02) return;
+    const sw = Math.max(1, el.width >> 1), sh = Math.max(1, el.height >> 1);
+    splitCanvases ??= [0, 1, 2, 3].map(() => document.createElement('canvas'));
+    for (const cv of splitCanvases) if (cv.width !== sw || cv.height !== sh) { cv.width = sw; cv.height = sh; }
+    const [src, r, g, b] = splitCanvases, sc = src.getContext('2d');
+    // (the world's canvas lets the page's cream and the night with its stars show through: they are put under it first,
+    // so the picture split is whole and opaque, and its colours come apart as they are seen)
+    sc.setTransform(1, 0, 0, 1, 0, 0);
+    sc.globalCompositeOperation = 'source-over'; sc.globalAlpha = 1;
+    sc.fillStyle = '#F7F8F1'; sc.fillRect(0, 0, sw, sh);
+    const dark = world.night();
+    if (dark > 0.01) {
+        sc.globalAlpha = dark; sc.fillStyle = world.nightColour(); sc.fillRect(0, 0, sw, sh);
+        const st = starCanvas.value;
+        if (st?.width) sc.drawImage(st, 0, 0, st.clientWidth * view.dpr / 2, st.clientHeight * view.dpr / 2);
+        sc.globalAlpha = 1;
+    }
+    sc.drawImage(el, 0, 0, sw, sh);
+    for (const [cv, colour] of [[r, '#f00'], [g, '#0f0'], [b, '#00f']]) {
+        const x = cv.getContext('2d');
+        x.globalCompositeOperation = 'copy'; x.drawImage(src, 0, 0);
+        x.globalCompositeOperation = 'multiply'; x.fillStyle = colour; x.fillRect(0, 0, sw, sh);
+        x.globalCompositeOperation = 'destination-in'; x.drawImage(src, 0, 0);
+    }
+    const cx = sowAt.heart.x * view.dpr / 2, cy = sowAt.heart.y * view.dpr / 2, e = SPLIT.scale * amount;
+    const about = (q) => sc.setTransform(q, 0, 0, q, cx * (1 - q), cy * (1 - q));
+    // (red the most out, blue as it was: each covers the whole screen, so no edge is left bare)
+    sc.globalCompositeOperation = 'copy'; about(1 + 2 * e); sc.drawImage(r, 0, 0);
+    sc.globalCompositeOperation = 'lighter'; about(1 + e); sc.drawImage(g, 0, 0);
+    about(1); sc.drawImage(b, 0, 0);
+    sc.setTransform(1, 0, 0, 1, 0, 0);
+    const c = el.getContext('2d');
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalAlpha = Math.min(1, amount * 1.4);
+    c.drawImage(src, 0, 0, el.width, el.height);
+    c.restore();
 }
 
 // Pañña's thread: sitting in lotus at its place, a thread of golden dots comes down from the sun (by night the moon)
@@ -3055,6 +3127,12 @@ canvas {
     transition: filter 400ms ease-out;
 }
 .lotus.on .seed { filter: drop-shadow(0 0 6px rgba(255, 244, 214, 0.95)); }
+/* the seed about to be planted shows in it: a glow in its own light growing with his breaths (--ready, 0..1, set from
+   the frame), the seed a little bigger, until it leaves for his heart */
+.lotus.on .seed {
+    transform: scale(calc(1 + 0.12 * var(--ready, 0)));
+    filter: drop-shadow(0 0 6px rgba(255, 244, 214, 0.95)) drop-shadow(0 0 calc(14px * var(--ready, 0)) rgba(var(--ready-light, 255, 244, 214), var(--ready, 0)));
+}
 /* the seeds he carries, on the button's rim; it pops when one is picked up */
 .lotus .count {
     position: absolute;

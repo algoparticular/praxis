@@ -152,7 +152,12 @@ Las dos se pueden hacer en código con shaders de WebGL (onda que desplaza lo de
 
 - **Obertura:** el estallido manda un golpe de anillos y corre los colores; siguen corridos mientras los átomos viajan y hacen foco un poco con cada nota que encuentra su lugar, hasta quedar nítidos con la escala en fila (`HOLD_SPLIT` en `Overture.vue`). Después, nada más.
 - **Acorde del lugar:** solo en un dominante (Sacca; Sila y Creatividad cuando tengan lugar): con la tensión los colores se corren y tiemblan cada vez más, y al resolver hacen foco de golpe y sale una onda. Los acordes mayores y menores no lo usan: ya tienen su gesto (abrirse, recogerse) y las agujas de Whitney.
+- **Al sentarse y al levantarse:** un instante. El mundo se corre y hace foco en sus primeras respiraciones (2,6 s al sentarse y 1,3 s al levantarse): la mente que se aquieta. Solo esos segundos, porque el mundo se dibuja en Canvas 2D y el corrimiento lo dibuja tres veces más (`splitWorld` en `LabSid.vue`, a la mitad de su tamaño, así también se desenfoca un poco). Mientras medita, nada: sería decoración, y gastaría batería con la pantalla siempre prendida.
 - **La cinta** (`aberracion-cinta.webp`) quedó afuera, guardada como parche en `docs/referencias/cinta.patch` (una cinta de líneas finas que enhebraba la escala de Do a Si en la obertura y entraba en espiral a su corazón en el acorde), hasta que tenga un momento propio que no compita con la aberración.
+
+### Plantar en calma (6/12/2026)
+
+Antes plantaba a los 1,5 s de sentarse: sentarse y plantar eran lo mismo, y quien se sentaba solo para parar un momento gastaba una semilla sin querer. Ahora planta después de unas respiraciones (`PLANT_AFTER`, 9 s): la calma viene primero y plantar llega por quedarse. Mientras tanto la semilla se asoma en el botón (su brillo en la luz de la semilla crece con su respiración, `--ready`), y si se levanta antes de que salga, no se gasta.
 
 ### El herbario: repensarlo y redibujarlo
 
