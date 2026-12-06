@@ -48,8 +48,9 @@ let finished = false, field = null, callTimer = 0;
 // The timeline, ms from the burst: the universe opens, the atoms gather and wander to their notes, arriving as a scale
 const OPEN = 2600, GATHER = 1500, WORDS1 = 4300;
 const NOTE = (n) => 5400 + n * 650;
+const HOLD_SPLIT = NOTE(6) + 500;     // (the colours apart until the scale stands, a moment after its last note)
 const BEINGS_AT = NOTE(6) + 1300, CHORD_AT = BEINGS_AT + 4400, OUT_AT = CHORD_AT + 3800, END = OUT_AT + 1900;
-const T = { begun: null, from: { x: 0, y: 0 }, chord: new Set() };
+const T = { begun: null, from: { x: 0, y: 0 }, chord: new Set(), split: false };
 
 // where each light stands: a scale rising from left to right (fractions of the screen)
 const SPOT = BEINGS.map((b, i) => ({ x: 0.12 + i * (0.76 / 6), y: 0.6 - i * 0.032 }));
@@ -119,6 +120,15 @@ function startMotes() {
         const w = canvas.value?.clientWidth || window.innerWidth, h = canvas.value?.clientHeight || window.innerHeight;
         const s = T.begun == null ? -1 : performance.now() - T.begun;      // (ms since the burst)
         const diag = Math.hypot(w, h) * 0.55, ox = T.from.x, oy = T.from.y;
+        // the colours stay apart from the burst until the notes stand in a row: the shock of the burst settling, a
+        // split held while the atoms wander, less with each note that lands (and a flicker as it does), gone with the last
+        if (s >= 0 && s < HOLD_SPLIT) {
+            const left = 1 - clamp((s - NOTE(0) + 300) / (NOTE(6) - NOTE(0) + 300));
+            const landing = BEINGS.reduce((most, b, n) => { const d = s - NOTE(n); return d > 0 ? Math.max(most, Math.exp(-d / 280)) : most; }, 0);
+            const amount = 22 * Math.exp(-s / 1100) + 10 * ease(left) * clamp(s / 900) + 4 * landing * left
+                - 10 * clamp((s - NOTE(6)) / (HOLD_SPLIT - NOTE(6)));
+            field?.aberrate(Math.max(0, amount), w / 2, h * 0.46);
+        } else if (s >= HOLD_SPLIT && !T.split) { T.split = true; field?.aberrate(0, w / 2, h * 0.46); }
         for (let i = 0; i < motes.length; i++) {
             const m = motes[i], n = m.n;
             if (s < 0) { data.alphas[i] = 0; data.positions[i * 3] = ox; data.positions[i * 3 + 1] = oy; continue; }
@@ -228,7 +238,9 @@ function drop(n, strength = 1) {
     const w = canvas.value?.clientWidth || window.innerWidth, h = canvas.value?.clientHeight || window.innerHeight;
     const x = SPOT[n].x * w, y = SPOT[n].y * h;
     field?.ripple(x, y, { colour: TINTS[n], strength, speed: 240, length: 18, life: 1.8 });
-    field?.aberrate(5 * strength, x, y, { decay: 3 });
+    // (while the scale forms the split is held by the frame, update(); after, a note's drop flickers it on its own)
+    const s = T.begun == null ? 0 : performance.now() - T.begun;
+    if (s >= HOLD_SPLIT) field?.aberrate(5 * strength, x, y, { decay: 3 });
 }
 
 // A touch on the particle (anywhere): the sound comes on with it, the particle gathers itself and bursts
@@ -244,9 +256,8 @@ function open() {
     T.from = box && rootBox ? { x: box.left + box.width / 2 - rootBox.left, y: box.top + box.height / 2 - rootBox.top } : { x: window.innerWidth / 2, y: window.innerHeight / 2 };
     at(still ? 0 : 160, () => {
         T.begun = performance.now(); sound.then((on) => on && ring());
-        // (the burst: a shock of rings out of the particle, and every colour thrown apart, settling as the universe opens)
+        // (the burst: a shock of rings out of the particle; its colours thrown apart are held by update() until the scale stands)
         field?.ripple(T.from.x, T.from.y, { colour: 0xFFF6C0, strength: 1.6, speed: 620, length: 46, life: 2.6 });
-        field?.aberrate(22, T.from.x, T.from.y, { decay: 1.1 });
     });
     at(160 + WORDS1, () => { phase.value = 'seven'; line.value = 1; });
     // each note sounds as its atom lands
