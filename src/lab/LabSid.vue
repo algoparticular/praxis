@@ -656,23 +656,25 @@ function nightSecrets(dt, seated) {
 //   and settles on his head, breathes with him a while (BUTTERFLY_STAY s) and, flying off, leaves a seed of light at
 //   his feet (STAR_SEED, as the shooting star's), once each time he sits; getting up, it flies off with nothing
 const BUTTERFLY_EVERY = 18, BUTTERFLY_ODDS = 0.45, BUTTERFLY_STAY = 5, BUTTERFLY_IN = 4, BUTTERFLY_OUT = 3;
-const CLOUD_GATHER = 4.5, CLOUD_PART = 2.5;
+// (soft: a few wisps that gather slowly, small and half seen through, as a shape one finds in the clouds, not a drawing)
+const CLOUD_GATHER = 10, CLOUD_PART = 6, CLOUD_MOST = 190;
 let cloudShown = false;        // (a figure of clouds already seen on this visit)
 function cloudFigure(card) {
     const strokes = CONSTELLATIONS[card] ?? CONSTELLATIONS[8];
     const top = Math.max(92, view.top + 40), bottom = Math.min(horizon() * view.k, sidCrown.y) - 24;
-    const size = Math.max(120, Math.min(bottom - top, view.w - 64, FIGURE_MOST));
+    const size = Math.max(110, Math.min((bottom - top) * 0.7, view.w * 0.5, CLOUD_MOST));
     const cx = Math.max(size / 2 + 24, Math.min(view.w - size / 2 - 24, sidOnScreen.x)), cy = top + Math.max(0, bottom - top) / 2;
-    const puffs = [], gap = size * 0.075, puff = (x, y, r) => puffs.push({
-        x, y, r, ph: Math.random() * 6.3, delay: Math.random() * 1.6,
-        from: { x: Math.random() * view.w, y: top + Math.random() * Math.max(40, bottom - top) },
+    const puffs = [], gap = size * 0.07, puff = (x, y, r) => puffs.push({
+        x, y, r, ph: Math.random() * 6.3, delay: Math.random() * 3,
+        // (each comes from a little way off, drifting in, not from across the sky)
+        from: { x: x + (Math.random() - 0.5) * size * 1.2, y: y + (Math.random() - 0.5) * size * 0.5 },
     });
     for (const { points, closed } of place(strokes, cx, cy, size)) {
-        if (points.length === 1) { puff(points[0][0], points[0][1], size * 0.09); continue; }
+        if (points.length === 1) { puff(points[0][0], points[0][1], size * 0.08); continue; }
         const path = closed ? [...points, points[0]] : points;
         for (let i = 1; i < path.length; i++) {
             const [ax, ay] = path[i - 1], [bx, by] = path[i], n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / gap));
-            for (let k = i === 1 ? 0 : 1; k <= n; k++) puff(ax + (bx - ax) * k / n, ay + (by - ay) * k / n, size * (0.05 + Math.random() * 0.03));
+            for (let k = i === 1 ? 0 : 1; k <= n; k++) puff(ax + (bx - ax) * k / n, ay + (by - ay) * k / n, size * (0.05 + Math.random() * 0.025));
         }
     }
     return { puffs, cx, cy, t: 0, part: 0, rang: false };
@@ -680,23 +682,24 @@ function cloudFigure(card) {
 function drawCloudFigure(c) {
     const f = state.cloud;
     if (!f) return;
-    const ease = (u) => u * u * (3 - 2 * u), apart = ease(Math.min(1, f.part / CLOUD_PART)), drift = f.t * 4;
+    const ease = (u) => u * u * (3 - 2 * u), apart = ease(Math.min(1, f.part / CLOUD_PART)), drift = f.t * 2;
     const shapes = f.puffs.map((p) => {
-        const u = Math.max(0, Math.min(1, (f.t - p.delay) / (CLOUD_GATHER - 1.6))), e = ease(u);
+        const u = Math.max(0, Math.min(1, (f.t - p.delay) / (CLOUD_GATHER - 3))), e = ease(u);
         let x = p.from.x + (p.x - p.from.x) * e + drift, y = p.from.y + (p.y - p.from.y) * e;
-        x += (x - f.cx) * apart * 0.5; y += (y - f.cy) * apart * 0.3 - apart * 20;
-        return { x, y, r: p.r * (0.45 + 0.55 * e) * (1 + 0.05 * Math.sin(f.t * 0.8 + p.ph)) * (1 - 0.4 * apart), a: Math.min(1, u * 3) };
+        x += (x - f.cx) * apart * 0.3 + Math.sin(f.t * 0.3 + p.ph) * 3; y += (y - f.cy) * apart * 0.15 + Math.cos(f.t * 0.25 + p.ph) * 2;
+        return { x, y, r: p.r * (0.6 + 0.4 * e) * (1 + 0.06 * Math.sin(f.t * 0.5 + p.ph)) * (1 + 0.5 * apart), a: e };
     });
     const alpha = 1 - apart;
     if (alpha <= 0) return;
     c.save();
     c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-    const blob = (dy, grow) => {
-        c.beginPath();
-        for (const p of shapes) if (p.a > 0.05) { const r = p.r * grow * p.a; c.moveTo(p.x + r, p.y + dy); c.arc(p.x, p.y + dy, r, 0, Math.PI * 2); }
-    };
-    c.globalAlpha = 0.16 * alpha; c.fillStyle = INK; blob(f.puffs[0] ? f.puffs[0].r * 0.22 : 4, 1); c.fill();      // (its shade under it)
-    c.globalAlpha = 0.95 * alpha; c.fillStyle = '#FFFFFF'; blob(0, 1); c.fill();
+    // each puff a soft white light with no edge, so the figure is wisps half seen through
+    for (const p of shapes) {
+        if (p.a < 0.02) continue;
+        const r = p.r * 1.6, g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+        g.addColorStop(0, 'rgba(255,255,255,0.55)'); g.addColorStop(0.5, 'rgba(255,255,255,0.3)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+        c.globalAlpha = p.a * alpha; c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, r, 0, Math.PI * 2); c.fill();
+    }
     c.restore();
 }
 // where the butterfly is, `t` s into its flight: coming down to his head fluttering, settled on it, and flying off
