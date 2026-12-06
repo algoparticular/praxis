@@ -625,12 +625,12 @@ function nightSecrets(dt, seated) {
     const before = state.starT ?? 0;
     state.starT = starry ? before + dt : 0;
     // (once a sitting, a while into it: whether the sky shows its figure this time)
-    if (starry && before <= CONSTELLATION_AFTER && state.starT > CONSTELLATION_AFTER && !figureShown && Math.random() < CONSTELLATION_ODDS) {
-        figureShown = true; state.lookUp = true;
+    if (starry && before <= CONSTELLATION_AFTER && state.starT > CONSTELLATION_AFTER && !figureShown && !state.lookUp && Math.random() < CONSTELLATION_ODDS) {
+        figureShown = true; state.lookUp = true; state.lookBy = 'stars';
     }
-    if (!starry || dark < 0.45) state.lookUp = false;
+    if (state.lookBy === 'stars' && (!starry || dark < 0.45)) state.lookUp = false;
     state.look = Math.max(0, Math.min(1, (state.look ?? 0) + (state.lookUp ? dt : -dt) / LOOK_TIME));
-    if (state.lookUp && !state.figure && state.look >= 1 && stars) {
+    if (state.lookUp && state.lookBy === 'stars' && !state.figure && state.look >= 1 && stars) {
         const card = world.placeCard(state.x, state.d) ?? world.zoneCard();
         stars.constellation(constellationFigure(card), { color: RULITO_COLOURS[card] ?? RULITO_COLOURS[15] });
         state.figure = setTimeout(() => { if (state.figure) play('star'); }, CONSTELLATION_TIME * 1000);
@@ -644,6 +644,156 @@ function nightSecrets(dt, seated) {
         if (state.shootT > SHOOT_EVERY) { state.shootT = 0; if (Math.random() < SHOOT_ODDS) stars?.shoot(true); }
     } else state.shootT = 0;
     if (!ui.sitting) state.starGiven = false;
+}
+
+// The secrets of the day, the night's mirror (December 2026: the world's day is the person's own, so whoever only comes
+// by day may never see its night):
+// - sitting in lotus by day a while (CONSTELLATION_AFTER s), now and then (CONSTELLATION_ODDS, at most once a visit)
+//   the camera looks up as by night and the clouds come together into the figure of the world's card (the same figure
+//   as its constellation, constellations.js, made of puffs of white cloud, `cloudFigure`); whole, it strums the chord,
+//   drifts slowly, and comes apart when he gets up or the evening comes (CLOUD_GATHER, CLOUD_PART s);
+// - sitting by day, now and then (BUTTERFLY_EVERY s, BUTTERFLY_ODDS) one of the world's butterflies of light comes down
+//   and settles on his head, breathes with him a while (BUTTERFLY_STAY s) and, flying off, leaves a seed of light at
+//   his feet (STAR_SEED, as the shooting star's), once each time he sits; getting up, it flies off with nothing
+const BUTTERFLY_EVERY = 18, BUTTERFLY_ODDS = 0.45, BUTTERFLY_STAY = 5, BUTTERFLY_IN = 4, BUTTERFLY_OUT = 3;
+const CLOUD_GATHER = 4.5, CLOUD_PART = 2.5;
+let cloudShown = false;        // (a figure of clouds already seen on this visit)
+function cloudFigure(card) {
+    const strokes = CONSTELLATIONS[card] ?? CONSTELLATIONS[8];
+    const top = Math.max(92, view.top + 40), bottom = Math.min(horizon() * view.k, sidCrown.y) - 24;
+    const size = Math.max(120, Math.min(bottom - top, view.w - 64, FIGURE_MOST));
+    const cx = Math.max(size / 2 + 24, Math.min(view.w - size / 2 - 24, sidOnScreen.x)), cy = top + Math.max(0, bottom - top) / 2;
+    const puffs = [], gap = size * 0.075, puff = (x, y, r) => puffs.push({
+        x, y, r, ph: Math.random() * 6.3, delay: Math.random() * 1.6,
+        from: { x: Math.random() * view.w, y: top + Math.random() * Math.max(40, bottom - top) },
+    });
+    for (const { points, closed } of place(strokes, cx, cy, size)) {
+        if (points.length === 1) { puff(points[0][0], points[0][1], size * 0.09); continue; }
+        const path = closed ? [...points, points[0]] : points;
+        for (let i = 1; i < path.length; i++) {
+            const [ax, ay] = path[i - 1], [bx, by] = path[i], n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / gap));
+            for (let k = i === 1 ? 0 : 1; k <= n; k++) puff(ax + (bx - ax) * k / n, ay + (by - ay) * k / n, size * (0.05 + Math.random() * 0.03));
+        }
+    }
+    return { puffs, cx, cy, t: 0, part: 0, rang: false };
+}
+function drawCloudFigure(c) {
+    const f = state.cloud;
+    if (!f) return;
+    const ease = (u) => u * u * (3 - 2 * u), apart = ease(Math.min(1, f.part / CLOUD_PART)), drift = f.t * 4;
+    const shapes = f.puffs.map((p) => {
+        const u = Math.max(0, Math.min(1, (f.t - p.delay) / (CLOUD_GATHER - 1.6))), e = ease(u);
+        let x = p.from.x + (p.x - p.from.x) * e + drift, y = p.from.y + (p.y - p.from.y) * e;
+        x += (x - f.cx) * apart * 0.5; y += (y - f.cy) * apart * 0.3 - apart * 20;
+        return { x, y, r: p.r * (0.45 + 0.55 * e) * (1 + 0.05 * Math.sin(f.t * 0.8 + p.ph)) * (1 - 0.4 * apart), a: Math.min(1, u * 3) };
+    });
+    const alpha = 1 - apart;
+    if (alpha <= 0) return;
+    c.save();
+    c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    const blob = (dy, grow) => {
+        c.beginPath();
+        for (const p of shapes) if (p.a > 0.05) { const r = p.r * grow * p.a; c.moveTo(p.x + r, p.y + dy); c.arc(p.x, p.y + dy, r, 0, Math.PI * 2); }
+    };
+    c.globalAlpha = 0.16 * alpha; c.fillStyle = INK; blob(f.puffs[0] ? f.puffs[0].r * 0.22 : 4, 1); c.fill();      // (its shade under it)
+    c.globalAlpha = 0.95 * alpha; c.fillStyle = '#FFFFFF'; blob(0, 1); c.fill();
+    c.restore();
+}
+// where the butterfly is, `t` s into its flight: coming down to his head fluttering, settled on it, and flying off
+function butterflyAt(b, t) {
+    const head = { x: sidCrown.x, y: sidCrown.y - 4 };
+    if (t < BUTTERFLY_IN) {
+        const u = t / BUTTERFLY_IN, e = 1 - (1 - u) ** 3, from = { x: b.side < 0 ? -40 : view.w + 40, y: Math.max(60, horizon() * view.k * 0.3) };
+        return { x: from.x + (head.x - from.x) * e + Math.sin(t * 1.4 + b.ph) * 60 * (1 - e),
+            y: from.y + (head.y - from.y) * e - Math.sin(t * 2.1 + b.ph) * 40 * (1 - e) - Math.abs(Math.sin(t * 8.5)) * 10 * (1 - e) };
+    }
+    if (t < BUTTERFLY_IN + b.stay) return head;
+    const u = (t - BUTTERFLY_IN - b.stay) / BUTTERFLY_OUT, e = u * u;
+    return { x: head.x - b.side * (e * view.w * 0.7 + Math.sin(u * 7 + b.ph) * 30), y: head.y - e * view.h * 0.6 - Math.abs(Math.sin(t * 8.5)) * 10 };
+}
+function drawButterfly(c) {
+    const b = state.butterfly;
+    if (!b) return;
+    const r = Math.max(5, 13 * sowAt.size), rgb = b.rgb, landed = b.t >= BUTTERFLY_IN && b.t < BUTTERFLY_IN + b.stay;
+    const dot = (x, y, rr, a) => {
+        const g = c.createRadialGradient(x, y, 0, x, y, rr * 5);
+        g.addColorStop(0, `rgba(${rgb},${0.45 * a})`); g.addColorStop(1, `rgba(${rgb},0)`);
+        c.fillStyle = g; c.beginPath(); c.arc(x, y, rr * 5, 0, Math.PI * 2); c.fill();
+        c.fillStyle = `rgba(${rgb},${a})`; c.beginPath(); c.arc(x, y, rr, 0, Math.PI * 2); c.fill();
+        c.fillStyle = `rgba(255,255,250,${0.85 * a})`; c.beginPath(); c.arc(x, y, rr * 0.45, 0, Math.PI * 2); c.fill();
+    };
+    const fade = Math.min(1, b.t * 2, Math.max(0, BUTTERFLY_IN + b.stay + BUTTERFLY_OUT - b.t) * 2);
+    c.save();
+    c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    if (!landed) for (let k = 4; k >= 1; k--) { const p = butterflyAt(b, b.t - k * 0.09); dot(p.x, p.y, r * 0.6, 0.35 * (1 - k / 5) * fade); }
+    const p = butterflyAt(b, b.t);
+    // its two wings, beating fast as it flies and slow, with his breath, as it rests on him
+    const beat = landed ? 0.35 + 0.5 * breathAt(b.t) : Math.abs(Math.sin(b.t * 9));
+    c.fillStyle = `rgba(${rgb},${0.55 * fade})`;
+    for (const s of [-1, 1]) { c.beginPath(); c.ellipse(p.x + s * r * 1.3 * beat, p.y - r * 0.4, r * 1.3 * beat + 0.5, r * 1.5, s * 0.5, 0, Math.PI * 2); c.fill(); }
+    dot(p.x, p.y, r, fade);
+    c.restore();
+}
+function sendButterfly() {
+    const hex = RULITO_COLOURS[world.zoneCard()] ?? RULITO_COLOURS[15];
+    const rgb = hexRgb(hex).split(',').map((v) => Math.round(Number(v) * 0.45 + 255 * 0.55)).join(',');
+    state.butterfly = { t: 0, side: Math.random() < 0.5 ? -1 : 1, ph: Math.random() * 6.3, rgb, stay: BUTTERFLY_STAY, gives: true, landed: false };
+    state.dayGiven = true;
+}
+function daySecrets(dt, seated) {
+    const bright = 1 - world.night();
+    const sunny = seated && bright > 0.6 && portal.card == null && !ui.guide;
+    const before = state.dayT ?? 0;
+    state.dayT = sunny ? before + dt : 0;
+    // the clouds' figure: once a visit, a while into a sitting
+    if (sunny && before <= CONSTELLATION_AFTER && state.dayT > CONSTELLATION_AFTER && !cloudShown && !state.lookUp && Math.random() < CONSTELLATION_ODDS) {
+        cloudShown = true; state.lookUp = true; state.lookBy = 'clouds';
+    }
+    if (state.lookBy === 'clouds' && (!sunny || bright < 0.55)) state.lookUp = false;
+    if (state.lookUp && state.lookBy === 'clouds' && !state.cloud && (state.look ?? 0) >= 1) {
+        const card = world.placeCard(state.x, state.d) ?? world.zoneCard();
+        state.cloud = cloudFigure(card);
+        learn('clouds');
+        visit?.secret('clouds', { card_id: card });
+    }
+    if (state.cloud) {
+        const f = state.cloud;
+        f.t += dt;
+        if (!state.lookUp || state.lookBy !== 'clouds') f.part += dt;
+        if (f.part > CLOUD_PART) state.cloud = null;
+        else if (!f.rang && !f.part && f.t > CLOUD_GATHER) { f.rang = true; play('star'); }
+    }
+    // the butterfly: once a sitting
+    const b = state.butterfly;
+    if (!b) {
+        if (sunny && !state.dayGiven) {
+            state.flyT = (state.flyT ?? 0) + dt;
+            if (state.flyT > BUTTERFLY_EVERY) {
+                state.flyT = 0;
+                if (Math.random() < BUTTERFLY_ODDS) sendButterfly();
+            }
+        } else state.flyT = 0;
+    } else {
+        b.t += dt;
+        // (he got up, or a card opened, before it left: it flies off now, with nothing)
+        if ((!ui.sitting || portal.card != null || ui.guide) && b.t < BUTTERFLY_IN + b.stay) {
+            b.gives = false;
+            const p = butterflyAt(b, b.t);
+            Object.assign(b, { t: BUTTERFLY_IN, stay: 0 });
+            b.side = p.x < view.w / 2 ? 1 : -1;
+        }
+        if (!b.landed && b.t >= BUTTERFLY_IN && b.stay > 0) { b.landed = true; play('tap'); }
+        if (b.gives && b.t >= BUTTERFLY_IN + b.stay) {
+            b.gives = false;
+            state.planted = true;          // (it is not planted where it fell: it is kept, as the shooting star's)
+            visit?.secret('butterfly_seed');
+            learn('butterflySeed');
+            const from = { x: sidCrown.x, y: sidCrown.y }, feet = toScreen(state.x, state.d - 60);
+            fly(from, feet, STAR_LIGHT, () => { burstAt(feet, `rgb(${STAR_LIGHT.join(',')})`); addSeed(STAR_SEED, feet, STAR_LIGHT); }, 1300);
+        }
+        if (b.t > BUTTERFLY_IN + b.stay + BUTTERFLY_OUT) state.butterfly = null;
+    }
+    if (!ui.sitting) state.dayGiven = false;
 }
 // a near shooting star while he sits by night: a seed of light falls from it to his feet, and from there to the seed
 function starFell() {
@@ -1750,6 +1900,7 @@ function update(dt, now) {
     const zone = world.zoneCard();
     if (zone !== state.zone) { state.zone = zone; setCardChord(chordFor(zone)); visit?.zone(zone); }
     think(dt);
+    daySecrets(dt, seated && samas.phase === 'off');
     nightSecrets(dt, seated && samas.phase === 'off');
     callNotebook(dt);
     lookAt();
@@ -2024,6 +2175,7 @@ function draw() {
 
     // The floor, back to the horizon, and him on it at his depth (smaller and nearer the middle the farther back)
     world.drawSky(c, { width: W, cam: state.cam, d: playingSamas() ? samas.d : state.d }, Math.max(view.top, SKY_CLEAR) / view.k, horizon());   // (the sun's way and the clouds in the sky below the strip under the clock; the sky's colour up to the top)
+    drawCloudFigure(c);                                       // (the day's secret: the clouds that come together into a figure)
     // the zone's colours: his line and body, the colour under the starry night, and the header's icons cream by night
     INK = world.ink(); FILL = world.white();
     const dark = world.night(), under = world.nightColour();
@@ -2256,6 +2408,7 @@ function draw() {
     drawSamasLight(c);
     drawWisdom(c);
     if (state.sowing && state.sowing.t >= SOW.fly && !still) drawSowing(c, state.sowing, toScreen(state.sowing.x, state.sowing.d));
+    drawButterfly(c);
 }
 
 // Pañña's thread: sitting in lotus at its place, a thread of golden dots comes down from the sun (by night the moon)
@@ -2354,7 +2507,7 @@ function loop(now) {
 }
 
 // (for trying him out from the browser's console)
-if (typeof window !== 'undefined') window.__sid = { bloom, samas, story, overture, openStory, readFragment, note, state, springs, hands, ui, world, walkTo, sit, memory, portal, portalWon, closePortal, toScreen, meditate, shoot: () => stars?.shoot(true), freeSky: () => freeSky(92, Math.min(horizon() * view.k, sidCrown.y) - 24), figure: (card) => { state.lookUp = true; state.look = 1; clearTimeout(state.figure); state.figure = setTimeout(() => {}, 1e9); requestAnimationFrame(() => requestAnimationFrame(() => stars?.constellation(constellationFigure(card), { color: RULITO_COLOURS[card] }))); } };
+if (typeof window !== 'undefined') window.__sid = { bloom, samas, story, overture, openStory, readFragment, note, state, springs, hands, ui, world, walkTo, sit, memory, portal, portalWon, closePortal, toScreen, meditate, shoot: () => stars?.shoot(true), freeSky: () => freeSky(92, Math.min(horizon() * view.k, sidCrown.y) - 24), clouds: (card) => { state.lookUp = true; state.lookBy = 'clouds'; state.look = 1; state.cloud = cloudFigure(card ?? world.zoneCard()); }, butterfly: sendButterfly, figure: (card) => { state.lookUp = true; state.look = 1; clearTimeout(state.figure); state.figure = setTimeout(() => {}, 1e9); requestAnimationFrame(() => requestAnimationFrame(() => stars?.constellation(constellationFigure(card), { color: RULITO_COLOURS[card] }))); } };
 
 onMounted(() => {
     document.body.classList.add('lab-page');
