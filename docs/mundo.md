@@ -139,6 +139,15 @@ Hoy se llega solo desde el laberinto del footer de Inicio y del menú: está esc
 | **En el hero** | La primera pantalla ya es Sid en su mundo; el oráculo viene después | Lo más visible; si el mundo es el juego, es lo que se ve primero | Cambia qué es Anima para quien llega (hoy, un oráculo); es la decisión más grande y la más cara de deshacer |
 | **Seguir en el footer, por ahora** | Como hoy, midiendo primero | No compromete nada mientras el mundo todavía no sabe qué es | Sigue escondido |
 
+### Impacto visual: la obertura y el acorde (pendiente, 6/12/2026)
+
+A la obertura y al acorde del lugar les falta impacto visual. Dos referencias para sus transiciones, guardadas en `docs/referencias/`:
+
+- `aberracion-ondas.webp`: anillos de agua que se abren desde un centro naranja, sobre un fondo desenfocado de rosa a azul, con aberración cromática (cada canal de color corrido, así los bordes se separan en rosa, naranja y azul).
+- `aberracion-cinta.webp`: una cinta hecha de cientos de líneas finas que se curva sobre negro, con un degradé de naranja a violeta y azul, como el brillo de una pompa de jabón.
+
+Las dos se pueden hacer en código con shaders de WebGL (onda que desplaza lo de atrás y lee cada canal con otro corrimiento; líneas finas sobre una superficie curva con un degradé espectral), y animadas. Hoy la aberración cromática solo está en Sid flotando en Vipassana. Falta decidir en qué momento de la obertura y del acorde entran.
+
 ### El herbario: repensarlo y redibujarlo
 
 **Lo que hay hoy.** 11 plantas de 7 cartas (`src/lab/herbarium.js`, y en `SEED_PLANTS` de `sidWorld.js` lo que da cada semilla), todas recortadas de las capas de las escenas, ninguna dibujada para el herbario:
