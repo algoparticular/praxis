@@ -2505,7 +2505,7 @@ function draw() {
 // the world three more times: red, green and blue each taken from it at half its size (so it blurs a little too) and
 // put back scaled about his heart, red a little more than green and green than blue, so he stays sharp and the edges
 // split most.
-const SPLIT = { sit: { dur: 2.6, most: 1 }, rise: { dur: 1.3, most: 0.6 }, scale: 0.022 };
+const SPLIT = { sit: { dur: 3, most: 1 }, rise: { dur: 1.8, most: 0.6 }, scale: 0.022 };
 let splitCanvases = null;
 function splitWorld(el) {
     const S = state.split;
