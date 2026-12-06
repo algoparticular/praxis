@@ -15,8 +15,9 @@ import { WORLD_RESUME } from '../composables/worldResume.js';
 import { THOUGHTS, SPEAKS } from './thoughts.js';
 import { FRAGMENTS, PARAGRAPHS } from './story.js';
 import { HERBARIUM, kindOf } from './herbarium.js';
-import { CONSTELLATIONS } from './constellations.js';
+import { CONSTELLATIONS, CLOUD_FIGURES } from './constellations.js';
 import { BEINGS, beingOfCritter, chordBeings, chordInfo, figure } from './score.js';
+import { loadShape } from './beingShapes.js';
 import Overture from './Overture.vue';
 import Rulito from '../components/Rulito.vue';
 import SidHead from './house/SidHead.vue';
@@ -73,7 +74,7 @@ function learn(what) {
 // is also how it is played. Opening the first visit, where it all comes from (everything started from a particle,
 // docs/mundo.md); with the first seed in the button, what to do with it
 const STORY = {
-    intro: { es: 'Todo partió de una partícula.', en: 'Everything began with a particle.' },
+    intro: { es: 'Y de una partícula, un mundo.', en: 'And from a particle, a world.' },
     seed: { es: 'Lo que se siembra en calma, florece.', en: 'What is sown in calm, blooms.' },
 };
 const STORY_SHOW = 6500;
@@ -616,8 +617,12 @@ function freeSky(top, bottom) {
     }
     return best && { size: best.n * SKY_CELL, x: best.x, y: best.y };
 }
+// (each figure fills its box the same, its longer side `size`, centred on its middle: all the same size)
 function place(strokes, cx, cy, size) {
-    return strokes.map(({ points, closed }) => ({ closed, points: points.map(([x, y]) => [cx + x * size / 2, cy + y * size / 2]) }));
+    const all = strokes.flatMap((s) => s.points), xs = all.map(([x]) => x), ys = all.map(([, y]) => y);
+    const mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const k = size / Math.max(0.2, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    return strokes.map(({ points, closed, thick }) => ({ closed, thick, points: points.map(([x, y]) => [cx + (x - mx) * k, cy + (y - my) * k]) }));
 }
 function nightSecrets(dt, seated) {
     const dark = world.night();
@@ -659,22 +664,63 @@ const BUTTERFLY_EVERY = 18, BUTTERFLY_ODDS = 0.45, BUTTERFLY_STAY = 5, BUTTERFLY
 // (soft: a few wisps that gather slowly, small and half seen through, as a shape one finds in the clouds, not a drawing)
 const CLOUD_GATHER = 10, CLOUD_PART = 6, CLOUD_MOST = 190;
 let cloudShown = false;        // (a figure of clouds already seen on this visit)
-function cloudFigure(card) {
-    const strokes = CONSTELLATIONS[card] ?? CONSTELLATIONS[8];
+// By day the clouds take a figure of the world's place, never its constellation (CLOUD_FIGURES in constellations.js);
+// Hogar's is her tree, Sporá, its line read from Juan's drawing (CLOUD_BEING; the same drawing the overture gathers,
+// beingShapes.js) and drawn in puffs; a world with none (those resting) takes its constellation's figure. Every figure is as big (its longer side `size`), and it
+// stands in the stretch of sky farthest from the sun, so it never covers it
+const CLOUD_BEING = { 25: 'spora' };
+const beingClouds = new Map();          // (each being's silhouette, read once: a promise of its points)
+function beingCloud(card) {
+    const b = BEINGS.find((x) => x.id === CLOUD_BEING[card]);
+    if (!b) return null;
+    if (!beingClouds.has(b.id)) beingClouds.set(b.id, loadShape(b, 240).catch(() => null));
+    return beingClouds.get(b.id);
+}
+// where it stands: the candidate farthest from the sun, keeping clear of the header and of his head
+function cloudBox() {
     const top = Math.max(92, view.top + 40), bottom = Math.min(horizon() * view.k, sidCrown.y) - 24;
     const size = Math.max(110, Math.min((bottom - top) * 0.7, view.w * 0.5, CLOUD_MOST));
-    const cx = Math.max(size / 2 + 24, Math.min(view.w - size / 2 - 24, sidOnScreen.x)), cy = top + Math.max(0, bottom - top) / 2;
+    const sky = world.skyLight(), sun = sky && { x: sky.x * view.k, y: sky.y * view.k };
+    const xs = [size / 2 + 32, view.w / 2, view.w - size / 2 - 32], ys = [top + size / 2, Math.max(top + size / 2, bottom - size / 2)];
+    let best = { x: Math.max(size / 2 + 24, Math.min(view.w - size / 2 - 24, sidOnScreen.x)), y: (top + bottom) / 2, far: -1 };
+    if (sun) for (const x of xs) for (const y of ys) {
+        const far = Math.hypot(x - sun.x, y - sun.y) - Math.abs(x - sidOnScreen.x) * 0.05;
+        if (far > best.far) best = { x, y, far };
+    }
+    return { size, cx: best.x, cy: best.y, top, bottom };
+}
+// its drawing's line in puffs of cloud: the line's pixels on a grid (CLOUD_CELL of its size a cell), a puff on every
+// cell the line goes through, so it reads as his drawing done in cloud, eyes and all, not as a blob
+const CLOUD_CELL = 1 / 30;
+function cloudPuffs(points, { size, cx, cy }) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const [x, y] of points) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const k = size / Math.max(1, x1 - x0, y1 - y0), g = size * CLOUD_CELL, seen = new Set(), puffs = [];
+    const ox = cx - ((x1 - x0) * k) / 2, oy = cy - ((y1 - y0) * k) / 2;
+    for (const [px, py] of points) {
+        const i = Math.floor((px - x0) * k / g), j = Math.floor((py - y0) * k / g), key = i * 4096 + j;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const x = ox + (i + 0.5) * g, y = oy + (j + 0.5) * g;
+        puffs.push({ x, y, r: g * (0.75 + Math.random() * 0.35), ph: Math.random() * 6.3, delay: Math.random() * 3,
+            from: { x: x + (Math.random() - 0.5) * size * 1.2, y: y + (Math.random() - 0.5) * size * 0.5 } });
+    }
+    return puffs;
+}
+function cloudFigure(card, points = null) {
+    const box = cloudBox(), { size, cx, cy } = box;
     const puffs = [], gap = size * 0.07, puff = (x, y, r) => puffs.push({
         x, y, r, ph: Math.random() * 6.3, delay: Math.random() * 3,
         // (each comes from a little way off, drifting in, not from across the sky)
         from: { x: x + (Math.random() - 0.5) * size * 1.2, y: y + (Math.random() - 0.5) * size * 0.5 },
     });
-    for (const { points, closed } of place(strokes, cx, cy, size)) {
-        if (points.length === 1) { puff(points[0][0], points[0][1], size * 0.08); continue; }
-        const path = closed ? [...points, points[0]] : points;
+    if (points?.length) puffs.push(...cloudPuffs(points, box));
+    else for (const { points: line, closed, thick = 1 } of place(CLOUD_FIGURES[card] ?? CONSTELLATIONS[card] ?? CONSTELLATIONS[8], cx, cy, size)) {
+        if (line.length === 1) { puff(line[0][0], line[0][1], size * 0.08); continue; }
+        const path = closed ? [...line, line[0]] : line;
         for (let i = 1; i < path.length; i++) {
             const [ax, ay] = path[i - 1], [bx, by] = path[i], n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / gap));
-            for (let k = i === 1 ? 0 : 1; k <= n; k++) puff(ax + (bx - ax) * k / n, ay + (by - ay) * k / n, size * (0.05 + Math.random() * 0.025));
+            for (let k = i === 1 ? 0 : 1; k <= n; k++) puff(ax + (bx - ax) * k / n, ay + (by - ay) * k / n, size * (0.05 + Math.random() * 0.025) * thick);
         }
     }
     return { puffs, cx, cy, t: 0, part: 0, rang: false };
@@ -758,11 +804,16 @@ function daySecrets(dt, seated) {
     // the clouds' figure: once a visit, a while into a sitting
     if (sunny && before <= CONSTELLATION_AFTER && state.dayT > CONSTELLATION_AFTER && !cloudShown && !state.lookUp && Math.random() < CONSTELLATION_ODDS) {
         cloudShown = true; state.lookUp = true; state.lookBy = 'clouds';
+        const card = world.placeCard(state.x, state.d) ?? world.zoneCard();
+        state.cloudOf = { card, points: undefined };
+        const shape = beingCloud(card);
+        if (shape) shape.then((points) => { if (state.cloudOf?.card === card) state.cloudOf.points = points; });
+        else state.cloudOf.points = null;
     }
     if (state.lookBy === 'clouds' && (!sunny || bright < 0.55)) state.lookUp = false;
-    if (state.lookUp && state.lookBy === 'clouds' && !state.cloud && (state.look ?? 0) >= 1) {
-        const card = world.placeCard(state.x, state.d) ?? world.zoneCard();
-        state.cloud = cloudFigure(card);
+    if (state.lookUp && state.lookBy === 'clouds' && !state.cloud && (state.look ?? 0) >= 1 && state.cloudOf && state.cloudOf.points !== undefined) {
+        const { card, points } = state.cloudOf;
+        state.cloud = cloudFigure(card, points);
         learn('clouds');
         visit?.secret('clouds', { card_id: card });
     }
@@ -2517,7 +2568,7 @@ function loop(now) {
 }
 
 // (for trying him out from the browser's console)
-if (typeof window !== 'undefined') window.__sid = { bloom, samas, story, overture, openStory, readFragment, note, state, springs, hands, ui, world, walkTo, sit, memory, portal, portalWon, closePortal, toScreen, meditate, shoot: () => stars?.shoot(true), freeSky: () => freeSky(92, Math.min(horizon() * view.k, sidCrown.y) - 24), clouds: (card) => { state.lookUp = true; state.lookBy = 'clouds'; state.look = 1; state.cloud = cloudFigure(card ?? world.zoneCard()); }, butterfly: sendButterfly, figure: (card) => { state.lookUp = true; state.look = 1; clearTimeout(state.figure); state.figure = setTimeout(() => {}, 1e9); requestAnimationFrame(() => requestAnimationFrame(() => stars?.constellation(constellationFigure(card), { color: RULITO_COLOURS[card] }))); } };
+if (typeof window !== 'undefined') window.__sid = { bloom, samas, story, overture, openStory, readFragment, note, state, springs, hands, ui, world, walkTo, sit, memory, portal, portalWon, closePortal, toScreen, meditate, shoot: () => stars?.shoot(true), freeSky: () => freeSky(92, Math.min(horizon() * view.k, sidCrown.y) - 24), clouds: (card = world.zoneCard()) => { state.lookUp = true; state.lookBy = 'clouds'; state.cloud = null; state.cloudOf = { card, points: undefined }; const shape = beingCloud(card); if (shape) shape.then((points) => { state.cloudOf.points = points; }); else state.cloudOf.points = null; }, butterfly: sendButterfly, figure: (card) => { state.lookUp = true; state.look = 1; clearTimeout(state.figure); state.figure = setTimeout(() => {}, 1e9); requestAnimationFrame(() => requestAnimationFrame(() => stars?.constellation(constellationFigure(card), { color: RULITO_COLOURS[card] }))); } };
 
 onMounted(() => {
     document.body.classList.add('lab-page');
