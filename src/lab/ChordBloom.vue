@@ -169,7 +169,7 @@ const SHELLS = voices.map(() => [1, 2, 3].map((j) => ({ r: 4 + 6 * j, w: (2.4 / 
 
 // ---- the hands (Whitney) and the threads between the atoms whose hands meet ----
 const centres = voices.map(() => ({ x: 0, y: 0, u: 0, formed: 0, colour: CREAM }));
-const frame = { s: -1, open: 0, move: 0, L: null };
+const frame = { s: -1, open: 0, move: 0, L: null, cx: 0, cy: 0 };
 const TRAIL = 14, THREAD = 22, PAIRS = (N * (N - 1)) / 2;
 const HAND_COUNT = N * TRAIL + PAIRS * THREAD;
 let met = 0, meetAt = -1e9;
@@ -220,7 +220,7 @@ function hands(t, data) {
     const from = resolved ? RESOLVED_AT : HANDS_AT, every = ((resolved ? RATIOS[''] : KIND).meet / TURN) * 1000;
     const n = s < from ? 0 : Math.floor((s - from) / every) + (resolved ? 1 : 0);
     if (n !== met) {
-        if (n > met && shown > 0.5 && (!dominant || resolved)) { field?.boost(M, 0.6); field?.boost(H, 1); field?.boost(G, 0.5); meetAt = s; play('star'); }
+        if (n > met && shown > 0.5 && (!dominant || resolved)) { field?.boost(M, 0.6); field?.boost(H, 1); field?.boost(G, 0.5); field?.aberrate(9, frame.cx, frame.cy, { decay: 2.5 }); meetAt = s; play('star'); }
         met = n;
     }
 }
@@ -328,6 +328,10 @@ function startMotes() {
             const colour = V.toN != null ? mix(tintOf(V), TINTS[V.toN], move) : tintOf(V);
             Object.assign(centres[v], { x: ax, y: ay, u, formed, colour, bx, by, mx, my, sx: spot.x, sy: spot.y });
         }
+        frame.cx = centres.reduce((sum, C) => sum + C.sx, 0) / N;
+        frame.cy = centres.reduce((sum, C) => sum + C.sy, 0) / N;
+        // the tension, seen: the colours of the chord slip apart and shake, more and more, until it resolves
+        if (dominant && s >= TENSE_AT && s < MOVE_AT) field?.aberrate(16 * tension, frame.cx, frame.cy, { tremble: tension });
         for (let i = 0; i < motes.length; i++) {
             const m = motes[i], V = voices[m.v];
             if (s < 0) { data.alphas[i] = 0; data.positions[i * 3] = hx; data.positions[i * 3 + 1] = hy; continue; }
@@ -395,6 +399,7 @@ function startMotes() {
         }
     };
     field = startStardust(canvas.value, {
+        waves: true,
         groups: [
             // (under the motes and the hands, so the halos light them from behind)
             { look: 'soft', dynamic: { count: GLOW_COUNT, update: glows }, drift: 0, jitter: 0, twinkle: 0, reach: 0, parallax: 0 },
@@ -410,11 +415,31 @@ onMounted(() => {
     begun = performance.now();
     play('sprout');
     // each note sounds as its atom lands, from the root up
-    voices.forEach((v, i) => after(NOTE(i), () => { play('garden', { midi: v.midi, level: 0.9 }); field?.boost(M, 0.35); }));
+    // (and a drop on water where it lands, its rings in its colour: docs/referencias/aberracion-ondas.webp)
+    voices.forEach((v, i) => after(NOTE(i), () => {
+        play('garden', { midi: v.midi, level: 0.9 }); field?.boost(M, 0.35);
+        const C = centres[i];
+        field?.ripple(C.sx, C.sy, { colour: C.colour, strength: 1, speed: 260, length: 20, life: 1.8 });
+        field?.aberrate(5, C.sx, C.sy, { decay: 3 });
+    }));
     if (dominant) {
         after(RESOLVE_AT, () => play('resolve'));
-        after(MOVE_AT, () => field?.boost(M, 0.8));
-    } else after(OPEN_AT, () => { play(KIND.open > 0 ? 'converge' : 'inhale'); field?.boost(M, 0.8); });
+        // resolved: the colours come together at once, and a wave goes out of it
+        after(MOVE_AT, () => {
+            field?.boost(M, 0.8);
+            field?.aberrate(16, frame.cx, frame.cy, { decay: 9 });
+            field?.ripple(frame.cx, frame.cy, { strength: 1.3, speed: 420, length: 30, life: 2.2 });
+        });
+    } else {
+        after(OPEN_AT, () => {
+            play(KIND.open > 0 ? 'converge' : 'inhale'); field?.boost(M, 0.8);
+            // (it opens: a wave out of it; it draws in: its colours slip apart a moment, inwards)
+            if (KIND.open > 0) field?.ripple(frame.cx, frame.cy, { strength: 1.1, speed: 380, length: 30, life: 2.2 });
+            else field?.aberrate(8, frame.cx, frame.cy, { decay: 1.5 });
+        });
+    }
+    // home in his heart: a last wave out of it, in the root's colour
+    after(LAST, () => { const L = frame.L; if (L) field?.ripple(L.heart.x, L.heart.y, { colour: centres[0].colour, strength: 1.2, speed: 300, length: 24, life: 2 }); });
     after(END, () => emit('done'));
 });
 onBeforeUnmount(() => { timers.forEach(clearTimeout); field?.destroy(); });

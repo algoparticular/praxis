@@ -49,6 +49,17 @@ const hasWebGL = () => {
 // grow(i, amount, x, y): swells group i outwards from the point (x, y), by that fraction of every particle's distance to it.
 // turn(i, degrees, x, y): turns group i about the point (x, y) (before its shift), so it can turn with a layer.
 // fade(i, amount): group i at that fraction (0..1) of its opacity, to light a group up or put it out.
+// With { waves: true } (not with a stage) the field can also ripple and split its colours, as light seen through water
+// or a lens (docs/mundo.md, "Impacto visual"; the reference docs/referencias/aberracion-ondas.webp): while a wave or a
+// split is on, the particles are drawn into a picture and that picture onto the canvas through one more pass, which
+// moves what is under a wave and reads red, green and blue each a little apart; when nothing is on it is drawn straight
+// as before, so it costs nothing at rest. Only the particles move apart: the canvas stays transparent, so what is behind
+// it (the navy) stays as it is.
+//   ripple(x, y, { colour, strength, speed, length, life }): a wave going out from (x, y) px, its crest a thin ring of
+//     light in `colour` (0xRRGGBB) with its edges split into colours, that moves what it passes and fades in `life` s
+//   aberrate(amount, x, y, { tremble, decay }): red and blue `amount` px apart (at the screen's edge; less near
+//     (x, y)), out from (x, y); `tremble` 0..1 shakes it, `decay` (per second) lets it settle by itself (0 holds it,
+//     for a caller that sets it every frame)
 // With { stage } (a createLayerStage) the groups are drawn by the stage, among its layers, on its canvas and with its
 // clock: no renderer or loop of their own (`canvas` is then ignored).
 export async function createStardust(canvas, options = {}) {
@@ -240,6 +251,118 @@ export async function createStardust(canvas, options = {}) {
 
     const groups = (options.groups ?? [options]).map(makeGroup);
 
+    // ---- waves and split colours (options.waves): one more pass, only while something is on ----
+    const MAX_WAVES = 8;
+    const waves = [];
+    const lens = { amount: 0, x: 0, y: 0, tremble: 0, decay: 0 };
+    let post = null;
+    const makePost = () => {
+        const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+        const target = new THREE.WebGLRenderTarget(size.x, size.y, { depthBuffer: false });
+        const uniforms = {
+            uScene: { value: target.texture },
+            uRes: shared.uRes,
+            uTime: shared.uTime,
+            uWave: { value: Array.from({ length: MAX_WAVES }, () => new THREE.Vector4()) },
+            uWaveShape: { value: Array.from({ length: MAX_WAVES }, () => new THREE.Vector3()) },
+            uWaveColour: { value: Array.from({ length: MAX_WAVES }, () => new THREE.Vector3()) },
+            uLens: { value: new THREE.Vector4() },
+        };
+        const material = new THREE.ShaderMaterial({
+            uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+            vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+            fragmentShader: `
+                uniform sampler2D uScene;
+                uniform vec2 uRes;
+                uniform float uTime;
+                uniform vec4 uWave[${MAX_WAVES}];         // x, y (px), age (s), strength (0: none)
+                uniform vec3 uWaveShape[${MAX_WAVES}];    // speed (px/s), length (px), life (s)
+                uniform vec3 uWaveColour[${MAX_WAVES}];
+                uniform vec4 uLens;                       // amount (px), x, y (px), tremble
+                varying vec2 vUv;
+                vec4 at(vec2 p) { return texture2D(uScene, vec2(p.x / uRes.x, 1.0 - p.y / uRes.y)); }
+                // a thin bright crest, once a wavelength
+                float crest(float x, float len) { return pow(max(cos(x / len * 6.2832), 0.0), 6.0); }
+                // the split is spectral, as in the reference, not three bare channels: five looks along it, from blue
+                // through violet and the middle to orange and pink, each channel's weights adding up to one, so what
+                // does not move stays its own colour
+                const vec3 S0 = vec3(0.018, 0.075, 0.357), S1 = vec3(0.127, 0.125, 0.286), S2 = vec3(0.127, 0.4, 0.161);
+                const vec3 S3 = vec3(0.364, 0.275, 0.054), S4 = vec3(0.364, 0.125, 0.143);
+                void main() {
+                    vec2 p = vec2(vUv.x, 1.0 - vUv.y) * uRes;
+                    vec2 move = vec2(0.0), split = vec2(0.0);
+                    vec3 light = vec3(0.0);
+                    for (int i = 0; i < ${MAX_WAVES}; i++) {
+                        vec4 W = uWave[i];
+                        if (W.w <= 0.0) continue;
+                        vec3 S = uWaveShape[i];
+                        vec2 d = p - W.xy;
+                        float r = length(d);
+                        vec2 n = d / (r + 0.001);
+                        float x = r - W.z * S.x;
+                        // a packet of rings round the front, fading as it goes and from the middle out
+                        float life = 1.0 - W.z / S.z;
+                        float env = exp(-x * x / (S.y * S.y * 3.0)) * W.w * life * life * smoothstep(0.0, S.y, r);
+                        float w = sin(x / S.y * 6.2832);
+                        move += n * w * env * S.y * 0.22;
+                        split += n * abs(w) * env * 5.0;
+                        // its crest, a ring of light whose warm edge runs ahead and whose blue lags behind
+                        float k = 3.0 * env;
+                        vec3 ring = S0 * crest(x + 2.0 * k, S.y) + S1 * crest(x + k, S.y) + S2 * crest(x, S.y) + S3 * crest(x - k, S.y) + S4 * crest(x - 2.0 * k, S.y);
+                        light += mix(uWaveColour[i], vec3(1.0), 0.35) * env * 0.5 * ring;
+                    }
+                    // the lens: apart out from its middle, more towards the edges; trembling, it shakes
+                    vec2 dl = p - uLens.yz;
+                    float far = length(dl) / max(uRes.x, uRes.y);
+                    float a = uLens.w * (sin(uTime * 31.0) + 0.6 * sin(uTime * 47.0 + 1.3)) * 0.5;
+                    vec2 dir = normalize(dl + vec2(0.001));
+                    dir = vec2(dir.x * cos(a) - dir.y * sin(a), dir.x * sin(a) + dir.y * cos(a));
+                    float amount = uLens.x * (0.25 + 0.75 * min(1.0, far * 1.6)) * (1.0 + 0.35 * uLens.w * sin(uTime * 38.0));
+                    split += dir * amount;
+                    vec2 q = p + move;
+                    vec4 c0 = at(q - split), c1 = at(q - split * 0.5), c2 = at(q), c3 = at(q + split * 0.5), c4 = at(q + split);
+                    vec3 colour = S0 * c0.rgb + S1 * c1.rgb + S2 * c2.rgb + S3 * c3.rgb + S4 * c4.rgb;
+                    float alpha = max(max(colour.r, max(colour.g, colour.b)), (c0.a + c1.a + c2.a + c3.a + c4.a) * 0.2);
+                    colour += light;
+                    alpha = min(1.0, max(alpha, max(light.r, max(light.g, light.b))));
+                    gl_FragColor = vec4(colour, alpha);
+                }`,
+        });
+        const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+        quad.frustumCulled = false;
+        const postScene = new THREE.Scene();
+        postScene.add(quad);
+        return {
+            target, uniforms, postScene,
+            resize() { const sz = renderer.getDrawingBufferSize(new THREE.Vector2()); target.setSize(sz.x, sz.y); },
+            dispose() { target.dispose(); material.dispose(); quad.geometry.dispose(); },
+        };
+    };
+    const rgbOf = (c) => (Array.isArray(c) ? c : hex(c));
+    const stepWaves = (dt) => {
+        for (let i = waves.length - 1; i >= 0; i--) { waves[i].age += dt; if (waves[i].age >= waves[i].life) waves.splice(i, 1); }
+        if (lens.decay > 0) { lens.amount *= Math.exp(-dt * lens.decay); if (lens.amount < 0.05) lens.amount = 0; }
+    };
+    const draw = () => {
+        if (!options.waves || reduced || (!waves.length && lens.amount < 0.05)) { renderer.render(scene, camera); return; }
+        post ??= makePost();
+        const U = post.uniforms;
+        for (let i = 0; i < MAX_WAVES; i++) {
+            const W = waves[i];
+            if (!W) { U.uWave.value[i].w = 0; continue; }
+            U.uWave.value[i].set(W.x, W.y, W.age, W.strength);
+            U.uWaveShape.value[i].set(W.speed, W.length, W.life);
+            U.uWaveColour.value[i].set(...W.colour);
+        }
+        U.uLens.value.set(lens.amount, lens.x, lens.y, lens.tremble);
+        renderer.setRenderTarget(post.target);
+        renderer.clear();
+        renderer.render(scene, camera);
+        renderer.setRenderTarget(null);
+        renderer.render(post.postScene, camera);
+    };
+
+
     const resize = (w, h) => {
         // The layout size, so a canvas inside something that turns (or is scaled) is still measured as it is drawn
         if (!stage) {
@@ -251,6 +374,7 @@ export async function createStardust(canvas, options = {}) {
         width = w;
         height = h;
         renderer?.setSize(width, height, false);
+        post?.resize();
         shared.uRes.value.set(width, height);
         groups.forEach((g) => g.populate());
         groups.forEach((g) => g.frame(0));
@@ -281,6 +405,7 @@ export async function createStardust(canvas, options = {}) {
         window.addEventListener('pointermove', onMove, { passive: true });
         document.addEventListener('pointerleave', onLeave);
     }
+
 
     let raf = 0;
     let visible = true;
@@ -315,8 +440,10 @@ export async function createStardust(canvas, options = {}) {
     const tick = (now) => {
         raf = requestAnimationFrame(tick);
         if (!visible) return;
+        const t0 = last;
         step((now - begin) / 1000);
-        renderer.render(scene, camera);
+        stepWaves(Math.min(0.1, last - t0));
+        draw();
     };
     let visibility = null;
     if (stage) stage.onTick((t) => step(t));
@@ -332,6 +459,14 @@ export async function createStardust(canvas, options = {}) {
         turn(index, degrees, x, y) { groups[index]?.uniforms.uTurn.value.set(degrees * Math.PI / 180, x, y); },
         boost(index, amount) { const g = groups[index]; if (g) g.uniforms.uBoost.value = Math.max(g.uniforms.uBoost.value, amount); },
         fade(index, amount) { const g = groups[index]; if (g) g.uniforms.uOpacity.value = g.opacity * amount; },
+        ripple(x, y, { colour = 0xF7F8F1, strength = 1, speed = 320, length = 26, life = 1.8 } = {}) {
+            if (!options.waves || reduced || stage) return;
+            if (waves.length >= MAX_WAVES) waves.shift();
+            waves.push({ x, y, age: 0, strength, speed, length, life, colour: rgbOf(colour) });
+        },
+        aberrate(amount, x, y, { tremble = 0, decay = 0 } = {}) {
+            Object.assign(lens, { amount: Math.max(0, amount), x, y, tremble, decay });
+        },
         reveal() { if (revealAt === null) revealAt = shared.uTime.value; },
         // How far the particles have faded in (0..1), so a disc under a stippled band can wait for its dots
         get faded() { return shared.uFade.value; },
@@ -342,6 +477,7 @@ export async function createStardust(canvas, options = {}) {
             window.removeEventListener('pointermove', onMove);
             document.removeEventListener('pointerleave', onLeave);
             groups.forEach((g) => g.dispose());
+            post?.dispose();
             renderer?.dispose();
         },
     };
@@ -361,6 +497,8 @@ export function startStardust(canvas, options) {
         grow(index, amount, x, y) { field?.grow(index, amount, x, y); },
         turn(index, degrees, x, y) { field?.turn(index, degrees, x, y); },
         fade(index, amount) { field?.fade(index, amount); },
+        ripple(x, y, wave) { field?.ripple(x, y, wave); },
+        aberrate(amount, x, y, how) { field?.aberrate(amount, x, y, how); },
         reveal() { revealed = true; field?.reveal(); },
         get faded() { return field?.faded ?? 0; },
         destroy() { gone = true; field?.destroy(); },

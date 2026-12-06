@@ -146,7 +146,14 @@ A la obertura y al acorde del lugar les falta impacto visual. Dos referencias pa
 - `aberracion-ondas.webp`: anillos de agua que se abren desde un centro naranja, sobre un fondo desenfocado de rosa a azul, con aberración cromática (cada canal de color corrido, así los bordes se separan en rosa, naranja y azul).
 - `aberracion-cinta.webp`: una cinta hecha de cientos de líneas finas que se curva sobre negro, con un degradé de naranja a violeta y azul, como el brillo de una pompa de jabón.
 
-Las dos se pueden hacer en código con shaders de WebGL (onda que desplaza lo de atrás y lee cada canal con otro corrimiento; líneas finas sobre una superficie curva con un degradé espectral), y animadas. Hoy la aberración cromática solo está en Sid flotando en Vipassana. Falta decidir en qué momento de la obertura y del acorde entran.
+Las dos se pueden hacer en código con shaders de WebGL (onda que desplaza lo de atrás y lee cada canal con otro corrimiento; líneas finas sobre una superficie curva con un degradé espectral), y animadas.
+
+**Las ondas, en prueba (6/12/2026).** `useStardust.js` tiene una pasada más, con `{ waves: true }`: mientras hay una onda o un corrimiento, las partículas se dibujan en una imagen y esa imagen va al lienzo moviendo lo que pasa bajo la onda y abriendo sus colores en un espectro (de azul y violeta a naranja y rosa, no los tres canales pelados, que parecían una falla técnica); sin nada encendido se dibuja directo, sin costo. Solo se corren las partículas: el fondo queda navy. `ripple(x, y, …)` es una onda con su cresta como un anillo de luz de bordes tornasolados; `aberrate(cantidad, x, y, …)`, el corrimiento, que puede temblar o apagarse solo. Dónde entran:
+
+- **Obertura:** al estallar la partícula, un golpe de anillos desde ella y todos los colores corridos, que se calman mientras se abre el universo; cada átomo que llega a su nota, una gota en el agua en su color; los seres del acorde, otra gota cada uno, más fuerte; al llover hacia el mundo, los colores se corren un momento.
+- **Acorde del lugar:** cada nota que llega, una gota en su color; cuando las agujas se encuentran, un pulso de corrimiento; un dominante (Sacca) se ve en tensión: sus colores se separan y tiemblan cada vez más y, al resolver, se juntan de golpe y sale una onda; un acorde mayor, al abrirse, suelta una onda, y uno menor, al recogerse, corre sus colores un momento; al volver a su corazón, una última onda en el color de la fundamental.
+
+Falta probarlas en un teléfono (`/sid?obertura`, `/sid?acorde`, con `?fps`). La cinta queda para después.
 
 ### El herbario: repensarlo y redibujarlo
 
