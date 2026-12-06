@@ -120,8 +120,9 @@ function startMotes() {
         const w = canvas.value?.clientWidth || window.innerWidth, h = canvas.value?.clientHeight || window.innerHeight;
         const s = T.begun == null ? -1 : performance.now() - T.begun;      // (ms since the burst)
         const diag = Math.hypot(w, h) * 0.55, ox = T.from.x, oy = T.from.y;
-        // the colours stay apart from the burst until the notes stand in a row: the shock of the burst settling, a
-        // split held while the atoms wander, less with each note that lands (and a flicker as it does), gone with the last
+        // the one visual gesture of the overture (chromatic aberration: colours apart, out of tune; in focus, in tune): the
+        // colours are thrown apart by the burst and stay apart while the atoms wander, coming into focus a little with
+        // each note that finds its place (a flicker as it lands), sharp once the scale stands in a row
         if (s >= 0 && s < HOLD_SPLIT) {
             const left = 1 - clamp((s - NOTE(0) + 300) / (NOTE(6) - NOTE(0) + 300));
             const landing = BEINGS.reduce((most, b, n) => { const d = s - NOTE(n); return d > 0 ? Math.max(most, Math.exp(-d / 280)) : most; }, 0);
@@ -233,16 +234,6 @@ function pop(n, scale = 1.9) {
     animate(el.querySelector('.ov-note'), { opacity: [0, 1], transform: ['translateY(-6px)', 'none'] }, { duration: 0.7, easing: 'ease-out' });
 }
 
-// a note landing: a drop on water where its atom lands, its rings in its colour (docs/referencias/aberracion-ondas.webp)
-function drop(n, strength = 1) {
-    const w = canvas.value?.clientWidth || window.innerWidth, h = canvas.value?.clientHeight || window.innerHeight;
-    const x = SPOT[n].x * w, y = SPOT[n].y * h;
-    field?.ripple(x, y, { colour: TINTS[n], strength, speed: 240, length: 18, life: 1.8 });
-    // (while the scale forms the split is held by the frame, update(); after, a note's drop flickers it on its own)
-    const s = T.begun == null ? 0 : performance.now() - T.begun;
-    if (s >= HOLD_SPLIT) field?.aberrate(5 * strength, x, y, { decay: 3 });
-}
-
 // A touch on the particle (anywhere): the sound comes on with it, the particle gathers itself and bursts
 function open() {
     if (phase.value !== 'wait') return;
@@ -256,7 +247,7 @@ function open() {
     T.from = box && rootBox ? { x: box.left + box.width / 2 - rootBox.left, y: box.top + box.height / 2 - rootBox.top } : { x: window.innerWidth / 2, y: window.innerHeight / 2 };
     at(still ? 0 : 160, () => {
         T.begun = performance.now(); sound.then((on) => on && ring());
-        // (the burst: a shock of rings out of the particle; its colours thrown apart are held by update() until the scale stands)
+        // (the burst: a shock of rings out of the particle, with the colours it throws apart, update())
         field?.ripple(T.from.x, T.from.y, { colour: 0xFFF6C0, strength: 1.6, speed: 620, length: 46, life: 2.6 });
     });
     at(160 + WORDS1, () => { phase.value = 'seven'; line.value = 1; });
@@ -265,7 +256,6 @@ function open() {
         landed.value = new Set([...landed.value, b.id]);
         play('garden', { midi: b.midi, level: 0.9 });
         nextTick(() => pop(n));
-        drop(n);
     }));
     at(160 + BEINGS_AT, () => { phase.value = 'beings'; line.value = 2; });
     at(160 + CHORD_AT, () => {
@@ -274,14 +264,9 @@ function open() {
         T.chord = new Set(info.notes.map((n) => BEINGS.indexOf(n.being)));
         phase.value = 'chord'; line.value = 3;
         play('star'); field?.boost(0, 0.9); field?.boost(1, 0.5);
-        info.notes.forEach((n, i) => at(400 + i * 260, () => { play('garden', { midi: n.midi, level: 0.8 }); pop(BEINGS.indexOf(n.being), 2.4); drop(BEINGS.indexOf(n.being), 1.3); }));
+        info.notes.forEach((n, i) => at(400 + i * 260, () => { play('garden', { midi: n.midi, level: 0.8 }); pop(BEINGS.indexOf(n.being), 2.4); }));
     });
-    at(160 + OUT_AT, () => {
-        phase.value = 'out';
-        // (the world coming: its colours slip apart as everything rains down into it)
-        const w = canvas.value?.clientWidth || window.innerWidth, h = canvas.value?.clientHeight || window.innerHeight;
-        field?.aberrate(12, w / 2, h * 0.4, { decay: 0.9 });
-    });
+    at(160 + OUT_AT, () => { phase.value = 'out'; });
     at(160 + END, () => finish(false));
 }
 function finish(skipped) {

@@ -1,0 +1,296 @@
+diff --git a/src/composables/useStardust.js b/src/composables/useStardust.js
+index 06733d8..23ee197 100644
+--- a/src/composables/useStardust.js
++++ b/src/composables/useStardust.js
+@@ -40,6 +40,10 @@ const hasWebGL = () => {
+ //   opacity    overall opacity
+ //   order      with a stage: where it is drawn among the layers (the stage's draw order; default: after what exists)
+ //   bloom      with a stage: the group also glows when the stage blooms
++//   lines      { count, steps, update(t, data) } in place of particles: `count` fine lines of `steps` points each, one
++//              device pixel thick and added up as light, so where many come together they shine (the ribbon of
++//              docs/referencias/aberracion-cinta.webp, src/lab/ribbon.js); update fills data.positions (x, y, 0 per
++//              point, line after line), data.tints and data.alphas every frame. Only `opacity` and `order` apply to it
+ //   mask       with a stage: { field, side } kept only on one side of a field() of it (side 1 its second colour, -1 its
+ //              first), following its edge
+ // Pass { groups: [...] } for several groups on one canvas, or a group's options directly for one. With { manual: true }
+@@ -249,7 +253,60 @@ export async function createStardust(canvas, options = {}) {
+         };
+     };
+ 
+-    const groups = (options.groups ?? [options]).map(makeGroup);
++    // A group of fine lines (`lines`): drawn as light added up, every point placed by its update each frame
++    const makeLines = (group) => {
++        const { count, steps, update } = group.lines;
++        const total = count * steps;
++        const uniforms = { ...shared, uBoost: { value: 0 }, uShift: { value: new THREE.Vector2(0, 0) }, uReach: { value: 0 }, uOpacity: { value: group.opacity ?? 1 } };
++        const data = { count, steps, positions: new Float32Array(total * 3), tints: new Float32Array(total * 3), alphas: new Float32Array(total) };
++        const index = [];
++        for (let l = 0; l < count; l++) for (let k = 0; k < steps - 1; k++) index.push(l * steps + k, l * steps + k + 1);
++        const geometry = new THREE.BufferGeometry();
++        geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
++        geometry.setAttribute('aTint', new THREE.BufferAttribute(data.tints, 3));
++        geometry.setAttribute('aAlpha', new THREE.BufferAttribute(data.alphas, 1));
++        geometry.setIndex(index);
++        const material = new THREE.ShaderMaterial({
++            transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms,
++            vertexShader: `
++                attribute vec3 aTint;
++                attribute float aAlpha;
++                uniform vec2 uRes;
++                uniform vec2 uShift;
++                uniform float uFade;
++                uniform float uBoost;
++                varying vec3 vTint;
++                varying float vAlpha;
++                void main() {
++                    vec2 p = position.xy + uShift;
++                    vTint = aTint;
++                    vAlpha = aAlpha * uFade * (1.0 + uBoost);
++                    gl_Position = vec4(p.x / uRes.x * 2.0 - 1.0, 1.0 - p.y / uRes.y * 2.0, 0.0, 1.0);
++                }`,
++            fragmentShader: `
++                uniform float uOpacity;
++                varying vec3 vTint;
++                varying float vAlpha;
++                void main() { gl_FragColor = vec4(vTint, vAlpha * uOpacity); }`,
++        });
++        const object = new THREE.LineSegments(geometry, material);
++        object.frustumCulled = false;
++        if (stage) object.renderOrder = group.order ?? 1e6;
++        scene.add(object);
++        return {
++            uniforms, parallax: 0, lean: { x: 0, y: 0 }, data: () => data, opacity: group.opacity ?? 1,
++            populate() {},
++            frame(t) {
++                update(t, data);
++                geometry.attributes.position.needsUpdate = true;
++                geometry.attributes.aTint.needsUpdate = true;
++                geometry.attributes.aAlpha.needsUpdate = true;
++            },
++            dispose() { scene.remove(object); geometry.dispose(); material.dispose(); },
++        };
++    };
++
++    const groups = (options.groups ?? [options]).map((group) => (group.lines ? makeLines(group) : makeGroup(group)));
+ 
+     // ---- waves and split colours (options.waves): one more pass, only while something is on ----
+     const MAX_WAVES = 8;
+diff --git a/src/lab/ChordBloom.vue b/src/lab/ChordBloom.vue
+index 3e4737e..c9e8710 100644
+--- a/src/lab/ChordBloom.vue
++++ b/src/lab/ChordBloom.vue
+@@ -36,6 +36,7 @@ import { startStardust } from '../composables/useStardust.js';
+ import { chordFor } from '../data/cardChords.js';
+ import { BEINGS, chordInfo } from './score.js';
+ import { loadShape } from './beingShapes.js';
++import { fillRibbon, spectrum } from './ribbon.js';
+ 
+ const props = defineProps({
+     card: { type: Number, required: true },
+@@ -286,6 +287,33 @@ function glows(t, data) {
+     for (const st of SKY) put(st.x * w, st.y * h, st.size, dusk * (0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t * 1.3 + st.tw))), CREAM);
+ }
+ 
++// ---- the ribbon home (ribbon.js, docs/referencias/aberracion-cinta.webp): as everything goes back into his heart, a
++// band of fine lines in the chord's colours, from the highest note through the others, spirals into it, drawn as they
++// go and gone after them ----
++const RIBBON = { count: 110, steps: 110 };
++const homeOrder = voices.map((V, v) => v).sort((a, b) => (voices[b].to ?? voices[b].midi) - (voices[a].to ?? voices[a].midi));
++const ribbonColour = spectrum([...homeOrder.map((v) => (voices[v].toN != null ? TINTS[voices[v].toN] : tintOf(voices[v]))), CREAM]);
++function ribbon(t, data) {
++    const s = frame.s, L = frame.L;
++    const head = L ? ease(clamp((s - GO_AT + 150) / (LAST - GO_AT + 150))) : 0;
++    const tail = ease(clamp((s - GO_AT - 450) / (LAST - GO_AT + 350)));
++    if (head <= 0 || tail >= 1) { data.alphas.fill(0); return; }
++    const hx = L.heart.x, hy = L.heart.y;
++    const pts = homeOrder.map((v) => [centres[v].sx, centres[v].sy - (L.size / 2 - 10) * centres[v].formed]);
++    // (and round his heart, closing in, the way the motes go: turning the way the highest goes)
++    const last = pts[pts.length - 1], turn = homeOrder[0] % 2 ? -1 : 1;
++    let a = Math.atan2(last[1] - hy, last[0] - hx);
++    const r0 = Math.min(110, Math.hypot(last[0] - hx, last[1] - hy) * 0.6);
++    for (const k of [1, 0.55, 0.25]) { a += turn * 1.4; pts.push([hx + Math.cos(a) * r0 * k, hy + Math.sin(a) * r0 * k * 0.8]); }
++    pts.push([hx, hy]);
++    fillRibbon(data, {
++        spine: pts, t, head, tail,
++        width: (v) => 15 * Math.sin(Math.PI * Math.min(1, v * 1.6 + 0.05)) ** 0.5 * (1 - 0.6 * v),
++        twist: 3.6, spin: 0.5, wave: 2.5,
++        colour: ribbonColour, alpha: 0.2,
++    });
++}
++
+ function startMotes() {
+     const phone = window.innerWidth < 600, count = phone ? 2200 : 2600;
+     const motes = Array.from({ length: count }, (_, i) => {
+@@ -405,6 +433,7 @@ function startMotes() {
+             { look: 'soft', dynamic: { count: GLOW_COUNT, update: glows }, drift: 0, jitter: 0, twinkle: 0, reach: 0, parallax: 0 },
+             { look: 'soft', dynamic: { count: motes.length, update }, drift: 1.5, jitter: 0.4, twinkle: 0.2, reach: 0, parallax: 0 },
+             { look: 'hard', dynamic: { count: HAND_COUNT, update: hands }, drift: 0, jitter: 0.2, twinkle: 0, reach: 0, parallax: 0 },
++            { lines: { ...RIBBON, update: ribbon } },
+         ],
+     });
+ }
+diff --git a/src/lab/Overture.vue b/src/lab/Overture.vue
+index 66c9d19..d6fed85 100644
+--- a/src/lab/Overture.vue
++++ b/src/lab/Overture.vue
+@@ -28,6 +28,7 @@ import { lineUrl } from './sidWorld.js';
+ import SidFigure from './sid/SidFigure.vue';
+ import { SID_FIGURE } from './sid/figure.js';
+ import { loadShape, SID_H } from './beingShapes.js';
++import { fillRibbon, spectrum } from './ribbon.js';
+ 
+ const props = defineProps({ chord: { type: Function, required: true } });
+ const emit = defineEmits(['done']);
+@@ -48,7 +49,8 @@ let finished = false, field = null, callTimer = 0;
+ // The timeline, ms from the burst: the universe opens, the atoms gather and wander to their notes, arriving as a scale
+ const OPEN = 2600, GATHER = 1500, WORDS1 = 4300;
+ const NOTE = (n) => 5400 + n * 650;
+-const HOLD_SPLIT = NOTE(6) + 500;     // (the colours apart until the scale stands, a moment after its last note)
++const HOLD_SPLIT = NOTE(6) + 500;
++const RIBBON_AT = NOTE(6) + 150;      // (the ribbon threads the notes as the split comes together)     // (the colours apart until the scale stands, a moment after its last note)
+ const BEINGS_AT = NOTE(6) + 1300, CHORD_AT = BEINGS_AT + 4400, OUT_AT = CHORD_AT + 3800, END = OUT_AT + 1900;
+ const T = { begun: null, from: { x: 0, y: 0 }, chord: new Set(), split: false };
+ 
+@@ -205,11 +207,47 @@ function startMotes() {
+             data.tints[i * 3] = 1; data.tints[i * 3 + 1] = 0.96; data.tints[i * 3 + 2] = 0.86;
+         }
+     };
++    // the ribbon (ribbon.js, docs/referencias/aberracion-cinta.webp): once the scale stands, the colours that were apart
++    // come together into one band of fine lines threading the seven lights, Do to Si, the spectrum of the scale;
++    // it draws itself from Do, turns slowly about its length, glows where it turns edge on; with the chord its
++    // stretches by the chord's notes shine and the rest dims, and it falls with everything into the world
++    const RIBBON = { count: phone ? 90 : 130, steps: 120 };
++    const ribbonColour = spectrum(TINTS.map((c) => [0.25 + 0.75 * c[0], 0.25 + 0.75 * c[1], 0.25 + 0.75 * c[2]]));
++    const spine = BEINGS.map(() => [0, 0]);
++    const ribbon = (t, data) => {
++        const w = canvas.value?.clientWidth || window.innerWidth, h = canvas.value?.clientHeight || window.innerHeight;
++        const s = T.begun == null ? -1 : performance.now() - T.begun;
++        const head = ease(clamp((s - RIBBON_AT) / 1500));
++        if (head <= 0) { data.alphas.fill(0); return; }
++        const fall = ease(clamp((s - OUT_AT) / 1700));
++        const pts = [[SPOT[0].x * w - w * 0.08, SPOT[0].y * h + 10]];
++        BEINGS.forEach((b, n) => { spine[n][0] = SPOT[n].x * w; spine[n][1] = SPOT[n].y * h + fall * h * 0.6; pts.push(spine[n]); });
++        pts.push([SPOT[6].x * w + w * 0.08, SPOT[6].y * h - 10 + fall * h * 0.6]);
++        pts[0][1] += fall * h * 0.6;
++        const kc = clamp((s - CHORD_AT) / 800);
++        fillRibbon(data, {
++            spine: pts, t, head, tail: fall,
++            width: (v) => (phone ? 13 : 17) * Math.sin(Math.PI * v) ** 0.6 * (1 + 0.25 * Math.sin(v * 11 + t * 0.9)),
++            twist: 3.2, spin: 0.22, wave: 3,
++            colour: ribbonColour,
++            alpha: (phone ? 0.2 : 0.16) * (1 - fall),
++        });
++        // (with the chord: round its notes it shines, softly, and the rest dims)
++        if (kc > 0) {
++            const n = RIBBON.steps, near = new Float32Array(n);
++            for (let k = 0; k < n; k++) {
++                const at = (k / (n - 1)) * 8 - 1;
++                for (const c of T.chord) near[k] = Math.max(near[k], Math.exp(-((at - c) ** 2) / 0.35));
++            }
++            for (let l = 0; l < data.count; l++) for (let k = 0; k < n; k++) data.alphas[l * n + k] *= 1 - 0.75 * kc + 1.35 * kc * near[k];
++        }
++    };
+     field = startStardust(canvas.value, {
+         waves: true,
+         groups: [
+             { look: 'hard', dynamic: { count: stars.length, update: sky }, drift: 2, twinkle: 0, reach: 0, parallax: 0 },
+             { look: 'soft', dynamic: { count: motes.length, update }, drift: 2, jitter: 0.5, twinkle: 0.25, reach: 90, push: 18, parallax: 0 },
++            { lines: { ...RIBBON, update: ribbon } },
+         ],
+     });
+ }
+diff --git a/src/lab/ribbon.js b/src/lab/ribbon.js
+new file mode 100644
+index 0000000..5383b78
+--- /dev/null
++++ b/src/lab/ribbon.js
+@@ -0,0 +1,77 @@
++// A ribbon of fine lines (docs/referencias/aberracion-cinta.webp): a band seen in space, made of many lines side by
++// side, that turns about its own length as it goes; where it turns edge on all its lines come together and, added up
++// as light, shine, as the sheen of a soap bubble. Drawn by a `lines` group of useStardust.js; this fills its points.
++// The overture (Overture.vue) threads the seven notes with it, Do to Si, once the scale stands; the chord of the place
++// (ChordBloom.vue) goes home into his heart along it.
++
++const clamp = (k) => Math.max(0, Math.min(1, k));
++const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
++
++// a point of a Catmull-Rom curve through `pts` ([x, y] each) at v (0..1 along it, each stretch between two points the same)
++function along(pts, v, out) {
++    const n = pts.length - 1, f = clamp(v) * n, i = Math.min(n - 1, Math.floor(f)), k = f - i;
++    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n, i + 2)];
++    const k2 = k * k, k3 = k2 * k;
++    for (let c = 0; c < 2; c++) {
++        out[c] = 0.5 * (2 * p1[c] + (-p0[c] + p2[c]) * k + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * k2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * k3);
++    }
++    return out;
++}
++
++// Fills a `lines` group's data (count lines of `steps` points) with the ribbon:
++//   spine    [[x, y], ...] px, the curve it follows (two points at least)
++//   t        the time, s
++//   width    (v) => its half width, px, at v (0..1 along it)
++//   twist    how many half turns it makes about its length; spin, how fast they travel along it (per s)
++//   wave     px it ripples across its length, as a wave going along it
++//   head, tail  the part of it drawn: from tail to head (0..1), each with a soft end
++//   colour   (v, u) => [r, g, b] 0..1, at v along it and u across it (-1..1)
++//   alpha    each line's light (they add up)
++export function fillRibbon(data, { spine, t, width, twist = 2, spin = 0.4, wave = 0, head = 1, tail = 0, colour, alpha = 0.2 }) {
++    const { count, steps, positions, tints, alphas } = data;
++    if (!spine || spine.length < 2 || head <= tail) { alphas.fill(0); return; }
++    // the spine, sampled once a frame: where it is and which way is across it
++    const P = [], N = [], a = [0, 0], b = [0, 0];
++    for (let k = 0; k < steps; k++) {
++        const v = k / (steps - 1);
++        along(spine, v, a);
++        along(spine, Math.min(1, v + 0.004), b);
++        if (v >= 0.996) { along(spine, v - 0.004, b); b[0] = 2 * a[0] - b[0]; b[1] = 2 * a[1] - b[1]; }
++        const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
++        P.push([a[0], a[1]]);
++        N.push([-dy / len, dx / len, dx / len, dy / len]);
++    }
++    const edge = 0.08;
++    for (let l = 0; l < count; l++) {
++        const u = count > 1 ? (l / (count - 1)) * 2 - 1 : 0;
++        for (let k = 0; k < steps; k++) {
++            const v = k / (steps - 1), i = l * steps + k;
++            // the band turns about its length: seen across, a line is as far from the middle as the band is open
++            const turn = Math.PI * (v * twist - t * spin) + u * 0.35;
++            const open = Math.cos(turn), w = width(v);
++            const ripple = wave * Math.sin(v * 9 - t * 1.6);
++            const across = u * w * open + ripple, ahead = u * w * Math.sin(turn) * 0.22;
++            const [nx, ny, tx, ty] = N[k];
++            positions[i * 3] = P[k][0] + nx * across + tx * ahead;
++            positions[i * 3 + 1] = P[k][1] + ny * across + ty * ahead;
++            positions[i * 3 + 2] = 0;
++            const c = colour(v, u);
++            tints[i * 3] = c[0]; tints[i * 3 + 1] = c[1]; tints[i * 3 + 2] = c[2];
++            // drawn from its tail to its head, each end soft; the lines at its edges a little fainter
++            const shown = smooth(tail - edge, tail + edge * 0.3, v) * (1 - smooth(head - edge * 0.3, head + edge, v));
++            alphas[i] = alpha * shown * (0.55 + 0.45 * (1 - u * u));
++        }
++    }
++}
++
++// a colour along the ribbon from a list of colours ([r, g, b] each), evenly, leaning a little towards the next one
++// across it (u), as the sheen moves over a bubble
++export function spectrum(colours) {
++    const n = colours.length - 1, out = [0, 0, 0];
++    return (v, u) => {
++        if (n < 1) return colours[0];
++        const f = Math.max(0, Math.min(n, clamp(v) * n + u * 0.35)), i = Math.min(n - 1, Math.floor(f)), j = i + 1, k = f - i;
++        for (let c = 0; c < 3; c++) out[c] = colours[i][c] + (colours[j][c] - colours[i][c]) * k;
++        return out;
++    };
++}
+diff --git a/src/three.js b/src/three.js
+index 0846fc2..6788a56 100644
+--- a/src/three.js
++++ b/src/three.js
+@@ -12,6 +12,7 @@ export {
+     FrontSide,
+     Group,
+     HalfFloatType,
++    LineSegments,
+     LinearFilter,
+     LinearMipmapLinearFilter,
+     MathUtils,
