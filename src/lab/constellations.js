@@ -131,11 +131,12 @@ const arc = (cx, cy, r, from, to, n) => Array.from({ length: n }, (_, i) => {
     return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
 });
 export const CLOUD_FIGURES = {
-    // Khanti: one of its corked flasks, round belly, neck and a big cork (in clouds a small cork did not read)
+    // Khanti: a wave that breaks and curls over ("swimming in the waters of difference"), over the line of the water
     5: [
-        { points: [[-0.14, -0.46], [-0.14, -0.2], [-0.5, 0.02], [-0.66, 0.36], [-0.5, 0.74], [0, 0.9], [0.5, 0.74],
-            [0.66, 0.36], [0.5, 0.02], [0.14, -0.2], [0.14, -0.46]], closed: false },
-        { points: [[-0.26, -0.5], [-0.26, -0.92], [0.26, -0.92], [0.26, -0.5]], closed: true, thick: 1.3 },
+        { points: [[-0.95, 0.62], [-0.6, 0.4], [-0.3, 0.05], [-0.05, -0.38], [0.25, -0.7], [0.55, -0.82], [0.82, -0.66],
+            [0.92, -0.36], [0.82, -0.08], [0.58, 0], [0.4, -0.14], [0.4, -0.4], [0.58, -0.48], [0.7, -0.32]], closed: false },
+        { points: [[0.3, -0.05], [0.22, 0.3], [0.3, 0.62]], closed: false },
+        { points: [[-0.95, 0.66], [-0.3, 0.7], [0.3, 0.66], [0.95, 0.7]], closed: false },
     ],
     // Viriya: a cactus of its clearing, a trunk with two arms raised
     4: [
@@ -148,16 +149,15 @@ export const CLOUD_FIGURES = {
         { points: [[0, -0.42], [-0.3, -0.82], [-0.72, -0.74], [-0.9, -0.3], [-0.66, 0.2], [-0.32, 0.56], [0, 0.88],
             [0.32, 0.56], [0.66, 0.2], [0.9, -0.3], [0.72, -0.74], [0.3, -0.82]], closed: true },
     ],
-    // Sacca: the crescent moon behind its boat
-    6: [{ points: [...arc(0, 0, 0.9, 100, 260, 10), ...arc(0.45, 0, 1.073, 235.6, 124.4, 8)], closed: true }],
-    // Pañña: a frond of the ferns round its place, its stalk arching over and curling in at the tip, and a few long
-    // leaflets along its outer side, as she draws them
-    3: [
-        { points: [[-0.55, 0.95], [-0.5, 0.4], [-0.3, -0.15], [0.05, -0.55], [0.45, -0.72], [0.75, -0.6], [0.8, -0.35], [0.62, -0.25]], closed: false },
-        ...[[-0.53, 0.7, -1, 0.05, 0.55], [-0.46, 0.3, -1, -0.15, 0.6], [-0.3, -0.12, -0.9, -0.55, 0.55], [-0.08, -0.42, -0.6, -0.85, 0.48],
-            [0.2, -0.62, -0.25, -1, 0.4], [0.47, 0.3 - 1.02, 0.1, -1, 0.3]].map(([x, y, dx, dy, len]) => ({
-            points: [[x, y], [x + dx * len * 0.5, y + dy * len * 0.5 - 0.06], [x + dx * len, y + dy * len]], closed: false, thick: 0.85 })),
+    // Sacca: a snail, its shell coiling in and its body with its two horns (the conch where the sea's voice is heard)
+    6: [
+        { points: spiral(0.05, 0.56, 2.1, 16).map(([x, y]) => [x - 0.1, y - 0.05]), closed: false },
+        { points: [[-0.8, 0.6], [-0.2, 0.62], [0.4, 0.6], [0.72, 0.5], [0.82, 0.3]], closed: false },
+        { points: [[0.72, 0.36], [0.66, 0.05], [0.6, -0.25]], closed: false },
+        { points: [[0.82, 0.32], [0.94, 0.02], [1.02, -0.2]], closed: false },
     ],
+    // Pañña: a spiral, the one that comes down from the sun to Sid's forehead in its card: wisdom coming in
+    3: [{ points: spiral(0.05, 0.95, 2.3, 22), closed: false }],
     // Vipassana: the thread that loops in its sky, an eight lying down
     31: [{ points: Array.from({ length: 18 }, (_, i) => {
         const t = (i / 18) * Math.PI * 2, d = 1 + Math.sin(t) ** 2;

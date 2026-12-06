@@ -681,13 +681,13 @@ function cloudBox() {
     const top = Math.max(92, view.top + 40), bottom = Math.min(horizon() * view.k, sidCrown.y) - 24;
     const size = Math.max(110, Math.min((bottom - top) * 0.7, view.w * 0.5, CLOUD_MOST));
     const sky = world.skyLight(), sun = sky && { x: sky.x * view.k, y: sky.y * view.k };
-    const xs = [size / 2 + 32, view.w / 2, view.w - size / 2 - 32], ys = [top + size / 2, Math.max(top + size / 2, bottom - size / 2)];
+    const xs = [size / 2 + 16, view.w / 2, view.w - size / 2 - 16], ys = [top + size / 2, Math.max(top + size / 2, bottom - size / 2)];
     let best = { x: Math.max(size / 2 + 24, Math.min(view.w - size / 2 - 24, sidOnScreen.x)), y: (top + bottom) / 2, far: -1 };
     if (sun) for (const x of xs) for (const y of ys) {
         const far = Math.hypot(x - sun.x, y - sun.y) - Math.abs(x - sidOnScreen.x) * 0.05;
         if (far > best.far) best = { x, y, far };
     }
-    return { size, cx: best.x, cy: best.y, top, bottom };
+    return { size, cx: best.x, cy: best.y, top, bottom, sunX: sun?.x ?? null };
 }
 // its drawing's line in puffs of cloud: the line's pixels on a grid (CLOUD_CELL of its size a cell), a puff on every
 // cell the line goes through, so it reads as his drawing done in cloud, eyes and all, not as a blob
@@ -708,7 +708,7 @@ function cloudPuffs(points, { size, cx, cy }) {
     return puffs;
 }
 function cloudFigure(card, points = null) {
-    const box = cloudBox(), { size, cx, cy } = box;
+    const box = cloudBox(), { size, cx, cy, sunX } = box;
     const puffs = [], gap = size * 0.07, puff = (x, y, r) => puffs.push({
         x, y, r, ph: Math.random() * 6.3, delay: Math.random() * 3,
         // (each comes from a little way off, drifting in, not from across the sky)
@@ -723,12 +723,15 @@ function cloudFigure(card, points = null) {
             for (let k = i === 1 ? 0 : 1; k <= n; k++) puff(ax + (bx - ax) * k / n, ay + (by - ay) * k / n, size * (0.05 + Math.random() * 0.025) * thick);
         }
     }
-    return { puffs, cx, cy, t: 0, part: 0, rang: false };
+    // (it drifts slowly away from the sun, as far as the edge of the screen lets it, never over the sun nor off the screen)
+    const way = sunX == null ? (cx > view.w / 2 ? -1 : 1) : (cx >= sunX ? 1 : -1);
+    const room = Math.max(0, way > 0 ? view.w - 16 - (cx + size / 2) : cx - size / 2 - 16);
+    return { puffs, cx, cy, t: 0, part: 0, rang: false, way, room };
 }
 function drawCloudFigure(c) {
     const f = state.cloud;
     if (!f) return;
-    const ease = (u) => u * u * (3 - 2 * u), apart = ease(Math.min(1, f.part / CLOUD_PART)), drift = f.t * 2;
+    const ease = (u) => u * u * (3 - 2 * u), apart = ease(Math.min(1, f.part / CLOUD_PART)), drift = Math.min(f.t * 1.5, f.room) * f.way;
     const shapes = f.puffs.map((p) => {
         const u = Math.max(0, Math.min(1, (f.t - p.delay) / (CLOUD_GATHER - 3))), e = ease(u);
         let x = p.from.x + (p.x - p.from.x) * e + drift, y = p.from.y + (p.y - p.from.y) * e;
