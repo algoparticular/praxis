@@ -3606,7 +3606,9 @@ canvas {
 .score .chord-name { font-size: 24px; line-height: 1.2; text-shadow: 0 0 12px rgba(255, 240, 200, 0.4); }
 .score .card-name { opacity: 0.75; }
 .score .chord-notes { display: flex; justify-content: center; gap: 14px; margin: 4px 0 2px !important; font-size: 24px; }
-.score .chord-notes span { color: var(--c); text-shadow: 0 0 10px color-mix(in srgb, var(--c) 60%, transparent); filter: brightness(1.15); }
+/* (brighter by mixing in white, not with a filter: Safari cut a filter's glow, and the letters' slant, to the letter's
+   own box, so each note showed in a dark square) */
+.score .chord-notes span { display: inline-block; padding: 0 0.12em; color: color-mix(in srgb, var(--c) 85%, white); text-shadow: 0 0 10px color-mix(in srgb, var(--c) 60%, transparent); }
 .score .chord-notes.sing span { animation: chord-note 0.9s ease-out both; animation-delay: calc(var(--k) * 0.26s); }
 @keyframes chord-note { 0%, 100% { transform: none; } 30% { transform: translateY(-5px) scale(1.25); text-shadow: 0 0 16px var(--c); } }
 .score .chord-say { font-size: 20px; line-height: 1.3; opacity: 0.9; }
