@@ -693,12 +693,19 @@ function drawCloudFigure(c) {
     if (alpha <= 0) return;
     c.save();
     c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-    // each puff a soft white light with no edge, so the figure is wisps half seen through
-    for (const p of shapes) {
+    // while it gathers each puff is a soft white light with no edge, wisps half seen through; as it comes whole it
+    // turns solid, opaque white with its edge, as the world's own clouds (`sharp`), and soft again as it comes apart
+    const sharp = ease(Math.max(0, Math.min(1, (f.t - (CLOUD_GATHER - 2.5)) / 2.5))) * (1 - ease(Math.min(1, f.part / (CLOUD_PART * 0.4))));
+    if (sharp < 1) for (const p of shapes) {
         if (p.a < 0.02) continue;
         const r = p.r * 1.6, g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
         g.addColorStop(0, 'rgba(255,255,255,0.55)'); g.addColorStop(0.5, 'rgba(255,255,255,0.3)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-        c.globalAlpha = p.a * alpha; c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, r, 0, Math.PI * 2); c.fill();
+        c.globalAlpha = p.a * alpha * (1 - sharp); c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, r, 0, Math.PI * 2); c.fill();
+    }
+    if (sharp > 0) {
+        c.beginPath();
+        for (const p of shapes) { const r = p.r * 1.1 * p.a; if (r > 0.5) { c.moveTo(p.x + r, p.y); c.arc(p.x, p.y, r, 0, Math.PI * 2); } }
+        c.globalAlpha = sharp * alpha; c.fillStyle = '#FFFFFF'; c.fill();
     }
     c.restore();
 }
