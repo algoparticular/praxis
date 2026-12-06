@@ -571,6 +571,11 @@ const breathAt = (t) => {
 //   passing while he sits leaves a seed of light at his feet (STAR_SEED: of no card, it grows any card's plant, which
 //   twinkles by night), once each time he sits
 const CONSTELLATION_AFTER = 8, CONSTELLATION_ODDS = 0.5, SHOOT_EVERY = 18, SHOOT_ODDS = 0.45;
+// The figures of the sky are only drawn at certain hours of the person's own day (the world's clock, world.hour(); see
+// SUN in sidWorld.js): the constellation from 20 to midnight and from 4 to 6:30, the clouds' figure in the golden hours,
+// after sunrise and before sunset; outside them sitting brings none (December 2026)
+const CONSTELLATION_HOURS = [[20, 24], [4, 6.5]], CLOUD_HOURS = [[6.5, 8], [18, 19.5]];
+const inHours = (spans) => { const h = world.hour(); return spans.some(([a, b]) => h >= a && h < b); };
 const LOOK_TIME = 2.6;          // (s the camera takes to look up, or down again)
 let figureShown = false;        // (a constellation already seen on this visit)
 // the figure of the card, in the sky over him, in the biggest stretch of sky nothing covers: by night the drawing's sky
@@ -630,7 +635,7 @@ function nightSecrets(dt, seated) {
     const before = state.starT ?? 0;
     state.starT = starry ? before + dt : 0;
     // (once a sitting, a while into it: whether the sky shows its figure this time)
-    if (starry && before <= CONSTELLATION_AFTER && state.starT > CONSTELLATION_AFTER && !figureShown && !state.lookUp && Math.random() < CONSTELLATION_ODDS) {
+    if (starry && before <= CONSTELLATION_AFTER && state.starT > CONSTELLATION_AFTER && !figureShown && !state.lookUp && inHours(CONSTELLATION_HOURS) && Math.random() < CONSTELLATION_ODDS) {
         figureShown = true; state.lookUp = true; state.lookBy = 'stars';
     }
     if (state.lookBy === 'stars' && (!starry || dark < 0.45)) state.lookUp = false;
@@ -805,7 +810,7 @@ function daySecrets(dt, seated) {
     const before = state.dayT ?? 0;
     state.dayT = sunny ? before + dt : 0;
     // the clouds' figure: once a visit, a while into a sitting
-    if (sunny && before <= CONSTELLATION_AFTER && state.dayT > CONSTELLATION_AFTER && !cloudShown && !state.lookUp && Math.random() < CONSTELLATION_ODDS) {
+    if (sunny && before <= CONSTELLATION_AFTER && state.dayT > CONSTELLATION_AFTER && !cloudShown && !state.lookUp && inHours(CLOUD_HOURS) && Math.random() < CONSTELLATION_ODDS) {
         cloudShown = true; state.lookUp = true; state.lookBy = 'clouds';
         const card = world.placeCard(state.x, state.d) ?? world.zoneCard();
         state.cloudOf = { card, points: undefined };
