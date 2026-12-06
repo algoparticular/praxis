@@ -175,6 +175,19 @@ const SEED_ROOM = 300;     // (how far round the first seed no place may be sat 
 const SEED_GROWTH = { start: 0.6, step: 0.12, most: 1.4, top: 2 };
 const SEED_BACK = { near: 320, away: 900 };     // (how near counts as coming back to it, and how far as having gone away)
 const SEED_GREW = 1.6;                          // (seconds a step of growing takes)
+// It also grows while nobody is there: a step for each whole day (of real time, on the phone's clock) since it was
+// planted (`born`, ms; `days`: the days it has already grown by), counted as the world opens and every minute while
+// it is open (December 2026: the world as a reflection of the person's own; a plant kept from before is counted from now)
+const SEED_DAY = 24 * 3600 * 1000;
+// The sun of the world comes up and sets at these hours of the person's own day (fixed all year; see `clock` in createWorld)
+const SUN = { rise: 6.5, set: 19.5 };
+// (`/sid?hora=22` opens the world at that hour of the day instead of the phone's, to try the night by day; it goes on from there)
+const HOUR_OFFSET = (() => {
+    const h = typeof window !== 'undefined' ? Number.parseFloat(new URLSearchParams(window.location.search).get('hora')) : NaN;
+    if (!Number.isFinite(h)) return 0;
+    const now = new Date();
+    return (h - now.getHours() - now.getMinutes() / 60) * 3600 * 1000;
+})();
 // What he planted answers him: a touch makes it wiggle (and the page strums the chord of its world), and sitting in
 // lotus by it (SEED_TEND, as near as he plants) it grows a step, once a visit (besides growing when he comes back);
 // after that, or grown all it grows, it dances (seconds of each)
@@ -799,8 +812,18 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         // the colour, or its light one in a zone whose ground is dark, `lines: 'light'`)
         return { light: mixAll(zs, (z) => of(z).light), ink: mixAll(zs, (z) => of(z).ink), line: mixAll(zs, (z) => (z.lines === 'light' ? of(z).light : of(z).ink)) };
     };
-    let clock = 0.2;                        // the cycle: 0 sunrise, 0.25 noon, 0.5 sunset, 0.75 midnight
-    const CYCLE = 90;                       // s for a whole day and night
+    // the cycle: 0 sunrise, 0.25 noon, 0.5 sunset, 0.75 midnight. It is the person's own day, on the phone's clock in its
+    // own time zone (December 2026): the sun comes up at SUN.rise and sets at SUN.set every day of the year (no location
+    // is asked for); the day's hours are spread over 0..0.5 and the night's over 0.5..1. `setClock` holds it at a moment
+    // instead (the share picture, scripts/shot-sid-share.mjs; null gives it back to the real one)
+    let held = null;
+    const clockNow = () => {
+        if (held != null) return held;
+        const now = new Date(Date.now() + HOUR_OFFSET), h = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
+        const day = SUN.set - SUN.rise, since = ((h - SUN.rise) % 24 + 24) % 24;
+        return since < day ? 0.5 * since / day : 0.5 + 0.5 * (since - day) / (24 - day);
+    };
+    let clock = clockNow();
     const stretches = new Map();
     const colour = new Map();               // how much colour each thing has taken (0..1), kept when it goes off screen
     const life = new Map();                 // what moves on each thing (a bend, a hop, a blink)
@@ -811,8 +834,21 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     const garden = [...planted];            // what he has planted (remembered by the page, worldMemory.js)
     // (kept before plants grew by coming back to them, they grew by visits: as big as they were then)
     for (const g of garden) g.steps ??= [0, 2, 3][Math.min(2, Math.max(0, visit - (g.visit ?? visit)))];
+    // (and a step for each whole day since it was planted, while nobody was there; `animate`: grown in front of him)
+    const byDays = (animate) => {
+        const now = Date.now();
+        for (const g of garden) {
+            if (!Number.isFinite(g.born)) { g.born = now; g.days = 0; }
+            const days = Math.max(0, Math.floor((now - g.born) / SEED_DAY)), more = days - (g.days ?? 0);
+            if (more <= 0) continue;
+            if (animate && grownOf(g, g.steps + more) > grownOf(g)) growing.set(g.key, { from: grownOf(g), at: performance.now() });
+            g.steps += more;
+            g.days = days;
+        }
+    };
     // whether he is by each plant now (it grows when he comes back to it, not while he stays) and how it is growing
     const by = new Map(), growing = new Map();
+    byDays(false);                          // (what grew while nobody was there is already grown as the world opens)
     // (what has grown by his meditating on this visit, and how each is dancing now: { at, long })
     const tended = new Set(), dancing = new Map();
     const sang = new Set();                 // (the plants that sang as he came near, until he goes a little way off)
@@ -1087,7 +1123,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         const i = Math.floor((x - ZONE_START) / ZONE), j = Math.floor((d - D_START) / ZONE_D);
         const g = {
             key: `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`, card, name, scale: scale * (0.9 + Math.random() * 0.2),
-            flip: Math.random() < 0.5 ? -1 : 1, sway, pick: Math.random(), visit, at: performance.now(), steps: 0,
+            flip: Math.random() < 0.5 ? -1 : 1, sway, pick: Math.random(), visit, at: performance.now(), steps: 0, born: Date.now(), days: 0,
             zone: zoneOfCell(i, j).card, j: mod(j, n), dx: x - (ZONE_START + ZONE * i), dd: d - (D_START + ZONE_D * j),
         };
         garden.push(g);
@@ -1262,13 +1298,15 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         }
     }
     let sidAt = { x: 0, d: 0 };             // (where Sid is, for whoever looks at him)
+    let dayCheck = 60;                      // (s to the next count of the days the garden has grown by)
     function update(dt, sid) {
         sidAt = sid;
-        // (sid.pace: how fast the world's time goes; while he meditates it all but stops: the wind, the clouds, the sun,
-        // the day; only the colour keeps spreading out of him)
+        // (sid.pace: how fast the world's time goes; while he meditates it all but stops: the wind, the clouds; only the
+        // colour keeps spreading out of him. The sun and the day go on as the person's own: `clockNow`)
         const pace = sid.pace ?? 1;
         time += dt * pace;
-        clock = (clock + dt * pace / CYCLE) % 1;
+        clock = clockNow();
+        if ((dayCheck -= dt) <= 0) { dayCheck = 60; byDays(true); }
         if (sid.sitting) {
             if (!ripple) ripple = { x: sid.x, d: sid.d, r: 0 };
             ripple.r = Math.min(1400, ripple.r + dt * 260);
@@ -2690,5 +2728,5 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     }
     // (seedLight: the light of a card's seeds, for the page to fly one from the button to where it is planted)
     const seedLight = (card) => { if (card === STAR_SEED) return STAR_LIGHT; const z = ZONES.find((q) => q.card === card); return z ? colourOf([{ z, w: 1 }], 'bead', 0.5).light : [255, 244, 214]; };
-    return { order: () => zoneOrder.map((z) => z.card), update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, samasNear, speakerNear, sadNear, wakeSad, drive, hopSamas, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, skyLight: () => skyLight, setClock: (v) => { clock = ((v % 1) + 1) % 1; } };
+    return { order: () => zoneOrder.map((z) => z.card), update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, samasNear, speakerNear, sadNear, wakeSad, drive, hopSamas, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, skyLight: () => skyLight, hour: () => { const n = new Date(Date.now() + HOUR_OFFSET); return n.getHours() + n.getMinutes() / 60; }, setClock: (v) => { held = v == null ? null : ((v % 1) + 1) % 1; clock = clockNow(); } };
 }

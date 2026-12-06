@@ -105,7 +105,7 @@ export function chordBeings(name) {
 // have the last word on them)
 export const OVERTURE = {
     lines: [
-        { es: 'Todo partió de una partícula.', en: 'Everything began with a particle.' },
+        { es: 'Y de una partícula, un mundo.', en: 'And from a particle, a world.' },
         { es: 'Cada partícula, una nota.', en: 'Each particle, a note.' },
         { es: 'Cada nota, un ser.', en: 'Each note, a being.' },
         { es: 'Juntas, un mundo.', en: 'Together, a world.' },
