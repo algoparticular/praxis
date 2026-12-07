@@ -638,7 +638,7 @@ function nightSecrets(dt, seated) {
     const before = state.starT ?? 0;
     state.starT = starry ? before + dt : 0;
     // (once a sitting, a while into it: whether the sky shows its figure this time)
-    if (starry && before <= CONSTELLATION_AFTER && state.starT > CONSTELLATION_AFTER && !figureShown && !state.lookUp && inHours(CONSTELLATION_HOURS) && Math.random() < CONSTELLATION_ODDS) {
+    if (starry && before <= CONSTELLATION_AFTER && state.starT > CONSTELLATION_AFTER && !figureShown && !state.lookUp && !giftedThisSitting() && inHours(CONSTELLATION_HOURS) && Math.random() < CONSTELLATION_ODDS) {
         figureShown = true; state.lookUp = true; state.lookBy = 'stars';
     }
     if (state.lookBy === 'stars' && (!starry || dark < 0.45)) state.lookUp = false;
@@ -659,11 +659,11 @@ function nightSecrets(dt, seated) {
     }
     if (state.figure && !state.lookUp) { clearTimeout(state.figure); state.figure = null; stars?.constellation(null); }
     // (the sky answers his stillness with a shooting star near, now and then)
-    if (starry && !state.starGiven) {
+    if (starry && !state.starGiven && !state.lookUp) {
         state.shootT = (state.shootT ?? 0) + dt;
         if (state.shootT > SHOOT_EVERY) { state.shootT = 0; if (Math.random() < SHOOT_ODDS) stars?.shoot(true); }
     } else state.shootT = 0;
-    if (!ui.sitting) state.starGiven = false;
+    if (!ui.sitting) state.starGiven = state.skyGiven = false;
 }
 
 // The secrets of the day, the night's mirror (December 2026: the world's day is the person's own, so whoever only comes
@@ -820,7 +820,7 @@ function daySecrets(dt, seated) {
     const before = state.dayT ?? 0;
     state.dayT = sunny ? before + dt : 0;
     // the clouds' figure: once a visit, a while into a sitting
-    if (sunny && before <= CONSTELLATION_AFTER && state.dayT > CONSTELLATION_AFTER && !cloudShown && !state.lookUp && inHours(CLOUD_HOURS) && Math.random() < CONSTELLATION_ODDS) {
+    if (sunny && before <= CONSTELLATION_AFTER && state.dayT > CONSTELLATION_AFTER && !cloudShown && !state.lookUp && !giftedThisSitting() && inHours(CLOUD_HOURS) && Math.random() < CONSTELLATION_ODDS) {
         cloudShown = true; state.lookUp = true; state.lookBy = 'clouds';
         const card = world.placeCard(state.x, state.d) ?? world.zoneCard();
         state.cloudOf = { card, points: undefined };
@@ -848,7 +848,7 @@ function daySecrets(dt, seated) {
     // the butterfly: once a sitting
     const b = state.butterfly;
     if (!b) {
-        if (sunny && !state.dayGiven) {
+        if (sunny && !state.dayGiven && !state.lookUp) {
             state.flyT = (state.flyT ?? 0) + dt;
             if (state.flyT > BUTTERFLY_EVERY) {
                 state.flyT = 0;
@@ -877,6 +877,9 @@ function daySecrets(dt, seated) {
     }
     if (!ui.sitting) state.dayGiven = false;
 }
+// One gift a sitting: a shooting star's seed, a butterfly's or the sky's figure's, never two (the figure does not come
+// once a star or a butterfly has given, or while a butterfly is about; while the figure is up no star or butterfly is sent)
+const giftedThisSitting = () => !!(state.starGiven || state.dayGiven || state.skyGiven || state.butterfly);
 // a fragment of the story still hidden, at random (false with the eighteen found)
 function giveFragment() {
     const left = FRAGMENTS.map((f, i) => i).filter((i) => !memory.fragments.includes(i));
@@ -890,7 +893,8 @@ function giveFragment() {
 // the times a seed of light falling from it to his feet, half a fragment of the story still hidden (a seed once the
 // eighteen are found). `from`: where on the screen it falls from
 function skyGift(kind, from) {
-    if (!ui.sitting || ui.guide || portal.card != null || gone) return;
+    if (!ui.sitting || ui.guide || portal.card != null || gone || giftedThisSitting()) return;
+    state.skyGiven = state.starGiven = state.dayGiven = true;
     if (Math.random() < 0.5 && giveFragment()) { visit?.secret(`${kind}_fragment`); return; }
     state.planted = true;          // (it is not planted where it fell: it is kept, as the shooting star's)
     visit?.secret(`${kind}_seed`);
@@ -899,7 +903,7 @@ function skyGift(kind, from) {
 }
 // a near shooting star while he sits by night: a seed of light falls from it to his feet, and from there to the seed
 function starFell() {
-    if (!ui.sitting || ui.guide || state.starGiven || world.night() < 0.5 || portal.card != null) return;
+    if (!ui.sitting || ui.guide || state.starGiven || state.lookUp || state.skyGiven || world.night() < 0.5 || portal.card != null) return;
     state.starGiven = true;
     state.planted = true;          // (it is not planted where it fell: it is kept, to be planted wherever he chooses)
     visit?.secret('star_seed');
