@@ -158,8 +158,8 @@ const STACKS = new Set(['cairn', 'anStones', 'trCairn']);
 const STACK_EVERY = [3, 2];
 const PLAIN = ['pebble', 'pebbles', 'pebbleGrass', 'pebbleFlat'];
 const TALL = new Set(['fern', 'fernSmall', 'cairn', 'grove', 'grPalm', 'anTree', 'anPalm']);
-// Hogar's own mushrooms, those of its cell's crown: clumps cut out of it and stood upright, only whole mushrooms on a
-// mound of their own (convert-lab-suelo.mjs, `whole`); the first three with a big one, the rest smaller
+// Hogar's own mushrooms, those of its cell's crown: clumps cut out of it and stood upright, only whole mushrooms, coming
+// straight out of the ground (convert-lab-suelo.mjs, `whole`); the first three with a big one, the rest smaller
 const HG_CLUMPS = Array.from({ length: 12 }, (_, i) => `hgClump${i}`);
 const CURLS = ['pacCurl0', 'pacCurl1', 'pacCurl2', 'pacCurl3', 'pacCurl4', 'pacCurl5', 'pacCurl6'];
 // Seeds: now and then one lies on the ground (SEED_CHANCE of the stretches), of the card of the zone where it lies; he
