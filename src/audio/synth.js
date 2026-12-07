@@ -639,6 +639,14 @@ export const gather = (ctx, out, time, harmony) => {
     if (gatherLoad < 1.5) bell(ctx, out, time + 0.14, hz(h.voice + 7), 2.4, 0.028);
 };
 
+// The octave closed in Sid's world (OctaveBloom.vue): after the scale, a note at a time, the octave alone, the Do and the
+// Do above together (C4 and C5, whatever the world's chord), as soft as the garden's notes and with nothing stacked on
+// it: the law of octaves as its plainest interval (the rulito's leap without its chord)
+export const octave = (ctx, out, time) => {
+    bell(ctx, out, time, hz(60), 4.2, 0.045);
+    bell(ctx, out, time + 0.02, hz(72), 4, 0.034);
+};
+
 // Creatividad (Resonar, a music box): a lit coral or weed passing the comb plays its note like the tine of a music box,
 // a bright pluck with a tick of metal that dies fast and a sine that rings on. `step` (0..1) is how high the piece hangs
 // on the crown (it picks a note of the card's chord across two octaves); a weed (`low`) plays an octave and a half lower,

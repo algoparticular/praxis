@@ -794,7 +794,7 @@ const PART_COLOUR = { cap: 2, stem: null };   // the mushrooms of the tree: thei
 const ROLES = { plant: 'plants', bead: 'beads', stone: 'stones' };
 const mixRgb = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`;
 
-export function createWorld({ clouds = null, moon = null, planted = [], visit = 0, onSeed = null, onGrow = null, onSing = null, marks = null, onMark = null, firstSeed = null }) {
+export function createWorld({ clouds = null, moon = null, planted = [], visit = 0, onSeed = null, onGrow = null, onSing = null, marks = null, onMark = null, firstSeed = null, octaveCall = null }) {
     // (firstSeed: { x, d }, on the very first visit: a seed lies there, near him, calling with rings of light on the
     // ground, so the first thing learnt is that seeds are gathered; LabSid.vue)
     // (marks: { found: [keys], open: () => whether they are out, first: { x, d } or null }: the marks of the story,
@@ -1894,6 +1894,25 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             break;
         }
         case 'tree': {
+            // the octave's seven notes heard (LabSid.vue): Sporá's tree calls from afar with a column of light in the seven
+            // colours of the chakras, from Do at its left to Si, rising behind its crown to the sky (as a mark's column)
+            const call = item.speaker === 'spora' ? octaveCall?.() : null;
+            if (call?.length) {
+                const breath = 0.5 + 0.5 * Math.sin(time * 1.2), band = 7, H = 3000;
+                c.save();
+                call.forEach((hex, i) => {
+                    const [r, g, b] = [1, 3, 5].map((j) => parseInt(hex.slice(j, j + 2), 16));
+                    const col = c.createLinearGradient(0, 0, 0, -H);
+                    col.addColorStop(0, `rgba(${r},${g},${b},${0.32 + 0.12 * breath})`); col.addColorStop(1, `rgba(${r},${g},${b},0)`);
+                    c.fillStyle = col;
+                    c.fillRect((i - call.length / 2) * band, -H, band, H);
+                });
+                // (a soft glow round it, cream, so it reads by day too)
+                const glow = c.createLinearGradient(0, 0, 0, -H);
+                glow.addColorStop(0, `rgba(255,248,226,${0.16 + 0.06 * breath})`); glow.addColorStop(1, 'rgba(255,248,226,0)');
+                c.fillStyle = glow; c.fillRect(-call.length * band, -H, call.length * band * 2, H);
+                c.restore();
+            }
             // her tree, round its foot: the trunk with its roots, its bark, and its crown swaying a little with the wind
             // about the top of the trunk (its plants and stones are spread over the world, each on the ground). The crown's
             // colour goes behind the trunk, its line over it

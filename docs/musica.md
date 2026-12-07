@@ -198,6 +198,15 @@ Todo se sintetiza en el momento, salvo los cuencos: cada campanita y cada nota d
   - En Resonar las notas son el juego. En Sincronicidad el brillo suena muy suave en cada burbuja (`pulse`) para que se oiga el pulso, y tocar a tiempo hace sonar la nota de la burbuja (`resonate`); fuera de tiempo es una gota apagada (`miss`); con las cuatro, el fuego que crece se oye (`ignite`). En Sila el pulso es el corazón de Sid: dos golpes graves y suaves en Fa, la séptima de Sol7 y el corazón (`heartbeat`), y hablar a tiempo es `resonate`, subiendo Sol, Si, Re, Fa. En Creatividad cada coral o alga encendido es la lengüeta de una caja de música (`tine`): un punteo brillante con un golpecito de metal, en una nota de Do7 que depende de lo alto que cuelga; las algas son los graves.
 - **Al salir de la carta**, el sonido vuelve a Sol mayor.
 
+### Cuánto suena cada cosa (7 de diciembre de 2026)
+
+Juan escuchaba saturados algunos sonidos en el teléfono. `scripts/sound-levels.mjs` (se corre a mano: `node scripts/sound-levels.mjs [efecto…]`) renderiza cada efecto sin parlantes, en Chromium, con el vibráfono cargado, en el acorde de cada uno de los siete mundos y sobre el ambiente, y dice su pico a la salida, cuánto entra al limitador del master (que empieza a −12 dBFS) y qué parte de su energía cae entre 2 y 6 kHz, la zona más áspera de un parlante chico. Lo que encontró:
+
+- **En lo digital nada recorta**: el pico más alto es −7,4 dBFS. Casi todo pasa por debajo del limitador sin tocarlo.
+- **El más fuerte era `pick`**, la carta elegida en el oráculo (tres notas de cuenco a 0,13, 0,11 y 0,07; las del jardín son de 0,032 a 0,045). El mundo de Sid lo usaba para todo lo que se junta: cada semilla y cada cosa que entra a la libreta, y la primera vez que aparece la libreta entran varias casi juntas. Eso era lo que Juan oía. Ahora el mundo tiene su propio sonido para juntar, `gather`: dos notas suaves, la fundamental y la quinta, y si se juntan varias seguidas, una nota cada una, subiendo por el acorde y cada vez más bajo (cinco seguidas llegan a −16 dBFS; una nota repetida en la misma altura se suma al doble, por eso suben). El `pick` del oráculo quedó como estaba.
+- **Los más ásperos** son `sprout` (la planta que nace, 20 % de su energía en esa zona) y `rulito` (10 %): tocan el acorde entero una octava arriba. Por eso la octava del mundo no sube nada de forma permanente (ver "La octava" en `mundo.md`).
+- Lo que el script no puede ver: lo que hace el parlante mismo del teléfono con las notas graves fuertes, y varios efectos sonando juntos en el mundo. Eso sigue probándose de oído.
+
 ## Secuencias para trabajar en uno mismo
 
 De las 42 escenas posibles, intercambiables, algunas cuentan una historia o guían una secuencia de pasos, acciones y reflexiones para liberar una mejor versión. La app todavía no las usa.
@@ -218,4 +227,5 @@ En nuestro mapa (esto es lectura nuestra, no algo que Gurdjieff diga de los chak
 
 Qué hace con esto la app y qué podría hacer:
 - **El rulito suena en la octava siguiente** (hecho, `rulito` en `src/audio/synth.js`): completar un gesto es llegar al do de arriba, así que el cierre es el acorde de la carta subiendo hasta su fundamental una octava más alta.
-- **Secuencias** (por hacer): una secuencia de acordes que suba por los chakras necesitaría un gesto distinto en los dos pasos sin tecla negra; mi-fa podría pedir algo de otro (dar y recibir) y si-do, el choque más grande, cerrar la octava.
+- **Cerrar la octava en el mundo de Sid** (hecho, 7 de diciembre de 2026, ver "La octava" en `mundo.md`): cada mundo es una nota, y con el acorde de los siete escuchado, sentado bajo el árbol de Sporá, sube la escala de Do a Si nota por nota y nace el Do de arriba. El salto si-do suena como el intervalo solo, el Do y el Do de arriba juntos (`octave` en `synth.js`), sin acorde encima.
+- **Secuencias** (por hacer): una secuencia de acordes que suba por los chakras necesitaría un gesto distinto en los dos pasos sin tecla negra; mi-fa podría pedir algo de otro (dar y recibir).

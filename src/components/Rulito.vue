@@ -14,6 +14,9 @@
 
     const props = defineProps({
         color: { type: String, default: '#f37b85' },
+        // several colours at once, from its foot up (the rulito of the octave in Sid's world: the seven chakras, the
+        // root at the bottom): in place of `color`
+        colors: { type: Array, default: null },
     });
 
     const W = 32;                    // the glyph's box, in the units of the traced points
@@ -143,7 +146,11 @@
                 ctx.fill();
             });
         };
-        ctx.fillStyle = props.color;
+        if (props.colors?.length > 1) {
+            const g = ctx.createLinearGradient(0, H, 0, 0);
+            props.colors.forEach((c, i) => g.addColorStop(i / (props.colors.length - 1), c));
+            ctx.fillStyle = g;
+        } else ctx.fillStyle = props.color;
         const glow = clamp((head - tail) * 0.7 + flare * 0.6);
         if (glow > 0.02) {
             ctx.globalCompositeOperation = 'lighter';
