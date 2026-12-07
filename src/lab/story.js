@@ -2,7 +2,7 @@
 // a particle of light floating low over the ground (sidWorld.js, `mark`). Walking under one, the next fragment
 // of the story is written by hand on the teaching's card (LabSid.vue), in order, however the marks are found; each mark
 // is found once ever (memory.marks, on the phone) and once every fragment is read the marks are no longer there.
-// Eighteen in all. It goes on from the words that open the world ("Todo partió de una partícula.", STORY in LabSid.vue).
+// Eighteen in all. It goes on from the words that open the world ("Y de una partícula, un mundo.", STORY in LabSid.vue).
 //
 // The text is Algo Particular's own (its notes on how the Universe is born, why a particle, the rulito, the void,
 // letting go), cut short to float over the world, in order: from the dream to walking. The English is a translation of
@@ -12,8 +12,8 @@ export const FRAGMENTS = [
         en: 'One could say it all began with a dream, which started while asleep and went on with eyes open.' },
     { es: '¿Qué me separa del aire que respiro, de la planta que riego, de la fruta que saboreo?',
         en: 'What separates me from the air I breathe, the plant I water, the fruit I taste?' },
-    { es: 'Todo el Universo partió de una partícula, y de su explosión en infinitésimas partes.',
-        en: 'The whole Universe began with a particle, and with its burst into infinitesimal parts.' },
+    { es: 'Todo el Universo nació de una partícula, y de su explosión en infinitésimas partes.',
+        en: 'The whole Universe was born from a particle, and from its burst into infinitesimal parts.' },
     { es: 'Los átomos forman moléculas, las moléculas forman organismos, los organismos seres.',
         en: 'Atoms make molecules, molecules make organisms, organisms make beings.' },
     { es: 'Seres atraídos por la fuerza que lo cubre y transforma todo, el Amor.',

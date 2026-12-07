@@ -1,31 +1,32 @@
 <script setup>
-// Hide and seek in Gratitud's house: Sid against another Sid (Sad), by turns. Entered by the door of the house in Sid's
-// world (LabSid.vue opens it over the world, its own chunk); `/sid?casa` opens it straight away (to try it).
+// Hide and seek in a clearing of the wood, by night: Sid against Sad, the Sid in lilac who meditates in Vipassana's
+// world. Sitting in lotus beside Sad a few seconds, once he has spoken to him, Sad opens his eyes and they go to play
+// (LabSid.vue opens it over the world, its own chunk); `/sid?escondidas` opens it straight away.
 //
-// A turn: one comes in by the door and hides (HIDE_TIME s: a touch on a thing of the room walks him there and he goes
-// into it; a touch on the floor only walks him; a new touch while he walks there changes his mind), and he comes in from
-// the garden with sand on his feet: every step leaves a print, fainter each step, and after DUST steps his feet are
-// clean, so the trail shows which way he went, not where he ended; stepping on the sand blown in (a few patches) dirties
-// them again (none on the rug). He can keep off the sand, or cross it on the way to another place, to mislead. The room
-// is long on a phone held upright and wide on a computer (room.js, `setLayout`, chosen between turns only), and the sand
-// lies somewhere else each turn (`scatterSand`). Time up, no touch changes where he goes any more. Then the
-// other looks for him, in as few looks as he
-// can: a touch on a thing walks him there and he looks in it (empty: a ring of dots stays where he looked). What tells
-// him where: the footprints, which fade within PRINT_FADE s of the looking starting (read them quickly); a giggle as he passes
-// near (GIGGLE, now and then); a foot showing if he hid in a hurry (in the last SLOPPY s); and, after SAFETY s, his place
-// trembles. Found, he comes out with a hop; not found in SEEK_TIME s he comes out by himself. Each hides ROUNDS times;
-// whoever needed fewer looks in all finds best (the time breaks a tie). No one loses: both celebrate at the end, and in
-// Sid's world it gives a seed of Gratitud (`played`).
+// A turn: one comes in along the path and hides (HIDE_TIME s: a touch on a thing of the clearing walks him there and
+// he goes into it; a touch on the ground only walks him; a new touch while he walks there changes his mind), and he
+// comes in out of a dewy meadow with wet feet: every step leaves a print that glints, fainter each step, and after
+// DUST steps his feet are dry, so the trail shows which way he went, not where he ended; stepping on a patch of dew (a
+// few of them) wets them again. He can keep off the dew, or cross it on the way to another
+// place, to mislead. The clearing is long on a phone held upright and wide on a computer (clearing.js, `setLayout`,
+// chosen between turns only), and the dew lies somewhere else each turn (`scatterDew`). Time up, no touch changes where
+// he goes any more. Then the other looks for him, in as few looks as he can: a touch on a thing walks him there and he
+// looks in it (empty: a ring of dots stays where he looked). What tells him where: the footprints, which dry within
+// PRINT_FADE s of the looking starting (read them quickly); a giggle as he passes near (GIGGLE, now and then); a foot
+// showing if he hid in a hurry (in the last SLOPPY s); and, after SAFETY s, his place trembles. Found, he comes out
+// with a hop; not found in SEEK_TIME s he comes out by himself. Each hides ROUNDS times; whoever needed fewer looks in
+// all finds best (the time breaks a tie). No one loses: both celebrate at the end (`played`).
 //
 // With a friend the phone is passed between turns (the screen covered so nothing shows); with the machine the person is
 // Sid and Sad plays by himself (MACHINE): he hides while the screen is covered (really walking, so he leaves footprints
-// too, by one or two other places first, or laying a false trail through the sand), and looks by reading the footprints
+// too, by one or two other places first, or laying a false trail through the dew), and looks by reading the footprints
 // still there (the more the person wins, the more often), or the giggle, else the nearest places he has not looked in.
 //
-// The room is drawn in code (house/room.js) and seen as Sid's world is seen; the two Sids are the same puppet (puppet.js).
+// The clearing is drawn in code (house/clearing.js) and seen as Sid's world is seen; the two Sids are the same puppet
+// (puppet.js). (Its first home was the inside of Gratitud's house, November 2026; its names keep `house`.)
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, watchEffect } from 'vue';
 import { createPuppet, SID_TALL } from '../puppet.js';
-import { BOUNDS, ENTRY, ROOM, SAND, SPOTS, beginFrame, createSpots, drawPrints, drawRoom, drawThings, obstacles, onRug, onSand, scatterSand, setLayout, spotAt } from './room.js';
+import { BOUNDS, ENTRY, ROOM, DEW, SPOTS, beginFrame, createSpots, drawAir, drawPrints, drawGround, drawThings, obstacles, onDew, scatterDew, setLayout, spotAt } from './clearing.js';
 import { play, vibrate } from '../../composables/useSound.js';
 import { menuOpen } from '../../composables/menuOpen.js';
 import SidHead from './SidHead.vue';
@@ -45,7 +46,7 @@ const QUICK = { looks: 2, time: 12 };     // found this soon (in looks, or in se
 const PRINT_FADE = 14, PRINT_STEP = 105, SLOPPY = 5, DUST = 6;
 const GIGGLE = { near: 450, odds: 0.6, rest: 5 };
 // (reads: how often a look of the machine follows the footprints, moved by `edge` up to `lead` either way as the person
-// wins or loses against it; trick: how often, hiding, it lays a false trail through the sand)
+// wins or loses against it; trick: how often, hiding, it lays a false trail through the dew)
 const MACHINE = { who: 1, hide: 2.4, think: [0.4, 1.2], reads: 0.2, lead: [0.1, 0.6], step: 0.12, cone: 0.5, hear: 0.6, near: 3, trick: 0.5 };
 const nameOf = (i) => t(PLAYERS[i].es, PLAYERS[i].en);
 
@@ -92,7 +93,7 @@ const entering = [false, false];
 let spots = createSpots();
 let blocking = obstacles();
 // the footprints of the one hiding: { x, d, a, side, strength, alpha }, how far he has walked since the last one, and
-// how much sand his feet still have (steps)
+// how wet his feet still are (steps)
 let prints = [], walked = 0, lastAt = null, foot = 1, dust = DUST;
 
 // The story of this visit to the house, for the analytics (analytics.js, startHouseVisit)
@@ -114,13 +115,16 @@ function runTimers() {
 // --- The camera: the whole room on the screen ---
 const canvas = ref(null);
 const view = { w: 1, h: 1, k: 1, dpr: 1, W: 1, H: 1, ground: 0, margin: 80 };
-// (less perspective than the world: the room is long, and its back should not be too small)
-const DEPTH = 3600, FAR = 0.55;
-let CAM_D = 0, SPAN = 1;
+// A real perspective, so the floor and what stands on it are seen from the same eye: a thing `d - CAM_D` into the
+// clearing is drawn at `scaleAt(d)` of its size (1 at the front, BACK at the back of the clearing), and the floor there
+// is that much nearer the horizon (`eye`: how far under the horizon the front of the floor is, in px at scale 1), so
+// the floor flattens into the distance as things grow smaller, and a shape lying on it flattens with it
+const BACK = 0.62;
+let CAM_D = 0, SPAN = 1, Z = 1;
 const cam = {
-    x0: 0, cam: 0, perDepth: 1, far: 0,
-    scaleAt: (d) => 1 - (1 - FAR) * (d - CAM_D) / DEPTH,
-    groundAt: (d) => view.ground - (d - CAM_D) * cam.perDepth,
+    x0: 0, cam: 0, perDepth: 1, far: 0, eye: 1,
+    scaleAt: (d) => Z / (Z + Math.max(-Z * 0.9, d - CAM_D)),
+    groundAt: (d) => view.ground - cam.eye * (1 - cam.scaleAt(d)),
 };
 // the room's shape for this screen: long on a phone held upright, wide on a computer or a phone on its side
 const shapeFor = () => (view.w > view.h * 1.05 ? 'wide' : 'tall');
@@ -140,13 +144,14 @@ function resize() {
     fit();
 }
 function fit() {
-    CAM_D = ROOM.d0 - 150; SPAN = ROOM.d1 - CAM_D; cam.far = CAM_D + DEPTH;
+    CAM_D = ROOM.d0 - 150; SPAN = ROOM.d1 - CAM_D; Z = SPAN * BACK / (1 - BACK); cam.far = CAM_D + Z * 6;
     const touch = matchMedia('(pointer: coarse)').matches;
     // as big as Sid is in the world, unless the room would not fit: across (with a little room at its sides) or down
     const wallTop = (ROOM.wall + 70) * cam.scaleAt(ROOM.d1);
     const kWorld = 0.48 * Math.min((touch ? view.h * 0.55 : view.h * 0.62) / SID_TALL, view.w * 0.9 / 420);
     // (on a phone its side walls touch the screen's edges, the strip under the front past them; on a computer it is framed)
-    view.margin = touch ? 0 : 80;
+    // (on a computer it is framed by Belleza's big trees at both edges, clearing.js: the clearing lies between them)
+    view.margin = touch ? 0 : (ROOM.x1 - ROOM.x0) * 0.7;
     const kWide = view.w / ((ROOM.x1 - ROOM.x0 + view.margin) * cam.scaleAt(ROOM.d0));
     const kTall = view.h * 0.8 / (0.62 * SPAN + wallTop);
     view.k = Math.min(kWorld, kWide, kTall);
@@ -154,8 +159,12 @@ function fit() {
     // how far back the floor goes up the screen: the room fills what is left under the header and over the line at the
     // bottom (on a tall phone the camera looks from higher up)
     const top = 92 / view.k, bottom = 70 / view.k;
-    cam.perDepth = Math.max(0.55, Math.min(1.05, (view.H - top - bottom - wallTop) / SPAN));
-    const total = SPAN * cam.perDepth + wallTop;
+    // (the floor from the front to the back of the clearing, as tall as before at most: its slope at the front is
+    // eye / Z, kept between the old bounds, and at the back BACK² of it)
+    const floorH = Math.max(0.55, Math.min(1.05, (view.H - top - bottom - wallTop) / SPAN)) * SPAN;
+    cam.eye = floorH / (1 - BACK);
+    cam.perDepth = cam.eye / Z * 0.6;          // (an average slope, for the puppets' feet)
+    const total = floorH + wallTop;
     view.ground = top + Math.max(0, (view.H - top - bottom - total) / 2) + total;
     cam.x0 = view.W / 2;
 }
@@ -166,7 +175,7 @@ function startTurn() {
     clearTimers();
     reshape();
     spots = createSpots();
-    scatterSand();
+    scatterDew();
     prints = []; walked = 0; lastAt = null; dust = DUST;
     Object.assign(game, { hidden: null, clock: 0, busy: false, looks: 0, safety: false, heard: false, giggleAt: -99 });
     inRoom[0] = inRoom[1] = false;
@@ -197,8 +206,8 @@ function startHiding() {
     comeIn(hider.value);
     play('flip');
 }
-// a step while he hides, one foot then the other: on the sand his feet take some up; while they have some, each step
-// leaves a print, fainter each time (none on the rug)
+// a step while he hides, one foot then the other: on the dew his feet get wet; while they are, each step leaves a
+// print, fainter each time
 function track(p) {
     const s = p.state;
     if (lastAt) walked += Math.hypot(s.x - lastAt.x, s.d - lastAt.d);
@@ -206,9 +215,9 @@ function track(p) {
     if (walked < PRINT_STEP || s.x < ROOM.x0 + 30) return;
     walked = 0; foot = -foot;
     const a = s.heading, x = s.x - Math.sin(a) * 18 * foot, d = s.d + Math.cos(a) * 18 * foot;
-    if (onSand(x, d)) { dust = DUST; return; }
+    if (onDew(x, d)) { dust = DUST; return; }
     if (dust <= 0) return;
-    if (!onRug(x, d)) prints.push({ x, d, a, side: foot, strength: dust / DUST, alpha: dust / DUST });
+    prints.push({ x, d, a, side: foot, strength: dust / DUST, alpha: dust / DUST });
     dust -= 1;
 }
 // into a hiding place: he walks there, opens it, goes in (in a hurry, a foot shows)
@@ -250,9 +259,9 @@ function machineHides() {
     game.phase = 'machineHide'; game.ready = false;
     play('flip');
     const p = puppets[hider.value], order = [...spots].sort(() => Math.random() - 0.5);
-    const real = order[0], patches = SAND.filter((q) => !q.mat);
+    const real = order[0], patches = DEW.filter((q) => !q.mat);
     let steps = [...order.slice(1, 1 + Math.floor(Math.random() * 3)), real];
-    // now and then a false trail, as a person lays one: through a patch of sand, then on with sandy feet towards a place
+    // now and then a false trail, as a person lays one: through a patch of dew, then on with wet feet towards a place
     // it will not hide in (the nearest to the patch) and from there, clean, to the real one
     if (patches.length && Math.random() < MACHINE.trick) {
         const q = patches[Math.floor(Math.random() * patches.length)];
@@ -400,7 +409,7 @@ function pointerTo(e) {
     return { x: (e.clientX - r.left) / view.k, y: (e.clientY - r.top) / view.k };
 }
 function floorAt(p) {
-    const d = CAM_D + (view.ground - p.y) / cam.perDepth;
+    const sc = Math.max(0.05, 1 - (view.ground - p.y) / cam.eye), d = CAM_D + Z * (1 / sc - 1);
     return { x: cam.cam + (p.x - cam.x0) / cam.scaleAt(d), d };
 }
 // who may move now (the one hiding while he hides, the one seeking while he seeks; never the machine), or null
@@ -504,7 +513,8 @@ function update(dt, now) {
     const active = [0, 1].filter((i) => inRoom[i]);
     if (active.length) {
         const x = active.reduce((a, i) => a + puppets[i].state.x, 0) / active.length;
-        const most = Math.max(0, ((ROOM.x1 - ROOM.x0) / 2 + view.margin) * cam.scaleAt(ROOM.d0) - view.W / 2) / cam.scaleAt(ROOM.d0);
+        // (the frame round it, view.margin, is not room to move into: with all of it on the screen the camera stays in the middle)
+        const most = Math.max(0, (ROOM.x1 - ROOM.x0) / 2 * cam.scaleAt(ROOM.d0) - view.W / 2) / cam.scaleAt(ROOM.d0);
         cam.cam += (Math.max(-most, Math.min(most, x)) - cam.cam) * Math.min(1, dt * 2.2);
     }
 }
@@ -515,12 +525,13 @@ function draw(now) {
     c.setTransform(k, 0, 0, k, 0, 0);
     beginFrame();
     const tt = now / 1000;
-    drawRoom(c, cam, view, tt);
-    drawPrints(c, cam, prints);
+    drawGround(c, cam, view, tt);
+    drawPrints(c, cam, prints, tt);
     const order = puppets.map((p, i) => ({ p, i })).filter(({ i }) => inRoom[i]);
     drawThings(c, cam, spots, tt, (d0, d1) => {
         for (const { p } of order) if (p.state.d >= d0 && p.state.d < d1) p.draw(c, cam);
     }, PLAYERS[hider.value]);
+    drawAir(c, cam, tt);
 }
 function loop(now) {
     raf = requestAnimationFrame(loop);
@@ -537,11 +548,11 @@ function loop(now) {
 
 onMounted(() => {
     // (to look at from the console, and for the tests)
-    if (typeof window !== 'undefined') window.__house = { game, prints: () => prints, puppets, spots: () => spots, view, cam, begin, hideIn: (id) => hideIn(spots.find((s) => s.id === id)), lookIn: (id) => lookIn(spots.find((s) => s.id === id)), MACHINE, sand: () => SAND, edge: (n) => { if (n != null) edge = n; return edge; },
+    if (typeof window !== 'undefined') window.__house = { game, prints: () => prints, puppets, spots: () => spots, view, cam, begin, hideIn: (id) => hideIn(spots.find((s) => s.id === id)), lookIn: (id) => lookIn(spots.find((s) => s.id === id)), MACHINE, dew: () => DEW, edge: (n) => { if (n != null) edge = n; return edge; },
         // (for simulated games: the game's time moved on by so many seconds at once, nothing drawn)
         run: (seconds) => { for (let i = 0; i < seconds * 30; i++) { played += 1 / 30; runTimers(); update(1 / 30, played * 1000); } } };
     resize();
-    stats = startHouseVisit({ from: new URLSearchParams(window.location.search).has('casa') ? 'direct' : 'world', touch: matchMedia('(pointer: coarse)').matches, layout: shapeFor() });
+    stats = startHouseVisit({ from: new URLSearchParams(window.location.search).has('escondidas') ? 'direct' : 'world', touch: matchMedia('(pointer: coarse)').matches, layout: shapeFor() });
     window.addEventListener('resize', resize);
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKey);
@@ -563,9 +574,11 @@ watch(() => [covered.value, game.phase, game.ready], ([on]) => {
     if (on) focusButton();
 });
 watchEffect(() => document.body.classList.toggle('house-veil', covered.value));
+// (the clearing is night: the header's icons in cream over it too)
+onMounted(() => document.body.classList.add('house-night'));
 onBeforeUnmount(() => {
     stats?.finish();
-    document.body.classList.remove('house-veil');
+    document.body.classList.remove('house-veil', 'house-night');
     clearTimers();
     cancelAnimationFrame(raf);
     window.removeEventListener('resize', resize);
@@ -665,7 +678,7 @@ onBeforeUnmount(() => {
     position: fixed;
     inset: 0;
     z-index: 10;                  /* (over the world, under the app's header: z-index 11) */
-    background: #73CBCF;
+    background: #0B1A2E;
     color: #102A34;
     font-family: Nunito, sans-serif;
     -webkit-user-select: none;
@@ -776,5 +789,8 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 /* (the header is the app's, outside this component: its icons in cream over the veil) */
 body.lab-page.house-veil header .navContainer button,
 body.lab-page.house-veil header #soundButton,
-body.lab-page.house-veil header #menuButton { filter: none; }
+body.lab-page.house-veil header #menuButton,
+body.lab-page.house-night header .navContainer button,
+body.lab-page.house-night header #soundButton,
+body.lab-page.house-night header #menuButton { filter: none; }
 </style>

@@ -382,6 +382,27 @@
    "unit": 0.8582,
    "fill": true,
    "paint": true
+  },
+  "huitBody": {
+   "box": [
+    592,
+    325,
+    356,
+    236
+   ],
+   "unit": 0.8582,
+   "fill": true,
+   "paint": true
+  },
+  "huitEyes": {
+   "box": [
+    761,
+    357,
+    57,
+    34
+   ],
+   "unit": 0.8582,
+   "fill": false
   }
  }
 }

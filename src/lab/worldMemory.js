@@ -17,7 +17,7 @@ const KEY = 'lab.sid.world';
 const MAX_PLANTED = 300;
 
 export function loadMemory() {
-    const fresh = { v: 1, visits: 0, seeds: [], planted: [], learned: {}, marks: [], fragments: [], thoughts: {}, storySeen: [], herbSeen: [], met: [], chords: [], scoreSeen: [], order: null, where: null };
+    const fresh = { v: 1, visits: 0, seeds: [], planted: [], learned: {}, marks: [], fragments: [], thoughts: {}, storySeen: [], herbSeen: [], met: [], chords: [], scoreSeen: [], blooms: [], bloomSaw: {}, order: null, where: null };
     try {
         const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
         if (!saved || saved.v !== 1) return fresh;
@@ -38,6 +38,11 @@ export function loadMemory() {
             met: Array.isArray(saved.met) ? saved.met.filter((m) => typeof m === 'string') : [],
             chords: Array.isArray(saved.chords) ? saved.chords.filter(Number.isInteger) : [],
             scoreSeen: Array.isArray(saved.scoreSeen) ? saved.scoreSeen.filter((k) => typeof k === 'string') : [],
+            // (the places whose chord he has seen form over him, ChordBloom.vue: once ever each)
+            blooms: Array.isArray(saved.blooms) ? saved.blooms.filter(Number.isInteger) : [],
+            // (and the beings he had met when it last formed at each: it forms again once he has met another of its own)
+            bloomSaw: saved.bloomSaw && typeof saved.bloomSaw === 'object' ? Object.fromEntries(Object.entries(saved.bloomSaw)
+                .filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.filter((b) => typeof b === 'string')])) : {},
             order: Array.isArray(saved.order) && saved.order.every((c) => typeof c === 'string') ? saved.order : null,
             where: saved.where && Number.isFinite(saved.where.x) && Number.isFinite(saved.where.d) ? { x: saved.where.x, d: saved.where.d } : null,
         };

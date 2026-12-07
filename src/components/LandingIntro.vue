@@ -1,6 +1,6 @@
 <script setup>
     // The way in to the landing, the first time: the dark, one particle of light breathing and a few words written by
-    // hand ("Todo partió de una partícula."). A touch on it opens it: it swells into light (with sound, the chord
+    // hand ("Todo nació de una partícula."). A touch on it opens it: it swells into light (with sound, the chord
     // climbing an octave, as a seed sprouting in Sid's world) and the night it held is left: the stars, Sid and the
     // ways in. The stars are not here: `bang` tells the landing where the particle is, and its sky throws every star out
     // of it (useStarField's `bang`) while this dark clears. Seen once, later visits go straight to the night (`?intro`

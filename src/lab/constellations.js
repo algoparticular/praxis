@@ -33,22 +33,27 @@ export const CONSTELLATIONS = {
             return { points: [[c * 0.62, 0.04 + s * 0.62], [c * 0.86 - s * 0.1, 0.04 + s * 0.86 + c * 0.1], [c * 0.86 + s * 0.1, 0.04 + s * 0.86 - c * 0.1]], closed: true };
         }),
     ],
-    // Khanti: one of its corked flasks, its round belly, its neck and its cork, with its little creature inside
-    5: [
-        { points: [[-0.14, -0.5], [-0.14, -0.2], [-0.5, 0.02], [-0.66, 0.36], [-0.5, 0.74], [0, 0.9], [0.5, 0.74],
-            [0.66, 0.36], [0.5, 0.02], [0.14, -0.2], [0.14, -0.5]], closed: false },
-        { points: [[-0.2, -0.52], [-0.2, -0.82], [0.2, -0.82], [0.2, -0.52]], closed: true },
-        { points: [[0, 0.42]], closed: false },
-    ],
+    // Khanti: the chakana that turns in the middle of its place, the stepped cross with its round eye in the middle
+    // (December 2026: in place of one of its corked flasks, whose cork did not read)
+    5: (() => {
+        const a = 0.3, steps = [[-1, -3], [1, -3], [1, -2], [2, -2], [2, -1], [3, -1], [3, 1], [2, 1], [2, 2], [1, 2], [1, 3],
+            [-1, 3], [-1, 2], [-2, 2], [-2, 1], [-3, 1], [-3, -1], [-2, -1], [-2, -2], [-1, -2]];
+        return [
+            { points: steps.map(([x, y]) => [x * a, y * a]), closed: true },
+            { points: ring(0, 0, a * 0.55, a * 0.55, 6, -Math.PI / 2), closed: true },
+        ];
+    })(),
     // Viriya: the walker's staff, standing, with the spiral at its head that catches fire
     4: [
         { points: [[0.12, 0.94], [0.08, 0.4], [0.04, -0.14], [0.02, -0.34]], closed: false },
         { points: spiral(0.05, 0.5, 1.35, 11).map(([x, y]) => [x * 0.9 - 0.08, y * 0.9 - 0.7]).reverse(), closed: false },
     ],
-    // Metta: a heart
+    // Metta: its two lights, the yellow one round the turquoise one, and the heart in the middle where Sid sits
     8: [
-        { points: [[0, -0.42], [-0.3, -0.82], [-0.72, -0.74], [-0.9, -0.3], [-0.66, 0.2], [-0.32, 0.56], [0, 0.88],
-            [0.32, 0.56], [0.66, 0.2], [0.9, -0.3], [0.72, -0.74], [0.3, -0.82]], closed: true },
+        { points: ring(0, 0, 0.92, 0.92, 11, -Math.PI / 2), closed: true },
+        { points: ring(0, 0, 0.58, 0.58, 8, -Math.PI / 2 + 0.2), closed: true },
+        { points: [[0, -0.1], [-0.12, -0.22], [-0.26, -0.18], [-0.28, -0.02], [-0.14, 0.14], [0, 0.26], [0.14, 0.14],
+            [0.28, -0.02], [0.26, -0.18], [0.12, -0.22]], closed: true },
     ],
     // Sacca: its boat, a long crescent whose ends rise and curl in, with its mast up the middle and the lookout's cup on it
     6: [
@@ -64,11 +69,15 @@ export const CONSTELLATIONS = {
         { points: ring(0, 0, 0.24, 0.24, 6, -Math.PI / 2), closed: true },
         { points: [[0, 0]], closed: false },
     ],
-    // Vipassana: the thread of dots that loops in its sky, as an eight lying down (it comes back to where it started)
-    31: [{ points: Array.from({ length: 18 }, (_, i) => {
-        const t = (i / 18) * Math.PI * 2, d = 1 + Math.sin(t) ** 2;
-        return [(0.92 * Math.cos(t)) / d, (0.92 * Math.sin(t) * Math.cos(t)) / d];
-    }), closed: true }],
+    // Vipassana: the helix of dots that rises from his head as he meditates there, two strands winding round each
+    // other up from a light (his crown) and opening into the sky
+    31: [
+        ...[0, Math.PI].map((ph) => ({ points: Array.from({ length: 9 }, (_, i) => {
+            const u = (i + 1) / 9, w = 0.12 + 0.3 * u;
+            return [w * Math.sin(u * Math.PI * 3 + ph), 0.78 - u * 1.66];
+        }), closed: false })),
+        { points: [[0, 0.9]], closed: false },
+    ],
     // --- Resting, with their worlds ---
     // Ciclos: a spiral opening from its middle, the cycle that comes round again and never to the same place
     15: [{ points: spiral(0.06, 0.92, 2.1, 19), closed: false }],
@@ -111,4 +120,44 @@ export const CONSTELLATIONS = {
         { points: [[-0.8, 0.86], [0.7, 0.52]], closed: false },
         { points: [[0.8, 0.86], [-0.7, 0.52]], closed: false },
     ],
+};
+
+// The figure the clouds take by day in each world of the scale (LabSid.vue, cloudFigure): another thing of its place,
+// never its constellation (December 2026). Hogar's is her tree, Sporá, read from its drawing (CLOUD_BEING in
+// LabSid.vue), so it has none here. Strokes as the constellations' (a box from -1 to 1, y down); `thick` makes a stroke's
+// puffs bigger, for a body drawn as a single line (the cactus)
+const arc = (cx, cy, r, from, to, n) => Array.from({ length: n }, (_, i) => {
+    const a = ((from + (to - from) * (i / (n - 1))) * Math.PI) / 180;
+    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+});
+export const CLOUD_FIGURES = {
+    // Khanti: a drop of water (the sacral's water, the live pink that fills its flasks): round below, a point above
+    5: [{ points: [...arc(0, 0.3, 0.6, -35, 215, 13), [-0.3, -0.35], [0, -0.95], [0.3, -0.35]], closed: true }],
+    // Viriya: a cactus of its clearing, a trunk with two arms raised
+    4: [
+        { points: [[0, 0.95], [0, 0.4], [0, -0.2], [0, -0.8]], closed: false, thick: 1.5 },
+        { points: [[0, 0.25], [-0.5, 0.25], [-0.5, -0.05], [-0.5, -0.35]], closed: false, thick: 1.2 },
+        { points: [[0, 0], [0.48, 0], [0.48, -0.3], [0.48, -0.55]], closed: false, thick: 1.2 },
+    ],
+    // Metta: a heart
+    8: [
+        { points: [[0, -0.42], [-0.3, -0.82], [-0.72, -0.74], [-0.9, -0.3], [-0.66, 0.2], [-0.32, 0.56], [0, 0.88],
+            [0.32, 0.56], [0.66, 0.2], [0.9, -0.3], [0.72, -0.74], [0.3, -0.82]], closed: true },
+    ],
+    // Sacca: a note of music, a quaver, the lookout's song: its head, its stem and its flag
+    6: [
+        { points: Array.from({ length: 9 }, (_, k) => {
+            const a = (k / 9) * Math.PI * 2, c = Math.cos(-0.35), sn = Math.sin(-0.35), x = Math.cos(a) * 0.3, y = Math.sin(a) * 0.2;
+            return [-0.32 + x * c - y * sn, 0.66 + x * sn + y * c];
+        }), closed: true, thick: 1.5 },
+        { points: [[-0.04, 0.6], [-0.04, 0], [-0.04, -0.95]], closed: false },
+        { points: [[-0.04, -0.95], [0.3, -0.72], [0.52, -0.42], [0.46, -0.12]], closed: false },
+    ],
+    // Pañña: a spiral, the one that comes down from the sun to Sid's forehead in its card: wisdom coming in
+    3: [{ points: spiral(0.05, 0.95, 2.3, 22), closed: false }],
+    // Vipassana: the thread that loops in its sky, an eight lying down
+    31: [{ points: Array.from({ length: 18 }, (_, i) => {
+        const t = (i / 18) * Math.PI * 2, d = 1 + Math.sin(t) ** 2;
+        return [(0.92 * Math.cos(t)) / d, (0.92 * Math.sin(t) * Math.cos(t)) / d];
+    }), closed: true }],
 };

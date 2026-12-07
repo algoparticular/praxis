@@ -22,7 +22,7 @@ Pañña, Vipassana, Evolución, Sincronicidad, Creatividad, Sila, Viriya y Upekk
 Un mapa de las cartas, un camino de aprendizaje o un jardín para estar. Se va viendo jugando con él, de a una pieza por vez.
 
 ### ¿Dónde va en Inicio?
-Cuatro opciones, en `mundo.md`: un bloque propio después del oráculo, un tercer modo del oráculo, en el hero, o seguir en el footer por ahora. Qué ayudaría: unas semanas más de su analítica (desde el 20 de noviembre).
+Cuatro opciones, en `mundo.md`: un bloque propio después del oráculo, un tercer modo del oráculo, en el hero, o seguir en el amanecer de Inicio por ahora (desde el 6 de diciembre con su título, "Y de una partícula, un mundo.", y "Explora" bajo el laberinto). Qué ayudaría: unas semanas más de su analítica (desde el 20 de noviembre).
 
 ### ¿Cuántos mundos?
 Hoy son siete, uno por carta con lugar. ¿Se suman las 33? Son muchos: cada una pide su lugar, sus personajes y sus plantas.

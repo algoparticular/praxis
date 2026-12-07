@@ -1,7 +1,7 @@
 <script setup>
 // The overture of Sid's world: on the first visit (memory.learned.overture, LabSid.vue), before the world, some 20 s.
 // It begins as the landing's way in does (LandingIntro.vue): the dark, one particle of light breathing, rings of its
-// light calling a touch, and "Todo partió de una partícula.". No buttons: a touch on it (anywhere) is also what lets
+// light calling a touch, and "Y de una partícula, un mundo.". No buttons: a touch on it (anywhere) is also what lets
 // the browser sound, so the sound comes on with it (it can be turned off in the header). Then, all in particles
 // (three.js, useStardust.js: `dynamic` groups whose every mote is placed here each frame) under a few words and seven
 // lights (animated with Motion):
@@ -13,7 +13,7 @@
 //   dust: "Cada partícula, una nota.";
 // - they arrive one after another, rising as a scale: as each lands its note sounds and its light pops with its name;
 // - each atom becomes its being, drawn in dots, and its line comes in crisp over them (all its pieces put together,
-//   figure() in score.js; Particular is Sid whole, sid/figure.js; Huit, still undrawn, stays an atom): "Cada nota, un ser.";
+//   figure() in score.js; Particular is Sid whole, sid/figure.js; Huit as Juan drew him, 5/12/2026): "Cada nota, un ser.";
 // - the beings of the chord of the zone he starts in flare and the chord sounds, the others dim: "Juntas, un mundo.";
 //   and every mote rains down into the world as the veil lifts.
 // Once it has burst, a touch (or Escape) skips the rest. Without WebGL, or with reduced motion, the lights fly out of
@@ -26,7 +26,8 @@ import { hasWebGL } from '../composables/useLayerStage.js';
 import { BEINGS, chordInfo, figure, OVERTURE } from './score.js';
 import { lineUrl } from './sidWorld.js';
 import SidFigure from './sid/SidFigure.vue';
-import { SID_FIGURE, sidFigurePoints } from './sid/figure.js';
+import { SID_FIGURE } from './sid/figure.js';
+import { loadShape, SID_H } from './beingShapes.js';
 
 const props = defineProps({ chord: { type: Function, required: true } });
 const emit = defineEmits(['done']);
@@ -47,8 +48,9 @@ let finished = false, field = null, callTimer = 0;
 // The timeline, ms from the burst: the universe opens, the atoms gather and wander to their notes, arriving as a scale
 const OPEN = 2600, GATHER = 1500, WORDS1 = 4300;
 const NOTE = (n) => 5400 + n * 650;
+const HOLD_SPLIT = NOTE(6) + 500;     // (the colours apart until the scale stands, a moment after its last note)
 const BEINGS_AT = NOTE(6) + 1300, CHORD_AT = BEINGS_AT + 4400, OUT_AT = CHORD_AT + 3800, END = OUT_AT + 1900;
-const T = { begun: null, from: { x: 0, y: 0 }, chord: new Set() };
+const T = { begun: null, from: { x: 0, y: 0 }, chord: new Set(), split: false };
 
 // where each light stands: a scale rising from left to right (fractions of the screen)
 const SPOT = BEINGS.map((b, i) => ({ x: 0.12 + i * (0.76 / 6), y: 0.6 - i * 0.032 }));
@@ -58,8 +60,6 @@ const figOf = Object.fromEntries(BEINGS.map((b) => [b.id, figure(b)]));
 // (as big as its dots are drawn, so the line lands on them: BEING_H tall, narrower where a phone has no room)
 const vw = ref(typeof window !== 'undefined' ? window.innerWidth : 390);
 const onResize = () => { vw.value = window.innerWidth; };
-// (Sid whole: as tall as the others, from his crown to his feet)
-const SID_H = SID_FIGURE.box[3] - 40;
 function sidBox() {
     const k = BEING_H / SID_H, wide = SID_FIGURE.box[2] * k, f = Math.min(1, (vw.value * 0.76 / 6 * 1.05) / ((SID_FIGURE.box[2] - 80) * k));
     return { width: `${wide * f}px`, height: `${(SID_FIGURE.box[3]) * BEING_H / SID_H * f}px`, bottom: `${16 - 20 * BEING_H / SID_H * f}px` };
@@ -79,34 +79,8 @@ const TINTS = BEINGS.map((b) => rgb(b.colour));
 // each being's shape, as points round (0, 0) at the middle of its feet, in px of a being BEING_H tall
 const BEING_H = 92;
 const shapes = BEINGS.map(() => null);
-// (its pieces drawn where they go, figure() in score.js, and every pixel of their lines read)
-function sample(fig, imgs) {
-    const k = BEING_H / fig.h, h = BEING_H, w = Math.max(1, Math.round(fig.w * k));
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    const g = c.getContext('2d', { willReadFrequently: true });
-    fig.parts.forEach((p, i) => g.drawImage(imgs[i], p.x * k, p.y * k, p.pw * k, p.ph * k));
-    const px = g.getImageData(0, 0, w, h).data, out = [];
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3] > 110) out.push([x - w / 2, y - h]);
-    return out;
-}
-// (with how wide it is, so on a narrow screen it is drawn narrower and does not run into its neighbours)
-function fitted(points) {
-    let lo = Infinity, hi = -Infinity;
-    for (const [x] of points) { lo = Math.min(lo, x); hi = Math.max(hi, x); }
-    return Object.assign(points, { width: hi - lo });
-}
 function loadShapes() {
-    BEINGS.forEach((b, n) => {
-        if (b.sid) { shapes[n] = Object.assign(fitted(sidFigurePoints(BEING_H / SID_H)), { line: true }); return; }
-        const fig = figure(b);
-        if (!fig) return;
-        Promise.all(fig.parts.map((p) => new Promise((ok, fail) => {
-            const img = new Image();
-            img.onload = () => ok(img); img.onerror = fail;
-            img.src = lineUrl(p.name);
-        }))).then((imgs) => { shapes[n] = Object.assign(fitted(sample(fig, imgs)), { line: true }); }).catch(() => {});
-    });
+    BEINGS.forEach((b, n) => loadShape(b, BEING_H).then((points) => { if (points) shapes[n] = points; }));
 }
 
 
@@ -146,6 +120,16 @@ function startMotes() {
         const w = canvas.value?.clientWidth || window.innerWidth, h = canvas.value?.clientHeight || window.innerHeight;
         const s = T.begun == null ? -1 : performance.now() - T.begun;      // (ms since the burst)
         const diag = Math.hypot(w, h) * 0.55, ox = T.from.x, oy = T.from.y;
+        // the one visual gesture of the overture (chromatic aberration: colours apart, out of tune; in focus, in tune): the
+        // colours are thrown apart by the burst and stay apart while the atoms wander, coming into focus a little with
+        // each note that finds its place (a flicker as it lands), sharp once the scale stands in a row
+        if (s >= 0 && s < HOLD_SPLIT) {
+            const left = 1 - clamp((s - NOTE(0) + 300) / (NOTE(6) - NOTE(0) + 300));
+            const landing = BEINGS.reduce((most, b, n) => { const d = s - NOTE(n); return d > 0 ? Math.max(most, Math.exp(-d / 280)) : most; }, 0);
+            const amount = 22 * Math.exp(-s / 1100) + 10 * ease(left) * clamp(s / 900) + 4 * landing * left
+                - 10 * clamp((s - NOTE(6)) / (HOLD_SPLIT - NOTE(6)));
+            field?.aberrate(Math.max(0, amount), w / 2, h * 0.46);
+        } else if (s >= HOLD_SPLIT && !T.split) { T.split = true; field?.aberrate(0, w / 2, h * 0.46); }
         for (let i = 0; i < motes.length; i++) {
             const m = motes[i], n = m.n;
             if (s < 0) { data.alphas[i] = 0; data.positions[i * 3] = ox; data.positions[i * 3 + 1] = oy; continue; }
@@ -223,6 +207,7 @@ function startMotes() {
         }
     };
     field = startStardust(canvas.value, {
+        waves: true,
         groups: [
             { look: 'hard', dynamic: { count: stars.length, update: sky }, drift: 2, twinkle: 0, reach: 0, parallax: 0 },
             { look: 'soft', dynamic: { count: motes.length, update }, drift: 2, jitter: 0.5, twinkle: 0.25, reach: 90, push: 18, parallax: 0 },
@@ -260,7 +245,11 @@ function open() {
     const sound = soundOn.value ? Promise.resolve(true) : toggleSound();
     const box = dotEl.value?.getBoundingClientRect(), rootBox = root.value?.getBoundingClientRect();
     T.from = box && rootBox ? { x: box.left + box.width / 2 - rootBox.left, y: box.top + box.height / 2 - rootBox.top } : { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-    at(still ? 0 : 160, () => { T.begun = performance.now(); sound.then((on) => on && ring()); });
+    at(still ? 0 : 160, () => {
+        T.begun = performance.now(); sound.then((on) => on && ring());
+        // (the burst: a shock of rings out of the particle, with the colours it throws apart, update())
+        field?.ripple(T.from.x, T.from.y, { colour: 0xFFF6C0, strength: 1.6, speed: 620, length: 46, life: 2.6 });
+    });
     at(160 + WORDS1, () => { phase.value = 'seven'; line.value = 1; });
     // each note sounds as its atom lands
     BEINGS.forEach((b, n) => at(160 + NOTE(n), () => {

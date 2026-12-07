@@ -8,16 +8,17 @@ import { chord } from '../audio/synth.js';
 import anima from './anima/anima.json';
 
 // The seven beings, one a note, from the root up (C4 to B4 as `midi`). How each is met in the world:
-// - Sporá is every plant and mushroom: met once something has been planted;
+// - Sporá is every plant and mushroom: met once something has been planted, or when her tree speaks to him in Hogar's world;
 // - the Samas, Kätus (the kitten), Vulpes (the fox) and Aura: the first time each speaks to him (`critter`, the kind in
 //   sidWorld.js's CRITTERS);
-// - Huit, the bird, is not in the world yet: a faint star until Juan draws him;
-// - Particular is Sid himself (LabSid.vue): known from the start.
+// - Huit, the bird, the first time he speaks to him in Pañña's world (drawn by Juan on 5/12/2026);
+// - Particular is Sid himself (LabSid.vue): known from the start, and met (his atom opening over him) when the Particular
+//   meditating in Vipassana's world speaks to him.
 // `parts`: the pieces of its drawing in src/lab/anima, put together where Juan drew them (each its line, drawn in its
 // chakra's colour: lineUrl in sidWorld.js; `figure` below); Sporá is a little plant, Ciclos's little tree; Particular is
 // Sid himself, whole (sid/figure.js).
 export const BEINGS = [
-    { id: 'spora', letter: 'C', midi: 60, name: 'Sporá', parts: ['anTree'],
+    { id: 'spora', letter: 'C', midi: 60, name: 'Sporá', parts: ['anTree'], critter: 'spora',
         es: { note: 'Do', chakra: 'raíz', the: 'la raíz', motto: 'Recuperar el templo del cuerpo.' },
         en: { note: 'C', chakra: 'root', the: 'the root', motto: 'Reclaiming the temple of the body.' } },
     { id: 'samas', letter: 'D', midi: 62, name: 'Samas', parts: ['samaStaff', 'samaBody', 'samaArms', 'samaFeet', 'samaMark', 'samaEyes'], critter: 'samas',
@@ -32,10 +33,10 @@ export const BEINGS = [
     { id: 'aura', letter: 'G', midi: 67, name: 'Aura', parts: ['auraT1', 'auraT2', 'auraT3', 'auraT4', 'auraT5', 'auraT6', 'auraBell', 'auraEyes'], critter: 'aura',
         es: { note: 'Sol', chakra: 'garganta', the: 'la garganta', motto: 'Vibrar en la expresión.' },
         en: { note: 'G', chakra: 'throat', the: 'the throat', motto: 'Vibrating in expression.' } },
-    { id: 'huit', letter: 'A', midi: 69, name: 'Huit', parts: null,
+    { id: 'huit', letter: 'A', midi: 69, name: 'Huit', parts: ['huitBody', 'huitEyes'], critter: 'huit',
         es: { note: 'La', chakra: 'tercer ojo', the: 'el tercer ojo', motto: 'Visualizarnos interiormente.' },
         en: { note: 'A', chakra: 'third eye', the: 'the third eye', motto: 'Seeing ourselves within.' } },
-    { id: 'particular', letter: 'B', midi: 71, name: 'Particular', parts: null, sid: true,
+    { id: 'particular', letter: 'B', midi: 71, name: 'Particular', parts: null, sid: true, critter: 'particular',
         es: { note: 'Si', chakra: 'corona', the: 'la corona', motto: 'La apertura del misterio del cielo.' },
         en: { note: 'B', chakra: 'crown', the: 'the crown', motto: 'The opening of the mystery of the sky.' } },
 ].map((b, i) => ({ ...b, colour: CHAKRA_COLORS[i].light }));
@@ -184,11 +185,20 @@ export function chordInfo(name, card) {
     };
 }
 
+// The beings a chord shows as it forms over him (ChordBloom.vue): its own, and, for a dominant seventh, those of the
+// major chord a fifth below it resolves to
+export function chordBeings(name) {
+    const ids = new Set(chordInfo(name).notes.map((n) => n.being.id));
+    const [, root, , kind] = /^([A-G])([#b]?)(maj7|m7|m|7)?$/.exec(name ?? '') ?? [];
+    if (kind === '7') for (const n of chordInfo(LETTERS[(LETTERS.indexOf(root) + 3) % 7]).notes) ids.add(n.being.id);
+    return [...ids];
+}
+
 // The overture's words, written by hand one after another (the first as the landing's; the rest a draft: Belén and Juan
 // have the last word on them)
 export const OVERTURE = {
     lines: [
-        { es: 'Todo partió de una partícula.', en: 'Everything began with a particle.' },
+        { es: 'Y de una partícula, un mundo.', en: 'And from a particle, a world.' },
         { es: 'Cada partícula, una nota.', en: 'Each particle, a note.' },
         { es: 'Cada nota, un ser.', en: 'Each note, a being.' },
         { es: 'Juntas, un mundo.', en: 'Together, a world.' },

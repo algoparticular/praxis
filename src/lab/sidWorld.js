@@ -20,7 +20,7 @@ import { decodeCloud, sampleCloud } from '../composables/stippleCloud.js';
 import arbol from './arbol/arbol.json';
 import suelo from './suelo/suelo.json';
 import anima from './anima/anima.json';
-import { walkPose, bend, DEG } from './sid/rig.js';
+import { walkPose, bend, DEG, drawLotus } from './sid/rig.js';
 import { SEED_OUTLINE, SEED_SEAM, SEED_GERM } from './seedShape.js';
 import { HERBARIUM } from './herbarium.js';
 import labIcon from '../assets/icon/Lab.svg?raw';
@@ -175,6 +175,19 @@ const SEED_ROOM = 300;     // (how far round the first seed no place may be sat 
 const SEED_GROWTH = { start: 0.6, step: 0.12, most: 1.4, top: 2 };
 const SEED_BACK = { near: 320, away: 900 };     // (how near counts as coming back to it, and how far as having gone away)
 const SEED_GREW = 1.6;                          // (seconds a step of growing takes)
+// It also grows while nobody is there: a step for each whole day (of real time, on the phone's clock) since it was
+// planted (`born`, ms; `days`: the days it has already grown by), counted as the world opens and every minute while
+// it is open (December 2026: the world as a reflection of the person's own; a plant kept from before is counted from now)
+const SEED_DAY = 24 * 3600 * 1000;
+// The sun of the world comes up and sets at these hours of the person's own day (fixed all year; see `clock` in createWorld)
+const SUN = { rise: 6.5, set: 19.5 };
+// (`/sid?hora=22` opens the world at that hour of the day instead of the phone's, to try the night by day; it goes on from there)
+const HOUR_OFFSET = (() => {
+    const h = typeof window !== 'undefined' ? Number.parseFloat(new URLSearchParams(window.location.search).get('hora')) : NaN;
+    if (!Number.isFinite(h)) return 0;
+    const now = new Date();
+    return (h - now.getHours() - now.getMinutes() / 60) * 3600 * 1000;
+})();
 // What he planted answers him: a touch makes it wiggle (and the page strums the chord of its world), and sitting in
 // lotus by it (SEED_TEND, as near as he plants) it grows a step, once a visit (besides growing when he comes back);
 // after that, or grown all it grows, it dances (seconds of each)
@@ -218,12 +231,26 @@ const CRITTERS = {
     // between his trots), and Aura, the jellyfish, floating over the grass on a slow loop (speed, as the Samas')
     fox: { dx: -0.12, dd: 0.3, roam: [260, 120], wander: [4, 9], stop: 550 },
     aura: { dx: 0.24, dd: 0.36, roam: [230, 140], speed: 0.16, stop: 600 },
+    // Huit, the bird (5/12/2026): half flying, as Aura floats: low over the grass on a loop (speed, as hers, a little
+    // quicker), fluttering, and now and then dropping to the grass to peck
+    huit: { dx: 0.18, dd: -0.2, roam: [240, 110], speed: 0.22, stop: 500 },
 };
+// Each lives only in its own world, the world of its note (December 2026): the Samas in Khanti (Re), the kitten, Kätus,
+// in Viriya (Mi), the fox, Vulpes, in Metta (Fa), Aura in Sacca (Sol) and the bird, Huit, in Pañña (La). Hogar's being,
+// Sporá, is her tree (and every plant); Vipassana's is Particular, meditating somewhere in it (MEDITATOR). The tree and
+// Particular speak too, as the others do (`speaker`): speakerNear finds them all
+const HOME = { samas: 'khanti', cat: 'viriya', fox: 'metta', aura: 'sacca', huit: 'panna' };
+// Particular meditating in Vipassana's world (Si, the crown): Sad, the Sid in lilac of the hide and seek (house/HideSeek.vue),
+// drawn in code sitting in lotus (drawLotus in sid/rig.js), on the other side of its place than its mark, breathing, his
+// eyes shut; in the zone's ink until Sid comes, then in his own lilac, the crown's (December 2026: Upekkha's Sid, cut
+// out of its card, looked poor there). `k`: how big, against Sid (who is drawn at 1)
+const MEDITATOR = { card: 'vipassana', name: 'sad', dx: -0.28, dd: -0.1, k: 1 };     // (as big as Sid: he is another Sid)
+export const SAD = { ink: [78, 47, 122], white: [233, 221, 251] };     // (#4E2F7A, #E9DDFB: as in HideSeek.vue)
 // (what each says to him as he comes near: SPEAKS in thoughts.js, by kind; the name its order goes by)
-const CRITTER_NAME = { samas: 'samaBody', cat: 'catBody', fox: 'foxBody', aura: 'auraBell' };
-const CRITTER_SEED = { samas: 5, cat: 17, fox: 23, aura: 29 };
+const CRITTER_NAME = { samas: 'samaBody', cat: 'catBody', fox: 'foxBody', aura: 'auraBell', huit: 'huitBody' };
+const CRITTER_SEED = { samas: 5, cat: 17, fox: 23, aura: 29, huit: 37 };
 // where each stands on the ground in Juan's drawing (px of the pictures: the middle of its feet, and the ground)
-const FEET = { sama: 1845, samita: 2085, cat: 2430, ground: 1468, aura: 1257, auraGround: 1477, fox: 1380, foxGround: 1490 };
+const FEET = { sama: 1845, samita: 2085, cat: 2430, ground: 1468, aura: 1257, auraGround: 1477, fox: 1380, foxGround: 1490, huit: 757, huitGround: 553 };
 // Their eyes, drawn in code (in place of the eyes' pieces), as Sid's: where each one's are (px of Juan's drawing, from
 // their pieces), how big a dot open and how wide a closed arc, and whether they start closed (the big Sama and Aura,
 // as drawn). Open they blink and look about, and at him as he comes; now and then they close a while in that calm
@@ -234,6 +261,7 @@ const EYES_AT = {
     cat: { at: [[2436, 1239], [2481, 1236]], r: 10, w: 13 },
     fox: { at: [[1400, 1186], [1435, 1179]], r: 9.5, w: 11 },
     aura: { at: [[1242, 1112], [1289, 1114]], r: 10, w: 20, calm: true },
+    huit: { at: [[776, 377], [803, 371]], r: 7.5, w: 10 },
 };
 // (Aura's tentacles: where each hangs from under her bell, px of the drawing, and the fox's tail: where it leaves his body)
 const TAIL = { fox: [1305, 1452] };
@@ -649,6 +677,10 @@ const PLACES = [
         vivid: ['vpCell0', 'vpCell1', 'vpCell2'], block: { r: 1, rd: 1 }, sit: 480, clear: { w: 1300, front: 500, back: 650 } },
     // (her tree, Ciclos's place, rests with Ciclos for now)
     { card: 'ciclos', kind: 'tree', id: 15, dd: 0 },
+    // her tree in Hogar's world (December 2026): Hogar's being is Sporá, every plant and mushroom, and her tree stands
+    // for it as the others' beings walk theirs, off to one side of its place (dx across, by its row's side, as Juan's
+    // characters) and back; only a tree there: no card opens under it and it thinks nothing aloud (`quiet`)
+    { card: 'hogar', kind: 'tree', id: 25, dx: -0.3, dd: 0.12 * ZONE_D, quiet: true },
     { card: 'metta', kind: 'nest', id: 8, dd: 0, reach: 1100, anchor: [1082, 1729], depthK: 1.1,
         parts: ['nest'], crowd: ['metta0', 'metta1', 'metta2', 'metta3', 'metta4', 'metta5', 'mettaFox', 'mettaKitten'],
         block: { r: 330 }, sit: 350, clear: { w: 1150, front: 420, back: 620 } },
@@ -717,7 +749,9 @@ function placesNear(x0, x1, d0, d1) {
         for (const P of PLACES) {
             const d = middle + P.dd;
             if (d < d0 || d > d1) continue;
-            const k = zoneOrder.findIndex((z) => z.card === P.card), x = ZONE_START + ZONE * (mod(k - SHIFT * j, n) + 0.5);
+            const k = zoneOrder.findIndex((z) => z.card === P.card);
+            if (k < 0) continue;
+            const x = ZONE_START + ZONE * (mod(k - SHIFT * j, n) + 0.5) + (mod(j, 2) ? 1 : -1) * (P.dx ?? 0) * ZONE;
             for (let c = Math.ceil((x0 - x) / CYCLE_W), xx = x + c * CYCLE_W; xx <= x1; c++, xx = x + c * CYCLE_W) out.push({ P, x: xx, d });
         }
     }
@@ -778,8 +812,18 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         // the colour, or its light one in a zone whose ground is dark, `lines: 'light'`)
         return { light: mixAll(zs, (z) => of(z).light), ink: mixAll(zs, (z) => of(z).ink), line: mixAll(zs, (z) => (z.lines === 'light' ? of(z).light : of(z).ink)) };
     };
-    let clock = 0.2;                        // the cycle: 0 sunrise, 0.25 noon, 0.5 sunset, 0.75 midnight
-    const CYCLE = 90;                       // s for a whole day and night
+    // the cycle: 0 sunrise, 0.25 noon, 0.5 sunset, 0.75 midnight. It is the person's own day, on the phone's clock in its
+    // own time zone (December 2026): the sun comes up at SUN.rise and sets at SUN.set every day of the year (no location
+    // is asked for); the day's hours are spread over 0..0.5 and the night's over 0.5..1. `setClock` holds it at a moment
+    // instead (the share picture, scripts/shot-sid-share.mjs; null gives it back to the real one)
+    let held = null;
+    const clockNow = () => {
+        if (held != null) return held;
+        const now = new Date(Date.now() + HOUR_OFFSET), h = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
+        const day = SUN.set - SUN.rise, since = ((h - SUN.rise) % 24 + 24) % 24;
+        return since < day ? 0.5 * since / day : 0.5 + 0.5 * (since - day) / (24 - day);
+    };
+    let clock = clockNow();
     const stretches = new Map();
     const colour = new Map();               // how much colour each thing has taken (0..1), kept when it goes off screen
     const life = new Map();                 // what moves on each thing (a bend, a hop, a blink)
@@ -790,8 +834,21 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     const garden = [...planted];            // what he has planted (remembered by the page, worldMemory.js)
     // (kept before plants grew by coming back to them, they grew by visits: as big as they were then)
     for (const g of garden) g.steps ??= [0, 2, 3][Math.min(2, Math.max(0, visit - (g.visit ?? visit)))];
+    // (and a step for each whole day since it was planted, while nobody was there; `animate`: grown in front of him)
+    const byDays = (animate) => {
+        const now = Date.now();
+        for (const g of garden) {
+            if (!Number.isFinite(g.born)) { g.born = now; g.days = 0; }
+            const days = Math.max(0, Math.floor((now - g.born) / SEED_DAY)), more = days - (g.days ?? 0);
+            if (more <= 0) continue;
+            if (animate && grownOf(g, g.steps + more) > grownOf(g)) growing.set(g.key, { from: grownOf(g), at: performance.now() });
+            g.steps += more;
+            g.days = days;
+        }
+    };
     // whether he is by each plant now (it grows when he comes back to it, not while he stays) and how it is growing
     const by = new Map(), growing = new Map();
+    byDays(false);                          // (what grew while nobody was there is already grown as the world opens)
     // (what has grown by his meditating on this visit, and how each is dancing now: { at, long })
     const tended = new Set(), dancing = new Map();
     const sang = new Set();                 // (the plants that sang as he came near, until he goes a little way off)
@@ -809,8 +866,13 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             for (let j = Math.floor((d0 - D_START) / ZONE_D) - 1; j <= Math.floor((d1 - D_START) / ZONE_D) + 1; j++) {
                 const side = mod(j, 2) ? 1 : -1, mx = ZONE_START + ZONE * (i + 0.5), md = D_START + ZONE_D * (j + 0.5);
                 for (const [kind, C] of Object.entries(CRITTERS)) {
+                    if (zoneOfCell(i, j).card !== HOME[kind]) continue;
                     const x = mx + side * C.dx * ZONE, d = md + C.dd * ZONE_D;
                     if (x >= x0 && x < x1 && d >= d0 && d < d1) out.push({ kind, x, d });
+                }
+                if (zoneOfCell(i, j).card === MEDITATOR.card) {
+                    const x = mx + side * MEDITATOR.dx * ZONE, d = md + MEDITATOR.dd * ZONE_D;
+                    if (x >= x0 && x < x1 && d >= d0 && d < d1) out.push({ kind: 'meditator', x, d });
                 }
             }
         }
@@ -854,7 +916,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         const near = placesNear(index * STRETCH - 2500, (index + 1) * STRETCH + 2500, row * PATCH + PATCH_OFF - 1200, (row + 1) * PATCH + PATCH_OFF + 1200);
         for (const { P, x, d } of near) {
             if (x < index * STRETCH || x >= (index + 1) * STRETCH || row !== Math.floor((d - PATCH_OFF) / PATCH)) continue;
-            if (P.kind === 'tree') add({ kind: 'tree', x, d, reach: 700, place: P });
+            if (P.kind === 'tree') add({ kind: 'tree', x, d, reach: 700, place: P, ...(P.quiet ? { speaker: 'spora', up: 1250 } : {}) });
             else add({ kind: 'place', x, d, reach: P.reach, place: P, scale: 1 });
         }
         // what grows round a place, where it is drawn round it ([name, across, back from its foot, size (below 0:
@@ -894,7 +956,8 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         // roots come forward
         // (nor where Juan's characters walk and sit, as far as they go, and a little round it)
         const homes = critterSpots(index * STRETCH - 800, (index + 1) * STRETCH + 800, row * PATCH + PATCH_OFF - 600, (row + 1) * PATCH + PATCH_OFF + 600);
-        const clear = (p) => homes.every(({ kind, x, d }) => Math.abs(p.x - x) > CRITTERS[kind].roam[0] + 260 || Math.abs(p.d - d) > CRITTERS[kind].roam[1] + 220)
+        const roamOf = (kind) => CRITTERS[kind]?.roam ?? [140, 90];      // (Particular meditating does not roam: a little room round him)
+        const clear = (p) => homes.every(({ kind, x, d }) => Math.abs(p.x - x) > roamOf(kind)[0] + 260 || Math.abs(p.d - d) > roamOf(kind)[1] + 220)
             && near.every(({ P, x, d }) => P.kind === 'tree'
                 ? Math.abs(p.x - x) > 640 || p.d > d + 140 || p.d < d - 420
                 : Math.abs(p.x - x) > P.clear.w || p.d > d + P.clear.back || p.d < d - P.clear.front);
@@ -993,6 +1056,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         // the Samas and the kitten, where they live in this stretch (with the kitten its mushrooms, which take their colour
         // with it)
         for (const { kind, x, d } of critterSpots(index * STRETCH, (index + 1) * STRETCH, row * PATCH + PATCH_OFF, (row + 1) * PATCH + PATCH_OFF)) {
+            if (kind === 'meditator') { add({ kind: 'being', sad: true, name: MEDITATOR.name, x, d, home: '', phase: 0, reach: 300, speaker: 'particular', up: 470 }); continue; }
             const rc = random(cellKey(index, row) * 31 + CRITTER_SEED[kind]);
             add({ kind: 'being', critter: kind, name: CRITTER_NAME[kind], x, d, base: { x, d }, home: '',
                 phase: rc() * 10, reach: 700, role: 'bead', pick: 0.5 });
@@ -1059,7 +1123,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         const i = Math.floor((x - ZONE_START) / ZONE), j = Math.floor((d - D_START) / ZONE_D);
         const g = {
             key: `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`, card, name, scale: scale * (0.9 + Math.random() * 0.2),
-            flip: Math.random() < 0.5 ? -1 : 1, sway, pick: Math.random(), visit, at: performance.now(), steps: 0,
+            flip: Math.random() < 0.5 ? -1 : 1, sway, pick: Math.random(), visit, at: performance.now(), steps: 0, born: Date.now(), days: 0,
             zone: zoneOfCell(i, j).card, j: mod(j, n), dx: x - (ZONE_START + ZONE * i), dd: d - (D_START + ZONE_D * j),
         };
         garden.push(g);
@@ -1167,9 +1231,11 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             const sv = Math.hypot(nx - l.sx, nd - l.sd);
             l.sHeading = turnAngle(l.sHeading ?? h0, sv > dt * 6 ? Math.atan2(nd - l.sd, nx - l.sx) : l.aim ?? h0, dt * 5);
             l.sx = nx; l.sd = nd;
-        } else if (item.critter === 'aura') {
-            // (Aura: a slow loop over the grass, still while he is near; she floats, bobbing, in drawCritter)
-            l.t = (l.t ?? item.phase) + dt * C.speed * (1 - l.still);
+        } else if (item.critter === 'aura' || item.critter === 'huit') {
+            // (Aura and Huit: a slow loop over the grass, still while he is near; they float, bobbing, in drawCritter;
+            // Huit stops on the loop while he is down on the grass pecking, `down`)
+            if (item.critter === 'huit') l.down = Math.max(0, Math.sin(time * 0.45 + item.phase * 2)) ** 14;
+            l.t = (l.t ?? item.phase) + dt * C.speed * (1 - l.still) * (1 - Math.min(1, (l.down ?? 0) * 3));
             item.x = b.x + C.roam[0] * Math.sin(l.t); item.d = b.d + C.roam[1] * Math.sin(l.t * 1.3 + 1);
         } else if (item.critter === 'fox') {
             // (the fox: now and then a trot to a spot near home, at his own pace; between them he sniffs about)
@@ -1231,12 +1297,16 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             l.heading = turnAngle(l.heading ?? -Math.PI / 2, l.aim, dt * 5);
         }
     }
+    let sidAt = { x: 0, d: 0 };             // (where Sid is, for whoever looks at him)
+    let dayCheck = 60;                      // (s to the next count of the days the garden has grown by)
     function update(dt, sid) {
-        // (sid.pace: how fast the world's time goes; while he meditates it all but stops: the wind, the clouds, the sun,
-        // the day; only the colour keeps spreading out of him)
+        sidAt = sid;
+        // (sid.pace: how fast the world's time goes; while he meditates it all but stops: the wind, the clouds; only the
+        // colour keeps spreading out of him. The sun and the day go on as the person's own: `clockNow`)
         const pace = sid.pace ?? 1;
         time += dt * pace;
-        clock = (clock + dt * pace / CYCLE) % 1;
+        clock = clockNow();
+        if ((dayCheck -= dt) <= 0) { dayCheck = 60; byDays(true); }
         if (sid.sitting) {
             if (!ripple) ripple = { x: sid.x, d: sid.d, r: 0 };
             ripple.r = Math.min(1400, ripple.r + dt * 260);
@@ -1551,6 +1621,25 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             c.restore();
             return;
         }
+        if (item.critter === 'huit') {
+            // Huit, the bird: half flying, as Aura floats (roam): low over the grass, fluttering (a quick little rise
+            // and fall, squashing and stretching with each beat), leaning into his way, and now and then dropping to
+            // the grass to peck; his shadow on the grass under him, smaller the higher he is
+            const fx = FEET.huit, g = FEET.huitGround, breathe = 1 + 0.03 * a * Math.sin(t * 2.2 + ph);
+            const down = l.down ?? 0, peck = down * Math.max(0, Math.sin(t * 7 + ph)) ** 2;
+            const beat = Math.sin(t * 15 + ph), flap = (1 - down) * a;
+            const float = ((110 + 30 * Math.sin(t * 1.1 + ph)) * (1 - down) + 8 * beat * flap) * a + hop;
+            const lean = 0.12 * a * (l.moving ?? 0.6) * (1 - down), bob = 0.04 * a * Math.sin(t * 5.3 + ph) * down;
+            c.save(); c.fillStyle = css(screen.ink); c.globalAlpha *= 0.14 * a; c.beginPath(); c.ellipse(0, 4, 70 * (1 - float / 400), 10, 0, 0, Math.PI * 2); c.fill(); c.restore();
+            c.save(); c.scale(l.turn ?? 1, 1); c.translate(0, -lift - float);     // (drawn facing right, as the kitten)
+            const [bx, by, bw, bh] = at('huitBody', fx, g), px = bx + bw * 0.45, py = by + bh, sq = 1 + 0.05 * beat * flap;
+            c.save(); c.translate(px, py); c.rotate(0.35 * a * peck + bob + lean); c.scale(1 / Math.sqrt(breathe * sq), breathe * sq); c.translate(-px, -py);
+            put('huitBody', fx, g);
+            eyesOf('huit', fx, g, l.eyes, Math.sign(l.turn ?? 1));
+            c.restore();
+            c.restore();
+            return;
+        }
         // the kitten
         const face = l.turn ?? 1, fx = FEET.cat, breathe = 1 + 0.02 * a * Math.sin(t * 1.5 + ph);
         c.save(); c.scale(face, 1); c.translate(0, -lift - hop);
@@ -1563,6 +1652,25 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         put('catBody', fx);
         eyesOf('cat', fx, FEET.ground, l.eyes, Math.sign(face));
         c.restore();
+        c.restore();
+    }
+
+    // Sad meditating (MEDITATOR): in the zone's ink and white until Sid comes, then in his own lilac; he breathes
+    // slowly, sways a touch and glows while Sid meditates beside him
+    function drawSad(c, item, l, col) {
+        const t = time, g = l.glow ?? 0, k = MEDITATOR.k;
+        // (woken by Sid sitting beside him: his eyes open and look at Sid, with a little start that settles)
+        l.eyes = (l.eyes ?? 0) + ((l.awake ? 1 : 0) - (l.eyes ?? 0)) * Math.min(1, 1 / 20);
+        l.start = Math.max(0, (l.start ?? 0) - 1 / 40);
+        const lift = Math.sin(Math.PI * (l.start ?? 0)) * 40, look = Math.max(-1, Math.min(1, (sidAt.x - item.x) / 400));
+        if (g > 0.01) {
+            const gr = c.createRadialGradient(0, -260 * k, 0, 0, -260 * k, 420 * k);
+            gr.addColorStop(0, `rgba(233,221,251,${0.4 * g})`); gr.addColorStop(1, 'rgba(233,221,251,0)');
+            c.fillStyle = gr; c.beginPath(); c.arc(0, -260 * k, 420 * k, 0, Math.PI * 2); c.fill();
+        }
+        c.save(); c.translate(0, -lift); c.scale(k, k);
+        drawLotus(c, { ink: mixRgb(screen.ink, SAD.ink, col), white: mixRgb(screen.white, SAD.white, col),
+            breath: Math.sin(t * Math.PI * 2 * 0.1), sway: 0.015 * col * Math.sin(t * 0.4), open: l.eyes, look: look * l.eyes });
         c.restore();
     }
 
@@ -2195,6 +2303,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         }
         case 'being': {
             if (item.critter) { drawCritter(c, item, l ?? {}, col); break; }
+            if (item.sad) { drawSad(c, item, l ?? {}, col); break; }
             // one of the characters round a place, with its own way (WAYS): still while it is in ink; once he comes and it
             // takes its colour the scene comes alive (`col`): it breathes, moves in its way (in Celebración they all dance
             // to one beat), blinks and glances at him, hops when he comes, and glows while he meditates there
@@ -2312,6 +2421,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     function placeAt(x, d) {
         for (const near of placesNear(x - 1500, x + 1500, d - 1500, d + 1500)) {
             const { P } = near;
+            if (P.quiet) continue;
             if (P.kind === 'tree') {
                 const crown = boxOf('crown'), middle = near.x + (crown[0] + crown[2] / 2 - TREE.foot.x) * TREE.scale;
                 if (Math.abs(x - middle) < crown[2] * TREE.scale * 0.42 && d > near.d - 520 && d < near.d + 200) return near;
@@ -2473,6 +2583,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     function placeNear(x, d, range) {
         let best = null, bestD = Infinity;
         for (const { P, x: px, d: pd } of placesNear(x - range - 2000, x + range + 2000, d - range, d + range)) {
+            if (P.quiet) continue;
             const dist = Math.hypot(px - x, (pd - d) * 1.6);
             if (dist < bestD) { bestD = dist; best = { id: P.id, x: px, d: pd, reach: P.reach ?? 700, dist, top: P.top ?? 0 }; }
         }
@@ -2505,11 +2616,28 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     function speakerNear(x, d, range) {
         let best = null, bestD = range;
         for (const item of patches(x - range - 600, x + range + 600, d - range - 300, d + range + 300)) {
-            if (!item.critter || item === driven) continue;
+            if (!(item.critter || item.speaker) || item === driven) continue;
             const dist = Math.hypot(item.x - x, (item.d - d) * 1.6);
             if (dist < bestD) { bestD = dist; best = item; }
         }
-        return best && Object.assign(best, { key: `${best.critter}:${Math.round(best.base.x)},${Math.round(best.base.d)}` });
+        const who = best?.critter ?? best?.speaker, home = best?.base ?? best;
+        return best && Object.assign(best, { who, key: `${who}:${Math.round(home.x)},${Math.round(home.d)}` });
+    }
+
+    // Sad meditating near (x, depth), within `range`: his item, or null; `wakeSad(item, on)`: he opens his eyes, looks at
+    // Sid and gives a little start (on), or closes them again (off): the hide and seek (LabSid.vue)
+    function sadNear(x, d, range) {
+        let best = null, bestD = range;
+        for (const item of patches(x - range - 600, x + range + 600, d - range - 300, d + range + 300)) {
+            if (!item.sad) continue;
+            const dist = Math.hypot(item.x - x, (item.d - d) * 1.6);
+            if (dist < bestD) { bestD = dist; best = item; }
+        }
+        return best;
+    }
+    function wakeSad(item, on = true) {
+        const l = lifeOf(item);
+        l.awake = on; if (on) l.start = 1;
     }
 
     // The door of a house near (x, depth), within `range` of where one stands to go in: { x, d, up } or null
@@ -2600,5 +2728,5 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     }
     // (seedLight: the light of a card's seeds, for the page to fly one from the button to where it is planted)
     const seedLight = (card) => { if (card === STAR_SEED) return STAR_LIGHT; const z = ZONES.find((q) => q.card === card); return z ? colourOf([{ z, w: 1 }], 'bead', 0.5).light : [255, 244, 214]; };
-    return { order: () => zoneOrder.map((z) => z.card), update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, samasNear, speakerNear, drive, hopSamas, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, skyLight: () => skyLight, setClock: (v) => { clock = ((v % 1) + 1) % 1; } };
+    return { order: () => zoneOrder.map((z) => z.card), update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, samasNear, speakerNear, sadNear, wakeSad, drive, hopSamas, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, skyLight: () => skyLight, hour: () => { const n = new Date(Date.now() + HOUR_OFFSET); return n.getHours() + n.getMinutes() / 60; }, setClock: (v) => { held = v == null ? null : ((v % 1) + 1) % 1; clock = clockNow(); } };
 }

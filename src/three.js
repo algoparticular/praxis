@@ -17,6 +17,7 @@ export {
     MathUtils,
     Mesh,
     MeshBasicMaterial,
+    NoBlending,
     NoColorSpace,
     NormalBlending,
     OneFactor,
