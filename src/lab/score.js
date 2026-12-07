@@ -194,11 +194,12 @@ export function chordBeings(name) {
     return [...ids];
 }
 
-// The overture's words, written by hand one after another (the first as the landing's; the rest a draft: Belén and Juan
-// have the last word on them)
+// The overture's words, written by hand one after another (the first a question over the particle, which the words that
+// open the world answer, STORY.intro in LabSid.vue: both paraphrase Algo Particular's notes without repeating a fragment
+// of the story; the rest a draft: Belén and Juan have the last word on them)
 export const OVERTURE = {
     lines: [
-        { es: 'Y de una partícula, un mundo.', en: 'And from a particle, a world.' },
+        { es: '¿Dónde terminas tú y empieza el mundo?', en: 'Where do you end and the world begin?' },
         { es: 'Cada partícula, una nota.', en: 'Each particle, a note.' },
         { es: 'Cada nota, un ser.', en: 'Each note, a being.' },
         { es: 'Juntas, un mundo.', en: 'Together, a world.' },

@@ -1,7 +1,7 @@
 <script setup>
 // The overture of Sid's world: on the first visit (memory.learned.overture, LabSid.vue), before the world, some 20 s.
 // It begins as the landing's way in does (LandingIntro.vue): the dark, one particle of light breathing, rings of its
-// light calling a touch, and "Y de una partícula, un mundo.". No buttons: a touch on it (anywhere) is also what lets
+// light calling a touch, and "¿Dónde terminas tú y empieza el mundo?". No buttons: a touch on it (anywhere) is also what lets
 // the browser sound, so the sound comes on with it (it can be turned off in the header). Then, all in particles
 // (three.js, useStardust.js: `dynamic` groups whose every mote is placed here each frame) under a few words and seven
 // lights (animated with Motion):
