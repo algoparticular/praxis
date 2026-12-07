@@ -2,7 +2,7 @@
 // a particle of light floating low over the ground (sidWorld.js, `mark`). Walking under one, the next fragment
 // of the story is written by hand on the teaching's card (LabSid.vue), in order, however the marks are found; each mark
 // is found once ever (memory.marks, on the phone) and once every fragment is read the marks are no longer there.
-// Eighteen in all. It goes on from the words that open the world ("Y de una partícula, un mundo.", STORY in LabSid.vue).
+// Eighteen in all. It goes on from the question of the overture ("¿Dónde termino yo y empieza el aire?", OVERTURE in score.js) and the words that open the world ("Todo lo que ves está hecho de lo mismo que tú.", STORY in LabSid.vue), which paraphrase two of its fragments without repeating them.
 //
 // The text is Algo Particular's own (its notes on how the Universe is born, why a particle, the rulito, the void,
 // letting go), cut short to float over the world, in order: from the dream to walking. The English is a translation of

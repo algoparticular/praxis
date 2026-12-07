@@ -71,10 +71,10 @@ function learn(what) {
     saveMemory(memory);
 }
 // A few words written by hand on the teaching's card, once ever each (memory.learned): the story of the world, which
-// is also how it is played. Opening the first visit, where it all comes from (everything started from a particle,
-// docs/mundo.md); with the first seed in the button, what to do with it
+// is also how it is played. Opening the first visit, the answer to the overture's question (we are all made of the
+// same, docs/mundo.md); with the first seed in the button, what to do with it
 const STORY = {
-    intro: { es: 'Y de una partícula, un mundo.', en: 'And from a particle, a world.' },
+    intro: { es: 'Todo lo que ves está hecho de lo mismo que tú.', en: 'Everything you see is made of what you are made of.' },
     seed: { es: 'Lo que se siembra en calma, florece.', en: 'What is sown in calm, blooms.' },
 };
 const STORY_SHOW = 6500;
@@ -1147,16 +1147,17 @@ const picture = (src) => (typeof Image !== 'undefined' ? Object.assign(new Image
 // there with its burst (burstAt, world.plant). What he planted grows a step each time he comes back to it (onGrow)
 const memory = loadMemory();
 memory.visits += 1;
-// The overture (Overture.vue): once ever, before the world (it says the words that opened the first visit, so those are
-// not written again); `/sid?obertura` shows it again, to try it
+// The overture (Overture.vue): once ever, before the world (it asks a question the words that open the first visit
+// answer, written once it is over); `/sid?obertura` shows it again, to try it
 const overture = reactive({ on: !memory.learned.overture || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('obertura')) });
 if (overture.on && typeof document !== 'undefined') document.body.classList.add('lab-story');
 function overtureDone({ skipped, sound, seconds }) {
     overture.on = false;
     document.body.classList.remove('lab-story');
-    learn('overture'); learn('words_intro');
+    learn('overture');
     visit?.overture(skipped, sound, seconds);
     scheduleHint();
+    tell('intro', 1400);
 }
 saveMemory(memory);
 refreshStory();
