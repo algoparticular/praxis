@@ -2558,33 +2558,12 @@ function splitWorld(el) {
 
 // Pañña's thread: sitting in lotus at its place, a thread of golden dots comes down from the sun (by night the moon)
 // to his third eye, as in its card, the dots flowing down it in a narrow helix, and his third eye lights up
-let wisdom = 0, wisdomAt = 0, wisdomOf = 0;
-// Vipassana's helix: sitting in lotus at its place, a thread of pink dots rises from his crown in wider and wider loops,
-// turning, as in its card (shares Pañña's `wisdom`, how far it has come)
-function drawHelix(c, now, dt, want) {
-    wisdom += ((want ? 1 : 0) - wisdom) * Math.min(1, dt * (want ? 0.5 : 1.5));
-    wisdomOf = 31;
-    const s = view.k * view.dpr * scaleAt(state.d), from = { x: sidCrown.x * view.dpr, y: sidCrown.y * view.dpr - 20 * s };
-    const N = 140, reach = Math.min(1, wisdom * 1.4);
-    c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
-    for (let n = 0; n < N; n++) {
-        const t = n / N;
-        if (t > reach) break;
-        const a = t * Math.PI * 6 - now * 0.7, R = (40 + 260 * t) * s;
-        const x = from.x + Math.cos(a) * R + t * 120 * s, y = from.y - t * 1100 * s + Math.sin(a) * R * 0.32;
-        const al = wisdom * (1 - t * 0.4) * (0.6 + 0.4 * Math.sin(now * 3 + n));
-        c.fillStyle = `rgba(255,140,190,${al})`;
-        c.beginPath(); c.arc(x, y, (2.2 + 1.4 * (1 - t)) * view.dpr, 0, Math.PI * 2); c.fill();
-    }
-    c.restore();
-}
+let wisdom = 0, wisdomAt = 0;
 function drawWisdom(c) {
     const now = performance.now() / 1000, dt = Math.min(0.1, now - (wisdomAt || now)); wisdomAt = now;
     const card = ui.sitting && !ui.guide && Math.min(...state.legSit) > 0.9 ? world.placeCard(state.x, state.d) : null;
-    if (card === 31 || (wisdomOf === 31 && wisdom > 0.01)) { drawHelix(c, now, dt, card === 31); return; }
     const want = card === 3 ? 1 : 0;
     wisdom += (want - wisdom) * Math.min(1, dt * (want ? 0.5 : 1.5));
-    wisdomOf = 3;
     const sky = world.skyLight();
     if (wisdom < 0.01 || !sky) return;
     const k = view.k * view.dpr, from = { x: sky.x * k, y: sky.y * k }, to = thirdEye;
