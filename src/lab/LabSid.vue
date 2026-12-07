@@ -136,7 +136,9 @@ function readFragment(i) {
 //   colour, those not met yet as faint stars (Sporá once something is planted, the Samas, Kätus, Vulpes and Aura the
 //   first time each speaks to him, `memory.met`; Particular, Sid himself, from the start; Huit, the bird, still to be
 //   drawn); a touch on one sings its note and tells its chakra and its motto. Under them the chord of every zone he has
-//   walked in (`memory.chords`): its notes, its kind and what it gives, and who leads it; a touch plays it. What came in
+//   walked in (`memory.chords`): its notes and what it is for; a touch plays it note by note and, as each sounds, writes
+//   what that note gives it (its chakra's purpose, the root facing its demon), then where it goes or why its card sounds
+//   in it (`chordInfo` in score.js, from the GDD); one chord open at a time. What came in
 //   since it was last seen (`memory.scoreSeen`) comes in out of a warm light
 const story = reactive({ dir: '', hold: false, open: false, tab: 'bitacora', herbSing: new Map(), found: 0, fresh: false, shown: false, have: new Set(), order: new Map(), herb: new Set(), herbNew: new Map(),
     known: new Set(), chords: [], scoreNew: new Map(), being: 'particular', beingSing: new Map(), chordSing: new Map() });
@@ -275,7 +277,9 @@ const figOf = Object.fromEntries(BEINGS.map((b) => [b.id, figure(b)]));
 const partStyle = (p) => ({ left: `${p.left * 100}%`, top: `${p.top * 100}%`, width: `${p.width * 100}%`, height: `${p.height * 100}%`, '--line': `url(${lineUrl(p.name)})` });
 let chordTimers = [];
 function playChord(id) {
-    story.chordSing.set(id, (story.chordSing.get(id) ?? 0) + 1);
+    // (only the one touched stays open: its count keys the notes and the lines, so they are written again each touch)
+    const n = (story.chordSing.get(id) ?? 0) + 1;
+    story.chordSing.clear(); story.chordSing.set(id, n);
     chordTimers.forEach(clearTimeout);
     chordTimers = chordInfo(chordFor(id)).notes.map((n, i) => setTimeout(() => play('garden', { midi: n.midi, level: 0.9 }), i * 260));
 }
@@ -289,8 +293,7 @@ const count = (n, of, lang, what) => {
 };
 const cardName = (id, lang) => getCard(id)?.[`name_${lang === 'en' ? 'en' : 'es'}`] ?? '';
 const scoreChords = computed(() => story.chords.map((id) => {
-    const info = chordInfo(chordFor(id));
-    return { id, info, leadKnown: story.known.has(info.notes[0].being.id) };
+    return { id, info: chordInfo(chordFor(id), id) };
 }));
 
 // Juan's characters, each a note (score.js): as one speaks to him it sings its note, and the first time one of a kind
@@ -2402,7 +2405,12 @@ onBeforeUnmount(() => {
                             <p class="chord-notes" :key="story.chordSing.get(c.id) ?? 0" :class="{ sing: story.chordSing.has(c.id) }">
                                 <span v-for="(n, k) in c.info.notes" :key="k" :style="{ '--c': n.being.colour, '--k': k }">{{ $i18n.locale === 'en' ? n.en : n.es }}</span>
                             </p>
-                            <p class="chord-say">{{ $i18n.locale === 'en' ? `${c.info.sayEn} ${c.info.leadEn(c.leadKnown)}` : `${c.info.sayEs} ${c.info.leadEs(c.leadKnown)}` }}</p>
+                            <p class="chord-say">{{ c.info.use[$i18n.locale === 'en' ? 'en' : 'es'] }}</p>
+                            <!-- touched: what each note gives, written as it sounds, and where it goes or why its card is in it -->
+                            <div v-if="story.chordSing.has(c.id)" :key="story.chordSing.get(c.id)" class="chord-lines">
+                                <p v-for="(l, k) in c.info.lines" :key="k" :style="{ '--c': c.info.notes[k].being.colour, '--k': k }">{{ l[$i18n.locale === 'en' ? 'en' : 'es'] }}</p>
+                                <p v-if="c.info.end" class="chord-end" :style="{ '--k': c.info.lines.length + 1 }">{{ c.info.end[$i18n.locale === 'en' ? 'en' : 'es'] }}</p>
+                            </div>
                         </li>
                     </ul>
                     <p class="story-total">{{ count(story.known.size, BEINGS.length, $i18n.locale, 'being') }} · {{ count(story.chords.length, 7, $i18n.locale, 'world') }}</p>
@@ -3242,6 +3250,10 @@ canvas {
 .score .chord-notes.sing span { animation: chord-note 0.9s ease-out both; animation-delay: calc(var(--k) * 0.26s); }
 @keyframes chord-note { 0%, 100% { transform: none; } 30% { transform: translateY(-5px) scale(1.25); text-shadow: 0 0 16px var(--c); } }
 .score .chord-say { font-size: 20px; line-height: 1.3; opacity: 0.9; }
+.score .chord-lines { margin-top: 8px; }
+.score .chord-lines p { font-size: 19px; line-height: 1.3; color: var(--c, #F7F8F1); text-shadow: 0 0 10px color-mix(in srgb, var(--c, #FFE6B0) 45%, transparent); animation: chord-line 0.7s ease-out both; animation-delay: calc(var(--k) * 0.26s); }
+.score .chord-lines .chord-end { margin-top: 6px; font-style: italic; color: #F7F8F1; }
+@keyframes chord-line { from { opacity: 0; filter: blur(4px); transform: translateY(4px); } to { opacity: 1; filter: none; transform: none; } }
 .score .story-count span.on { background: var(--c); box-shadow: 0 0 6px var(--c); }
 .story-total {
     margin: 16px 0 2px;
@@ -3274,7 +3286,7 @@ canvas {
 }
 .story-count span.on { background: #F7F8F1; box-shadow: 0 0 6px rgba(255, 240, 200, 0.8); }
 @media (prefers-reduced-motion: reduce) {
-    .score li .figure, .score li .dot, .score .chords li, .score .chord-notes span { animation: none !important; }
+    .score li .figure, .score li .dot, .score .chords li, .score .chord-notes span, .score .chord-lines p { animation: none !important; }
     .frag.fresh, .frag.locked, .herbarium li.fresh img, .herbarium li.fresh .name, .herbarium .plant.sing, .herbarium .plant.sing img, .herbarium .light { animation: none !important; }
     .story-icon.fresh { animation: none; box-shadow: 0 0 18px 4px rgba(255, 240, 200, 0.7); }
     .story-icon.got, .story-icon.got span, .story-icon.got::before, .story-icon.got::after, .story-icon.hint, .story-icon.hint::before { animation: none; }
