@@ -1940,7 +1940,9 @@ function update(dt, now) {
     const card = seated ? world.placeCard(state.x, state.d) : null;
     state.underTree = card ? state.underTree + dt : 0;
     // under Sporá's tree with the seven notes of this octave heard: there the octave closes (and nothing is planted)
-    const atTree = seated && card == null && !ui.guide && octaveDue() && underSpora();
+    // (under her tree nothing is planted, whether the octave is due or not: it is her place)
+    const byTree = seated && card == null && world.speakerNear(state.x, state.d, TREE_SIT)?.who === 'spora';
+    const atTree = byTree && !ui.guide && octaveDue() && underSpora();
     // away from the places, with seeds, he plants one in front of him (once each time he sits)
     // (the seed leaves the button SOW.fly s before PLANT_AFTER and flies to his heart; then, as a light, through him and
     // under the ground to where it is born)
@@ -1949,8 +1951,8 @@ function update(dt, now) {
         state.plantT = 0; state.planted = false; state.sowing = null; state.portalDone = false; state.tending = null;
         bloom.card = null; bloom.done = false;
         octave.on = false; octave.t = 0; octave.done = false;
-    } else if (ui.guide || atTree) {
-        // (a meditation, or under Sporá's tree as the octave closes: nothing is planted and nothing grows)
+    } else if (ui.guide || byTree) {
+        // (a meditation, or under Sporá's tree: nothing is planted and nothing grows)
     } else if (seated && !card && !state.planted && (state.tending ??= world.plantBy(state.x, state.d))) {
         // by a plant of his he plants nothing: after the same moment it grows a step, or, grown since he came, it dances
         state.plantT += dt;
