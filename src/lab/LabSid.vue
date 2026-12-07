@@ -638,25 +638,32 @@ function nightSecrets(dt, seated) {
     const before = state.starT ?? 0;
     state.starT = starry ? before + dt : 0;
     // (once a sitting, a while into it: whether the sky shows its figure this time)
-    if (starry && before <= CONSTELLATION_AFTER && state.starT > CONSTELLATION_AFTER && !figureShown && !state.lookUp && inHours(CONSTELLATION_HOURS) && Math.random() < CONSTELLATION_ODDS) {
+    if (starry && before <= CONSTELLATION_AFTER && state.starT > CONSTELLATION_AFTER && !figureShown && !state.lookUp && !giftedThisSitting() && inHours(CONSTELLATION_HOURS) && Math.random() < CONSTELLATION_ODDS) {
         figureShown = true; state.lookUp = true; state.lookBy = 'stars';
     }
     if (state.lookBy === 'stars' && (!starry || dark < 0.45)) state.lookUp = false;
     state.look = Math.max(0, Math.min(1, (state.look ?? 0) + (state.lookUp ? dt : -dt) / LOOK_TIME));
     if (state.lookUp && state.lookBy === 'stars' && !state.figure && state.look >= 1 && stars) {
         const card = world.placeCard(state.x, state.d) ?? world.zoneCard();
-        stars.constellation(constellationFigure(card), { color: RULITO_COLOURS[card] ?? RULITO_COLOURS[15] });
-        state.figure = setTimeout(() => { if (state.figure) play('star'); }, CONSTELLATION_TIME * 1000);
+        const figure = constellationFigure(card), all = figure.flatMap((st) => st.points);
+        stars.constellation(figure, { color: RULITO_COLOURS[card] ?? RULITO_COLOURS[15] });
+        // (whole, it gives him something, falling from its middle)
+        const middle = { x: all.reduce((a, [x]) => a + x, 0) / all.length, y: all.reduce((a, [, y]) => a + y, 0) / all.length };
+        state.figure = setTimeout(() => {
+            if (!state.figure) return;
+            play('star');
+            skyGift('constellation', middle);
+        }, CONSTELLATION_TIME * 1000);
         if (!memory.learned.constellation) learn('constellation');
         visit?.secret('constellation', { card_id: card });
     }
     if (state.figure && !state.lookUp) { clearTimeout(state.figure); state.figure = null; stars?.constellation(null); }
     // (the sky answers his stillness with a shooting star near, now and then)
-    if (starry && !state.starGiven) {
+    if (starry && !state.starGiven && !state.lookUp) {
         state.shootT = (state.shootT ?? 0) + dt;
         if (state.shootT > SHOOT_EVERY) { state.shootT = 0; if (Math.random() < SHOOT_ODDS) stars?.shoot(true); }
     } else state.shootT = 0;
-    if (!ui.sitting) state.starGiven = false;
+    if (!ui.sitting) state.starGiven = state.skyGiven = false;
 }
 
 // The secrets of the day, the night's mirror (December 2026: the world's day is the person's own, so whoever only comes
@@ -813,7 +820,7 @@ function daySecrets(dt, seated) {
     const before = state.dayT ?? 0;
     state.dayT = sunny ? before + dt : 0;
     // the clouds' figure: once a visit, a while into a sitting
-    if (sunny && before <= CONSTELLATION_AFTER && state.dayT > CONSTELLATION_AFTER && !cloudShown && !state.lookUp && inHours(CLOUD_HOURS) && Math.random() < CONSTELLATION_ODDS) {
+    if (sunny && before <= CONSTELLATION_AFTER && state.dayT > CONSTELLATION_AFTER && !cloudShown && !state.lookUp && !giftedThisSitting() && inHours(CLOUD_HOURS) && Math.random() < CONSTELLATION_ODDS) {
         cloudShown = true; state.lookUp = true; state.lookBy = 'clouds';
         const card = world.placeCard(state.x, state.d) ?? world.zoneCard();
         state.cloudOf = { card, points: undefined };
@@ -833,12 +840,15 @@ function daySecrets(dt, seated) {
         f.t += dt;
         if (!state.lookUp || state.lookBy !== 'clouds') f.part += dt;
         if (f.part > CLOUD_PART) state.cloud = null;
-        else if (!f.rang && !f.part && f.t > CLOUD_GATHER) { f.rang = true; play('star'); }
+        else if (!f.rang && !f.part && f.t > CLOUD_GATHER) {
+            f.rang = true; play('star');
+            skyGift('clouds', { x: f.cx + Math.min(f.t * 1.5, f.room) * f.way, y: f.cy });
+        }
     }
     // the butterfly: once a sitting
     const b = state.butterfly;
     if (!b) {
-        if (sunny && !state.dayGiven) {
+        if (sunny && !state.dayGiven && !state.lookUp) {
             state.flyT = (state.flyT ?? 0) + dt;
             if (state.flyT > BUTTERFLY_EVERY) {
                 state.flyT = 0;
@@ -867,9 +877,33 @@ function daySecrets(dt, seated) {
     }
     if (!ui.sitting) state.dayGiven = false;
 }
+// One gift a sitting: a shooting star's seed, a butterfly's or the sky's figure's, never two (the figure does not come
+// once a star or a butterfly has given, or while a butterfly is about; while the figure is up no star or butterfly is sent)
+const giftedThisSitting = () => !!(state.starGiven || state.dayGiven || state.skyGiven || state.butterfly);
+// a fragment of the story still hidden, at random (false with the eighteen found)
+function giveFragment() {
+    const left = FRAGMENTS.map((f, i) => i).filter((i) => !memory.fragments.includes(i));
+    if (!left.length) return false;
+    const i = left[Math.floor(Math.random() * left.length)];
+    memory.fragments.push(i); saveMemory(memory); readFragment(i);
+    visit?.fragment(memory.fragments.length);
+    return true;
+}
+// The sky's figure whole (the constellation by night, the clouds' by day): it gives him something, drawn by lot, half
+// the times a seed of light falling from it to his feet, half a fragment of the story still hidden (a seed once the
+// eighteen are found). `from`: where on the screen it falls from
+function skyGift(kind, from) {
+    if (!ui.sitting || ui.guide || portal.card != null || gone || giftedThisSitting()) return;
+    state.skyGiven = state.starGiven = state.dayGiven = true;
+    if (Math.random() < 0.5 && giveFragment()) { visit?.secret(`${kind}_fragment`); return; }
+    state.planted = true;          // (it is not planted where it fell: it is kept, as the shooting star's)
+    visit?.secret(`${kind}_seed`);
+    const feet = toScreen(state.x, state.d - 60);
+    fly(from, feet, STAR_LIGHT, () => { burstAt(feet, `rgb(${STAR_LIGHT.join(',')})`); addSeed(STAR_SEED, feet, STAR_LIGHT); }, 1500);
+}
 // a near shooting star while he sits by night: a seed of light falls from it to his feet, and from there to the seed
 function starFell() {
-    if (!ui.sitting || ui.guide || state.starGiven || world.night() < 0.5 || portal.card != null) return;
+    if (!ui.sitting || ui.guide || state.starGiven || state.lookUp || state.skyGiven || world.night() < 0.5 || portal.card != null) return;
     state.starGiven = true;
     state.planted = true;          // (it is not planted where it fell: it is kept, to be planted wherever he chooses)
     visit?.secret('star_seed');
@@ -1187,12 +1221,8 @@ const world = createWorld({
     firstSeed: firstVisit ? { ...FIRST_SEED } : null,
     // (each mark gives a fragment still hidden, at random: the story is found out of order)
     onMark: () => {
-        const left = FRAGMENTS.map((f, i) => i).filter((i) => !memory.fragments.includes(i));
         // (with the eighteen found, a mark gives one of them again, at random, for now)
-        if (!left.length) { saveMemory(memory); readFragment(Math.floor(Math.random() * FRAGMENTS.length)); return; }
-        const i = left[Math.floor(Math.random() * left.length)];
-        memory.fragments.push(i); saveMemory(memory); readFragment(i);
-        visit?.fragment(memory.fragments.length);
+        if (!giveFragment()) { saveMemory(memory); readFragment(Math.floor(Math.random() * FRAGMENTS.length)); }
     },
     onGrow: () => { saveMemory(memory); play('star'); },
     onSing: (p) => sing(p),
@@ -2558,33 +2588,12 @@ function splitWorld(el) {
 
 // Pañña's thread: sitting in lotus at its place, a thread of golden dots comes down from the sun (by night the moon)
 // to his third eye, as in its card, the dots flowing down it in a narrow helix, and his third eye lights up
-let wisdom = 0, wisdomAt = 0, wisdomOf = 0;
-// Vipassana's helix: sitting in lotus at its place, a thread of pink dots rises from his crown in wider and wider loops,
-// turning, as in its card (shares Pañña's `wisdom`, how far it has come)
-function drawHelix(c, now, dt, want) {
-    wisdom += ((want ? 1 : 0) - wisdom) * Math.min(1, dt * (want ? 0.5 : 1.5));
-    wisdomOf = 31;
-    const s = view.k * view.dpr * scaleAt(state.d), from = { x: sidCrown.x * view.dpr, y: sidCrown.y * view.dpr - 20 * s };
-    const N = 140, reach = Math.min(1, wisdom * 1.4);
-    c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
-    for (let n = 0; n < N; n++) {
-        const t = n / N;
-        if (t > reach) break;
-        const a = t * Math.PI * 6 - now * 0.7, R = (40 + 260 * t) * s;
-        const x = from.x + Math.cos(a) * R + t * 120 * s, y = from.y - t * 1100 * s + Math.sin(a) * R * 0.32;
-        const al = wisdom * (1 - t * 0.4) * (0.6 + 0.4 * Math.sin(now * 3 + n));
-        c.fillStyle = `rgba(255,140,190,${al})`;
-        c.beginPath(); c.arc(x, y, (2.2 + 1.4 * (1 - t)) * view.dpr, 0, Math.PI * 2); c.fill();
-    }
-    c.restore();
-}
+let wisdom = 0, wisdomAt = 0;
 function drawWisdom(c) {
     const now = performance.now() / 1000, dt = Math.min(0.1, now - (wisdomAt || now)); wisdomAt = now;
     const card = ui.sitting && !ui.guide && Math.min(...state.legSit) > 0.9 ? world.placeCard(state.x, state.d) : null;
-    if (card === 31 || (wisdomOf === 31 && wisdom > 0.01)) { drawHelix(c, now, dt, card === 31); return; }
     const want = card === 3 ? 1 : 0;
     wisdom += (want - wisdom) * Math.min(1, dt * (want ? 0.5 : 1.5));
-    wisdomOf = 3;
     const sky = world.skyLight();
     if (wisdom < 0.01 || !sky) return;
     const k = view.k * view.dpr, from = { x: sky.x * k, y: sky.y * k }, to = thirdEye;

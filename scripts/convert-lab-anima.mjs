@@ -80,7 +80,7 @@ const PIECES = {
     foxEyes: { from: 'vulpes', layers: [2], ...FOX },
     foxTail: { from: 'vulpes', layers: [3], ...FOX },
     // Huit: his body with his wing's hatching and his curled tail, and his eyes
-    huitBody: { from: 'huit', layers: [1], ...HUIT },
+    huitBody: { from: 'huit', layers: [1], ...HUIT, gap: 1, smallest: 8 },   // (thin: the band of its curled tail, pinched by a thicker line, was left unpainted)
     huitEyes: { from: 'huit', layers: [2], ...HUIT },
     // the stones (a cairn of three on two big ones, with grass): the world paints them in its zone's stones
     anStones: { layers: [10], fill: '#D9D4C7', own: false },
