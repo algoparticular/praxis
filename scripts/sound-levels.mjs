@@ -7,6 +7,7 @@
 //   the limiter starts at -12 dBFS (createMaster), so the further over that, the more it bends the sound
 // - harsh: how much of the effect's energy lies between 2 and 6 kHz, where a phone's speaker and the ear are harshest
 // Run by hand (it is not part of npm run check): node scripts/sound-levels.mjs [effect ...]
+/* global synth */ // (in the page: the bundle of synth.js)
 import { build } from 'esbuild';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
