@@ -612,7 +612,7 @@ onBeforeUnmount(() => {
                 <div class="card">
                     <!-- few words: the game's name, the end's, a word on a button, and between turns whose turn it is under their heads -->
                     <template v-if="game.phase === 'intro'">
-                        <h2>{{ t('Escondidas', 'Hide and seek') }}</h2>
+                        <h2>{{ t('¿Dónde estás?', 'Where are you?') }}</h2>
                         <!-- two heads, two people on one phone; one head, you alone against Sad -->
                         <div class="modes">
                             <button class="mode glass" :aria-label="t('Con un amigo', 'With a friend')" :title="t('Con un amigo', 'With a friend')" @click="begin('friend')">
