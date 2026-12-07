@@ -147,7 +147,7 @@ const EYES = {
 // left fox stands at the feet of the being on the left and its feet are a touch lower, but it goes behind him
 const BACK = { fire_foxLeft: 30 };
 // what lets go of glowing spores by night (they rise from its caps and fade)
-const SPORES = new Set(['shrooms', 'shroom', 'grove', 'mushrooms', 'caps', ...Array.from({ length: 9 }, (_, i) => `hgClump${i}`), 'bloom0', 'bloom1', 'bloom2', 'bloom3', 'bloom4',
+const SPORES = new Set(['shrooms', 'shroom', 'grove', 'mushrooms', 'caps', ...Array.from({ length: 12 }, (_, i) => `hgClump${i}`), 'bloom0', 'bloom1', 'bloom2', 'bloom3', 'bloom4',
     'pondFern', 'pondTuft0', 'pondTuft1', 'pondTuft2', 'pondSprout', 'pondShrooms']);
 const BLOCKS = new Set(['pebbleGrass', 'pebbleFlat', 'cairn', 'grove', 'stack', 'trRocks', 'trCairn', 'anStones']);
 // The stones with a stack of little stones on top (hers, Juan's and Transformación's) catch the eye: seen often and close
@@ -158,9 +158,9 @@ const STACKS = new Set(['cairn', 'anStones', 'trCairn']);
 const STACK_EVERY = [3, 2];
 const PLAIN = ['pebble', 'pebbles', 'pebbleGrass', 'pebbleFlat'];
 const TALL = new Set(['fern', 'fernSmall', 'cairn', 'grove', 'grPalm', 'anTree', 'anPalm']);
-// Hogar's own mushrooms, those of its cell's crown, each a clump cut out of it and stood upright (convert-lab-suelo.mjs):
-// the first three with a big one, the rest smaller
-const HG_CLUMPS = Array.from({ length: 9 }, (_, i) => `hgClump${i}`);
+// Hogar's own mushrooms, those of its cell's crown: clumps cut out of it and stood upright, only whole mushrooms on a
+// mound of their own (convert-lab-suelo.mjs, `whole`); the first three with a big one, the rest smaller
+const HG_CLUMPS = Array.from({ length: 12 }, (_, i) => `hgClump${i}`);
 const CURLS = ['pacCurl0', 'pacCurl1', 'pacCurl2', 'pacCurl3', 'pacCurl4', 'pacCurl5', 'pacCurl6'];
 // Seeds: now and then one lies on the ground (SEED_CHANCE of the stretches), of the card of the zone where it lies; he
 // picks it up as he walks over it, and sitting in lotus away from the places he plants one in front of him. What it
@@ -599,7 +599,7 @@ const HOGAR_RING = (() => {
         const clump = [[0, 0, 1.25], [-0.13, 25, 0.65], [0.12, -20, 0.8]].slice(0, 2 + (n % 2));
         for (const [da, dr, k] of clump) {
             const b = a + da, rr = 1 + (dr + (rnd() - 0.5) * 50) / 600, size = k * front * (0.85 + rnd() * 0.3);
-            out.push([HG_CLUMPS[k >= 1 ? Math.floor(rnd() * 3) : 3 + Math.floor(rnd() * 6)], Math.cos(b) * 720 * rr, 160 + Math.sin(b) * 170 * rr, rnd() < 0.5 ? size : -size, 0.12]);
+            out.push([HG_CLUMPS[k >= 1 ? Math.floor(rnd() * 3) : 3 + Math.floor(rnd() * 9)], Math.cos(b) * 720 * rr, 160 + Math.sin(b) * 170 * rr, rnd() < 0.5 ? size : -size, 0.12]);
         }
     }
     out.push(['hgLarva', 380, 60, 1.4, 0.15]);

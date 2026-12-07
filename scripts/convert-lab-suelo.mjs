@@ -30,6 +30,7 @@ const ciclos = JSON.parse(await (await import('node:fs/promises')).readFile(path
 const SACCA = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(root, 'src', 'composables', 'saccaScene.json'), 'utf8'));
 const atlas = (i) => { const [, , w, h, ax, ay] = ciclos.plants[i]; return [ax, ay, w, h]; };
 
+const WHOLE_RISE = 30;   // px a mushroom has to rise over the cut to be kept whole (`whole`: smaller ones sink in the mound)
 const GAP = 3;          // px the line is thickened by before finding what is inside (so small gaps do not let the outside in)
 
 // name: { from (a layer in public/assets), crop [x, y, w, h] (px of that layer), unit (world units a pixel), inside:
@@ -152,6 +153,12 @@ const PIECES = {
     hgInside: { compose: [['hogar/golgi', 972, 1164], ['hogar/bucle', 753, 887], ['hogar/mitocondria', 1332, 987], ['hogar/vesiculas', 822, 1158],
         ['hogar/garabato', 1297, 851], ['hogar/rulo', 1001, 1141]], canvas: [555, 528, 1022, 1050], unit: 0.95, inside: 'none' },
     hgLarva: { card: ['hogar', 'larva'], unit: 0.95, inside: 'colour', dark: 80 },
+    // (the cell's own mushrooms, those of its crown, December 2026: clumps of them cut out of the crown and stood upright
+    // along the ring, `straighten`, only whole mushrooms kept on a new mound of their own, `whole`; the first three with
+    // a big one. Hogar's world grows these most, and its ring round the lagoon is of these: HG_CLUMPS in sidWorld.js)
+    ...Object.fromEntries([9, 42, 28, 6, 12, 16, 20, 24, 35, 38, 40, 44].map((k, i) => [`hgClump${i}`,
+        { from: 'hogar/crown', straighten: [[522.5, 552.5], -Math.PI / 2 + k / 48 * Math.PI * 2, 366, 578, 150, 460], whole: [34, 22],
+            unit: 1, inside: 'colour', dark: 75 }])),
     // Khanti: the chakana of its middle sign, alone, with its stipple of light (khantiLayers.json; its picture was made
     // smaller than the card has it, so it is drawn back at the card's size); its flasks and tubes lie on the ground,
     // drawn in code
@@ -262,36 +269,55 @@ for (const [name, piece] of Object.entries(PIECES)) {
         }
         // (only what is drawn: the faint stipple of the crown's halo round it goes)
         if (piece.solid) for (let k = 3; k < out.length; k += 4) out[k] = out[k] < piece.solid ? 0 : Math.min(255, Math.round((out[k] - piece.solid) * 255 / (255 - piece.solid) * 1.3));
-        // (`trim`: what stands above its foot, the lowest `trim` px, and touches a side goes, with its soft edge)
-        if (piece.trim) {
-            const top = H - piece.trim, gone = new Uint8Array(W * H), A = (u, v) => out[(v * W + u) * 4 + 3];
-            const flood = (u0, v0) => {
-                const st = [[u0, v0]];
+        // (`whole`: [cut, mound]: only whole mushrooms are kept, on a new foot. The crown's own foot is a thick mass with
+        // the bottoms of every stem in it, so it cannot be cut without leaving stubs: everything is cut at `cut` px over
+        // the bottom, and of what stands above that line only what touches no side of the window, has a cap (the
+        // crown's pink) and rises at least WHOLE_RISE px is kept, with its soft edge; under it a low mound in the
+        // crown's mauve, `mound` px deep, with its dark line along its arched top and its ends rounded, over the stems'
+        // cut ends, so they grow out of it. Nothing is faded over a mushroom)
+        if (piece.whole) {
+            const [CUT, MOUND] = piece.whole, line = H - CUT, A = (u, v) => out[(v * W + u) * 4 + 3];
+            const comp = new Int32Array(W * H).fill(-1), comps = [];
+            for (let v0 = 0; v0 < line; v0++) for (let u0 = 0; u0 < W; u0++) {
+                if (comp[v0 * W + u0] >= 0 || A(u0, v0) < 120) continue;
+                const id = comps.length, c = { side: false, cap: 0, t: H }, st = [[u0, v0]];
+                comps.push(c);
                 while (st.length) {
                     const [u, v] = st.pop();
-                    if (u < 0 || v < 0 || u >= W || v >= top) continue;
+                    if (u < 0 || v < 0 || u >= W || v >= line) continue;
                     const i = v * W + u;
-                    if (gone[i] || A(u, v) < 120) continue;
-                    gone[i] = 1; st.push([u + 1, v], [u - 1, v], [u, v + 1], [u, v - 1]);
+                    if (comp[i] >= 0 || A(u, v) < 120) continue;
+                    comp[i] = id; c.t = Math.min(c.t, v);
+                    if (out[i * 4] > 180) c.cap++;
+                    if (u === 0 || u === W - 1) c.side = true;
+                    st.push([u + 1, v], [u - 1, v], [u, v + 1], [u, v - 1]);
                 }
-            };
-            for (let v = 0; v < top; v++) { flood(0, v); flood(W - 1, v); }
-            for (let pass = 0; pass < 3; pass++) {
-                const more = [];
-                for (let v = 0; v < top; v++) for (let u = 1; u < W - 1; u++) {
-                    const i = v * W + u;
-                    if (!gone[i] && A(u, v) < 200 && (gone[i - 1] || gone[i + 1] || (v && gone[i - W]) || gone[i + W])) more.push(i);
-                }
-                for (const i of more) gone[i] = 1;
             }
-            for (let i = 0; i < W * H; i++) if (gone[i]) out[i * 4 + 3] = 0;
-            // (and what was under it, in the foot, fades down into it, so no stem is left cut straight across)
-            const FADE = 24;
-            for (let u = 0; u < W; u++) {
-                let cut = false;
-                for (let du = -3; du <= 3 && !cut; du++) { const x = u + du; if (x >= 0 && x < W && gone[(top - 1) * W + x]) cut = true; }
-                if (!cut) continue;
-                for (let v = top; v < Math.min(H, top + FADE); v++) { const e = (v - top) / FADE; out[(v * W + u) * 4 + 3] = Math.round(out[(v * W + u) * 4 + 3] * e * e * (3 - 2 * e)); }
+            const keep = comps.map((c) => !c.side && c.cap > 12 && c.t <= line - WHOLE_RISE);
+            const kept = new Uint8Array(W * H);
+            for (let i = 0; i < W * H; i++) if (comp[i] >= 0 && keep[comp[i]]) kept[i] = 1;
+            for (let v = 0; v < line; v++) for (let u = 1; u < W - 1; u++) {
+                const i = v * W + u;
+                if (!kept[i] && A(u, v) < 120 && [i - 1, i + 1, i - W, i + W].some((j) => j >= 0 && kept[j] === 1)) kept[i] = 2;
+            }
+            for (let i = 0; i < W * H; i++) if (!kept[i]) out[i * 4 + 3] = 0;
+            const ends = [];
+            for (let u = 0; u < W; u++) if (kept[(line - 1) * W + u] === 1) ends.push(u);
+            const mL = Math.min(...ends) - 9, mR = Math.max(...ends) + 9, LINE = 3.2, MAUVE = [114, 82, 112], INK = [84, 30, 52];
+            const top0 = line - 3, bottom = top0 + MOUND, half = (mR - mL) / 2, mid = (mL + mR) / 2, R = Math.min(14, half);
+            const topAt = (u) => {
+                const x = Math.abs(u - mid), arch = top0 + 7 * (x / half) ** 2, e = x - (half - R);
+                return e <= 0 ? arch : arch + (bottom - arch) * (1 - Math.sqrt(Math.max(0, 1 - (e / R) ** 2)));
+            };
+            for (let u = Math.max(0, mL); u <= Math.min(W - 1, mR); u++) {
+                const t = topAt(u);
+                for (let v = Math.max(0, Math.floor(t) - 1); v <= Math.min(H - 1, bottom); v++) {
+                    const d = v - t, a = Math.max(0, Math.min(1, d + 0.5)) * Math.max(0, Math.min(1, (bottom + 0.5 - v) / 4));
+                    if (a <= 0) continue;
+                    const ink = d < LINE ? 1 : Math.max(0, 1 - (d - LINE)), i = (v * W + u) * 4, under = out[i + 3] / 255 * (1 - a);
+                    for (let c = 0; c < 3; c++) out[i + c] = Math.round(((MAUVE[c] + (INK[c] - MAUVE[c]) * ink) * a + out[i + c] * under) / Math.max(1e-6, a + under));
+                    out[i + 3] = Math.round(255 * (a + under));
+                }
             }
         }
         // (its sides fading, so the arcs stand side by side with no edge)
