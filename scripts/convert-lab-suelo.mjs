@@ -152,15 +152,6 @@ const PIECES = {
     hgInside: { compose: [['hogar/golgi', 972, 1164], ['hogar/bucle', 753, 887], ['hogar/mitocondria', 1332, 987], ['hogar/vesiculas', 822, 1158],
         ['hogar/garabato', 1297, 851], ['hogar/rulo', 1001, 1141]], canvas: [555, 528, 1022, 1050], unit: 0.95, inside: 'none' },
     hgLarva: { card: ['hogar', 'larva'], unit: 0.95, inside: 'colour', dark: 80 },
-    // (its ring of mushrooms: loose mushrooms of other cards, painted in the colours of its crown (its pink-red caps,
-    // its plum line, its mauve stems, the peach under its caps): Celebración's, Upekkha's by its pond, Desafío's)
-    hgShroomA: { from: 'celebracion/mushrooms', unit: 1.2, inside: 'colour', dark: 75, palette: [[[72, 72, 120], [92, 36, 64]], [[72, 72, 96], [92, 36, 64]],
-        [[96, 72, 96], [110, 50, 80]], [[216, 120, 168], [236, 74, 122]], [[240, 216, 240], [150, 118, 146]], [[216, 168, 192], [255, 176, 105]]] },
-    hgShroomB: { compose: [['upekkha/land', 48, 1020], ['upekkha/crystals', 1202, 1237]], canvas: [1258, 1676, 342, 264], unit: 0.9, inside: 'colour', dark: 75,
-        palette: [[[96, 72, 144], [92, 36, 64]], [[96, 96, 144], [92, 36, 64]], [[96, 72, 168], [92, 36, 64]], [[240, 240, 96], [236, 74, 122]], [[240, 240, 120], [236, 74, 122]],
-            [[255, 240, 192], [255, 186, 128]], [[255, 240, 216], [160, 126, 154]]] },
-    hgShroomC: { from: 'desafio/mushrooms', unit: 1, inside: 'colour', dark: 75, palette: [[[0, 120, 144], [92, 36, 64]], [[24, 96, 144], [92, 36, 64]], [[48, 96, 144], [92, 36, 64]],
-        [[0, 96, 144], [92, 36, 64]], [[240, 120, 168], [236, 74, 122]], [[216, 144, 192], [255, 176, 105]]] },
     // Khanti: the chakana of its middle sign, alone, with its stipple of light (khantiLayers.json; its picture was made
     // smaller than the card has it, so it is drawn back at the card's size); its flasks and tubes lie on the ground,
     // drawn in code
@@ -198,9 +189,12 @@ const PIECES = {
 };
 
 await mkdir(target, { recursive: true });
-const out = { pieces: {} };
+// (only the pieces named on the command line, if any, merged into suelo.json: node scripts/convert-lab-suelo.mjs hgClump0 ...)
+const only = process.argv.slice(2);
+const out = only.length ? JSON.parse(await readFile(path.join(target, 'suelo.json'), 'utf8')) : { pieces: {} };
 
 for (const [name, piece] of Object.entries(PIECES)) {
+    if (only.length && !only.includes(name)) continue;
     let img;
     // (a layer of a card, where the card has it: its box, from the scene's json)
     if (piece.card) {
@@ -268,6 +262,38 @@ for (const [name, piece] of Object.entries(PIECES)) {
         }
         // (only what is drawn: the faint stipple of the crown's halo round it goes)
         if (piece.solid) for (let k = 3; k < out.length; k += 4) out[k] = out[k] < piece.solid ? 0 : Math.min(255, Math.round((out[k] - piece.solid) * 255 / (255 - piece.solid) * 1.3));
+        // (`trim`: what stands above its foot, the lowest `trim` px, and touches a side goes, with its soft edge)
+        if (piece.trim) {
+            const top = H - piece.trim, gone = new Uint8Array(W * H), A = (u, v) => out[(v * W + u) * 4 + 3];
+            const flood = (u0, v0) => {
+                const st = [[u0, v0]];
+                while (st.length) {
+                    const [u, v] = st.pop();
+                    if (u < 0 || v < 0 || u >= W || v >= top) continue;
+                    const i = v * W + u;
+                    if (gone[i] || A(u, v) < 120) continue;
+                    gone[i] = 1; st.push([u + 1, v], [u - 1, v], [u, v + 1], [u, v - 1]);
+                }
+            };
+            for (let v = 0; v < top; v++) { flood(0, v); flood(W - 1, v); }
+            for (let pass = 0; pass < 3; pass++) {
+                const more = [];
+                for (let v = 0; v < top; v++) for (let u = 1; u < W - 1; u++) {
+                    const i = v * W + u;
+                    if (!gone[i] && A(u, v) < 200 && (gone[i - 1] || gone[i + 1] || (v && gone[i - W]) || gone[i + W])) more.push(i);
+                }
+                for (const i of more) gone[i] = 1;
+            }
+            for (let i = 0; i < W * H; i++) if (gone[i]) out[i * 4 + 3] = 0;
+            // (and what was under it, in the foot, fades down into it, so no stem is left cut straight across)
+            const FADE = 24;
+            for (let u = 0; u < W; u++) {
+                let cut = false;
+                for (let du = -3; du <= 3 && !cut; du++) { const x = u + du; if (x >= 0 && x < W && gone[(top - 1) * W + x]) cut = true; }
+                if (!cut) continue;
+                for (let v = top; v < Math.min(H, top + FADE); v++) { const e = (v - top) / FADE; out[(v * W + u) * 4 + 3] = Math.round(out[(v * W + u) * 4 + 3] * e * e * (3 - 2 * e)); }
+            }
+        }
         // (its sides fading, so the arcs stand side by side with no edge)
         if (piece.fadeSides) for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) {
             const e = Math.min(u, W - 1 - u) / (W * piece.fadeSides);
@@ -286,7 +312,7 @@ for (const [name, piece] of Object.entries(PIECES)) {
     if (piece.rotate) img = sharp(await img.rotate(piece.rotate).png().toBuffer());
     const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
     // (painted again in another card's colours, `palette`: each pixel takes the colours of the nearest of its own,
-    // blended softly, so its shading and its edges stay: Hogar's ring of mushrooms, in its crown's pink, plum and peach)
+    // blended softly, so its shading and its edges stay; Hogar's ring was made so until its crown's own mushrooms took its place)
     if (piece.palette) {
         for (let i = 0; i < data.length; i += 4) {
             if (!data[i + 3]) continue;
