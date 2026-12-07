@@ -24,6 +24,8 @@ Qué dinámica propone cada verbo: más abajo, en "Dinámicas: qué propone cada
 
 Las notas siguen la correspondencia tradicional Do–Si; la decisión de música se toma aparte.
 
+El propósito y el demonio de cada uno se leen en la Partitura del mundo de Sid: al tocar un acorde, cada nota dice el propósito de su chakra y la fundamental, además, el demonio que enfrenta (`CHAKRA` en `src/lab/score.js`, con su traducción).
+
 ## Dos corrientes: de Arraigar a Soltar
 Lectura de trabajo, todavía abierta. Sale del libro *Cuerpo de Oriente, mente de Occidente* (corrientes energéticas y el viaje completo de los chakras) y de las notas de Juan en Notion. Los "7 movimientos" de esas notas son estos siete verbos.
 
