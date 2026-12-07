@@ -73,16 +73,17 @@ function layout(w) {
         const cx = w / 2;
         return { heart, base, rise, size, gap, cx, row: true };
     }
-    // upright: a stack, every other step to the other side, so each has room
-    const rise = Math.max(160, base - top - 40);
-    const size = Math.max(70, Math.min(150, w * 0.34, (rise / (N - 1)) * 1.6));
-    const amp = Math.max(0, Math.min(w / 2 - size * 0.55 - 12, size * 0.85));
-    const cx = w / 2;
-    return { heart, base, rise, size, amp, cx };
+    // upright: one column, Do at the bottom and the Do above at the top, so it reads as a scale climbing (a stack
+    // alternating sides read as two columns on a phone, December 2026); it may come down past him, the world is veiled
+    const low = Math.max(base, Math.min(h * 0.8, h - 150));
+    const rise = Math.max(160, low - top - 30);
+    const size = Math.max(56, Math.min(120, w * 0.3, rise / (N - 1)));
+    return { heart, base: low, rise, size, cx: w / 2 };
 }
 const spotOf = (L, v) => ({
-    x: L.row ? L.cx + (v - (N - 1) / 2) * L.gap : L.cx - Math.cos(Math.PI * v) * L.amp,
-    y: L.base - ((voices[v].midi - lowest) / range) * L.rise,
+    x: L.row ? L.cx + (v - (N - 1) / 2) * L.gap : L.cx,
+    // (in a column, one step a note, so none covers the next; in a row, as high as its pitch)
+    y: L.base - (L.row ? (voices[v].midi - lowest) / range : v / (N - 1)) * L.rise,
 });
 const BIRTH = voices.map((v, i) => ({ a: Math.PI * (1.1 + 0.8 * (i + 0.5) / N), r: 70, bend: (Math.random() - 0.5) * 0.6 }));
 const SHELLS = voices.map(() => [1, 2, 3].map((j) => ({ r: 4 + 6 * j, w: (2.4 / j) * (Math.random() < 0.5 ? 1 : -1), tilt: Math.random() * Math.PI, flat: 0.28 + Math.random() * 0.25 })));

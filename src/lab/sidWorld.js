@@ -684,7 +684,7 @@ const PLACES = [
     // her tree in Hogar's world (December 2026): Hogar's being is Sporá, every plant and mushroom, and her tree stands
     // for it as the others' beings walk theirs, off to one side of its place (dx across, by its row's side, as Juan's
     // characters) and back; only a tree there: no card opens under it and it thinks nothing aloud (`quiet`)
-    { card: 'hogar', kind: 'tree', id: 25, dx: -0.3, dd: 0.12 * ZONE_D, quiet: true },
+    { card: 'hogar', kind: 'tree', id: 25, dx: -0.3, dd: 0.12 * ZONE_D, quiet: true, colours: [0, 3] },
     { card: 'metta', kind: 'nest', id: 8, dd: 0, reach: 1100, anchor: [1082, 1729], depthK: 1.1,
         parts: ['nest'], crowd: ['metta0', 'metta1', 'metta2', 'metta3', 'metta4', 'metta5', 'mettaFox', 'mettaKitten'],
         block: { r: 330 }, sit: 350, clear: { w: 1150, front: 420, back: 620 } },
@@ -1916,19 +1916,22 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             // her tree, round its foot: the trunk with its roots, its bark, and its crown swaying a little with the wind
             // about the top of the trunk (its plants and stones are spread over the world, each on the ground). The crown's
             // colour goes behind the trunk, its line over it
+            const own = ZONES.find((z) => z.card === item.place.card)?.palette ?? PALETTE;
             const k = TREE.scale, part = (name, colour, opts = {}) => {
                 const box = boxOf(name), left = (box[0] - TREE.foot.x) * k, top = (box[1] - TREE.foot.y) * k;
                 if (opts.sway) {
                     const px = left + box[2] * k / 2, py = top + box[3] * k;
                     c.save(); c.translate(px, py); c.rotate(opts.sway); c.translate(-px, -py);
-                    piece(c, name, left, top, k, PALETTE[colour], col, opts.tintLine, opts.layer);
+                    piece(c, name, left, top, k, own[colour], col, opts.tintLine, opts.layer);
                     c.restore();
-                } else piece(c, name, left, top, k, PALETTE[colour], col, opts.tintLine, opts.layer);
+                } else piece(c, name, left, top, k, own[colour], col, opts.tintLine, opts.layer);
             };
-            const sway = wind(item.x) * 0.04;
-            part('crown', 1, { sway, layer: 'fill' });
-            part('trunk', 4); part('bark', 4);
-            part('crown', 1, { sway, layer: 'line' });
+            // (her crown and trunk in two of its world's colours, `colours` on its place: Hogar's, December 2026; by
+            // default Ciclos's orange and teal, as she was first coloured)
+            const sway = wind(item.x) * 0.04, [crown, trunk] = item.place.colours ?? [1, 4];
+            part('crown', crown, { sway, layer: 'fill' });
+            part('trunk', trunk); part('bark', trunk);
+            part('crown', crown, { sway, layer: 'line' });
             break;
         }
         case 'place': {

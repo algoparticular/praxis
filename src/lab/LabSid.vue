@@ -1107,7 +1107,11 @@ const TREE_SIT = 700;                // how near her tree counts as under it (as
 const OCTAVE_COLOURS = BEINGS.map((b) => b.colour);
 const octave = reactive({ on: false, t: 0, done: false });
 const octaveDue = () => OCTAVE_WORLDS.every((c) => memory.heard.includes(c));
-const underSpora = () => world.speakerNear(state.x, state.d, TREE_SIT)?.who === 'spora';
+// (under her crown and in front of her trunk, where he is seen: sitting behind it, hidden, does not count)
+const underSpora = () => {
+    const s = world.speakerNear(state.x, state.d, TREE_SIT);
+    return s?.who === 'spora' && state.d < s.d - 40 && Math.abs(state.x - s.x) < 520;
+};
 const octaveAt = () => ({ heart: sowAt.heart, crown: sidCrown });
 function closeOctave() {
     octave.done = true; octave.t = 0;
