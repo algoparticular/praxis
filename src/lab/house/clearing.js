@@ -121,7 +121,8 @@ const LAYOUTS = {
     tall: {
         // (on a phone held upright nothing is far at the back: what is far is small on a narrow screen)
         room: { x0: -1150, x1: 1150, d0: -300, d1: 1900 }, bounds: { x0: -1070, x1: 1070, d0: -230, d1: 1810 },
-        door: { d: 1000 },
+        // (they come in from behind the big tree on the left, into the open between the pine cone and the mushrooms)
+        door: { d: 760, in: 420 },
         dew: [[-150, 190, 220, 130], [60, 1350, 170, 140], [-320, 1600, 180, 110]],
         spots: [['lotus', -640, 1720, 340, 220, -640, 1500], ['fern', 700, 1740, 460, 220, 700, 1520],
             ['log', 700, 1230, 560, 200, 700, 1010], ['cone', -640, 1270, 300, 220, -640, 1050],
@@ -131,7 +132,7 @@ const LAYOUTS = {
     },
     wide: {
         room: { x0: -1750, x1: 1750, d0: -300, d1: 1700 }, bounds: { x0: -1670, x1: 1670, d0: -230, d1: 1610 },
-        door: { d: 650 },
+        door: { d: 650, in: 210 },
         dew: [[-650, 540, 220, 140], [480, 1300, 200, 130], [950, -90, 200, 110]],
         spots: [['lotus', -1050, 1600, 340, 220, -1050, 1400], ['fern', 760, 1620, 460, 220, 760, 1400],
             ['log', 1050, 1000, 560, 200, 1050, 780], ['cone', -550, 1150, 300, 220, -550, 930],
@@ -161,7 +162,7 @@ export function setLayout(name) {
     layout = name;
     const L = LAYOUTS[name];
     Object.assign(ROOM, L.room); Object.assign(BOUNDS, L.bounds); Object.assign(DOOR, L.door);
-    Object.assign(ENTRY.from, { x: ROOM.x0 - 60, d: DOOR.d + DOOR.w / 2 }); Object.assign(ENTRY.to, { x: ROOM.x0 + 210, d: DOOR.d + DOOR.w / 2 - 40 });
+    Object.assign(ENTRY.from, { x: ROOM.x0 - 60, d: DOOR.d + DOOR.w / 2 }); Object.assign(ENTRY.to, { x: ROOM.x0 + (DOOR.in ?? 210), d: DOOR.d + DOOR.w / 2 - 40 });
     SPOTS.length = 0;
     for (const [id, x, d, w, dd, sx, sd] of L.spots) SPOTS.push({ id, es: NAMES[id][0], en: NAMES[id][1], x, d, w, dd, h: PIECES[id].h, spot: { x: sx, d: sd } });
     DECOR.length = 0;
@@ -319,6 +320,46 @@ function drawBelleza(c, cam, view, t) {
     strip(EDGE[0][0], EDGE[0][1], lx);
     strip(EDGE[1][0], EDGE[1][1], rx);
     c.restore();
+    // its trunks, where they stand on the meadow: drawn again over whatever is behind them (drawThings), so the Sids and
+    // what is in the clearing pass behind the trees rather than over them
+    TRUNKS.length = 0;
+    const near = bellezaParts.find((part) => part.near);
+    for (const [side, at] of [[0, lx], [1, rx]]) {
+        const [a, b] = EDGE[side], ox = at - a * k, [bx, by] = near.box;
+        for (const shape of TRUNK_SHAPES[side]) {
+            const pts = shape.map(([x, y]) => ({ x: ox + (x + bx) * k, y: y0 + (y + by) * k }));
+            const foot = Math.max(...pts.map((q) => q.y));
+            TRUNKS.push({ pts, clip: [at, (b - a) * k], k, y0, ox, d: depthAt(cam, foot) });
+        }
+    }
+}
+// The trunks of Belleza's big trees, each its outline in px of treesNear.webp (traced on it: from where its branches
+// part down to its foot), on the left strip (EDGE[0]) and the right one (EDGE[1])
+const TRUNK_SHAPES = [
+    [[[265, 760], [480, 760], [440, 900], [490, 1000], [490, 1550], [566, 1790], [225, 1790], [275, 1550], [270, 1000]],
+        [[560, 780], [700, 780], [701, 1100], [759, 1306], [550, 1306], [592, 1100]],
+        [[505, 850], [560, 850], [566, 1049], [491, 1049]]],
+    [[[1700, 520], [1900, 520], [1885, 1000], [1890, 1500], [2000, 1704], [1599, 1704], [1705, 1500], [1709, 1000]],
+        [[1950, 600], [2055, 600], [2050, 1000], [2078, 1397], [1896, 1397], [1945, 1000]]],
+];
+const TRUNKS = [];
+// the depth of the clearing whose floor is at y on the screen (in front of its front: nearer than anything in it)
+function depthAt(cam, y) {
+    let lo = ROOM.d0 - 4000, hi = ROOM.d1 + 40000;
+    if (y >= cam.groundAt(lo)) return lo;
+    if (y <= cam.groundAt(hi)) return hi;
+    for (let n = 0; n < 40; n++) { const m = (lo + hi) / 2; if (cam.groundAt(m) > y) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+}
+function drawTrunk(c, tr) {
+    const near = bellezaParts.find((part) => part.near), img = ready(near, 'belleza');
+    if (!img) return;
+    const [x, y, w, h] = near.box;
+    c.save(); c.filter = 'brightness(0.72)';
+    c.beginPath(); c.rect(tr.clip[0], 0, tr.clip[1], 1e5); c.clip();
+    c.beginPath(); tr.pts.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.closePath(); c.clip();
+    c.drawImage(img, tr.ox + x * tr.k, tr.y0 + y * tr.k, w * tr.k, h * tr.k);
+    c.restore();
 }
 
 // The clearing itself: Belleza's wood round it, the moonlight on its meadow, the path and its dewy meadow, the patches
@@ -381,12 +422,14 @@ export function drawPrints(c, cam, prints, t = 0) {
 // Each thing of the clearing, back to front, with whatever stands among them (the puppets) put in at its depth:
 // `between(d0, d1)` draws what stands between two depths
 export function drawThings(c, cam, spots, t, between, hider = null) {
-    const all = [...spots.map((s) => ({ s, d: s.d })), ...DECOR.map((o) => ({ o, d: o.d }))].sort((a, b) => b.d - a.d);
+    const all = [...spots.map((s) => ({ s, d: s.d })), ...DECOR.map((o) => ({ o, d: o.d })),
+        ...TRUNKS.filter((tr) => tr.d < ROOM.d1 + 2000).map((tr) => ({ tr, d: tr.d }))].sort((a, b) => b.d - a.d);
     let last = Infinity;
     for (const it of all) {
         between(it.d, last);
         last = it.d;
         if (it.s) drawSpot(c, cam, it.s, t, hider);
+        else if (it.tr) drawTrunk(c, it.tr);
         else drawDecor(c, cam, it.o, t);
     }
     between(-Infinity, last);
