@@ -645,8 +645,15 @@ function nightSecrets(dt, seated) {
     state.look = Math.max(0, Math.min(1, (state.look ?? 0) + (state.lookUp ? dt : -dt) / LOOK_TIME));
     if (state.lookUp && state.lookBy === 'stars' && !state.figure && state.look >= 1 && stars) {
         const card = world.placeCard(state.x, state.d) ?? world.zoneCard();
-        stars.constellation(constellationFigure(card), { color: RULITO_COLOURS[card] ?? RULITO_COLOURS[15] });
-        state.figure = setTimeout(() => { if (state.figure) play('star'); }, CONSTELLATION_TIME * 1000);
+        const figure = constellationFigure(card), all = figure.flatMap((st) => st.points);
+        stars.constellation(figure, { color: RULITO_COLOURS[card] ?? RULITO_COLOURS[15] });
+        // (whole, it gives him something, falling from its middle)
+        const middle = { x: all.reduce((a, [x]) => a + x, 0) / all.length, y: all.reduce((a, [, y]) => a + y, 0) / all.length };
+        state.figure = setTimeout(() => {
+            if (!state.figure) return;
+            play('star');
+            skyGift('constellation', middle);
+        }, CONSTELLATION_TIME * 1000);
         if (!memory.learned.constellation) learn('constellation');
         visit?.secret('constellation', { card_id: card });
     }
@@ -833,7 +840,10 @@ function daySecrets(dt, seated) {
         f.t += dt;
         if (!state.lookUp || state.lookBy !== 'clouds') f.part += dt;
         if (f.part > CLOUD_PART) state.cloud = null;
-        else if (!f.rang && !f.part && f.t > CLOUD_GATHER) { f.rang = true; play('star'); }
+        else if (!f.rang && !f.part && f.t > CLOUD_GATHER) {
+            f.rang = true; play('star');
+            skyGift('clouds', { x: f.cx + Math.min(f.t * 1.5, f.room) * f.way, y: f.cy });
+        }
     }
     // the butterfly: once a sitting
     const b = state.butterfly;
@@ -866,6 +876,26 @@ function daySecrets(dt, seated) {
         if (b.t > BUTTERFLY_IN + b.stay + BUTTERFLY_OUT) state.butterfly = null;
     }
     if (!ui.sitting) state.dayGiven = false;
+}
+// a fragment of the story still hidden, at random (false with the eighteen found)
+function giveFragment() {
+    const left = FRAGMENTS.map((f, i) => i).filter((i) => !memory.fragments.includes(i));
+    if (!left.length) return false;
+    const i = left[Math.floor(Math.random() * left.length)];
+    memory.fragments.push(i); saveMemory(memory); readFragment(i);
+    visit?.fragment(memory.fragments.length);
+    return true;
+}
+// The sky's figure whole (the constellation by night, the clouds' by day): it gives him something, drawn by lot, half
+// the times a seed of light falling from it to his feet, half a fragment of the story still hidden (a seed once the
+// eighteen are found). `from`: where on the screen it falls from
+function skyGift(kind, from) {
+    if (!ui.sitting || ui.guide || portal.card != null || gone) return;
+    if (Math.random() < 0.5 && giveFragment()) { visit?.secret(`${kind}_fragment`); return; }
+    state.planted = true;          // (it is not planted where it fell: it is kept, as the shooting star's)
+    visit?.secret(`${kind}_seed`);
+    const feet = toScreen(state.x, state.d - 60);
+    fly(from, feet, STAR_LIGHT, () => { burstAt(feet, `rgb(${STAR_LIGHT.join(',')})`); addSeed(STAR_SEED, feet, STAR_LIGHT); }, 1500);
 }
 // a near shooting star while he sits by night: a seed of light falls from it to his feet, and from there to the seed
 function starFell() {
@@ -1187,12 +1217,8 @@ const world = createWorld({
     firstSeed: firstVisit ? { ...FIRST_SEED } : null,
     // (each mark gives a fragment still hidden, at random: the story is found out of order)
     onMark: () => {
-        const left = FRAGMENTS.map((f, i) => i).filter((i) => !memory.fragments.includes(i));
         // (with the eighteen found, a mark gives one of them again, at random, for now)
-        if (!left.length) { saveMemory(memory); readFragment(Math.floor(Math.random() * FRAGMENTS.length)); return; }
-        const i = left[Math.floor(Math.random() * left.length)];
-        memory.fragments.push(i); saveMemory(memory); readFragment(i);
-        visit?.fragment(memory.fragments.length);
+        if (!giveFragment()) { saveMemory(memory); readFragment(Math.floor(Math.random() * FRAGMENTS.length)); }
     },
     onGrow: () => { saveMemory(memory); play('star'); },
     onSing: (p) => sing(p),
