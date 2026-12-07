@@ -146,21 +146,26 @@
                 ctx.fill();
             });
         };
-        // the rulito of the octave: light broken as by a prism, one copy of the stroke a colour, each a little apart
-        // (Do to one side, Si to the other), added, so where they cross it is white and its edges are rainbows;
-        // the copies part and close with its breathing
+        // the rulito of the octave: its light split as the world's colours split as he sits (chromatic aberration):
+        // a red, a green and a blue copy of the stroke, added, each a little apart and turning slowly round the others,
+        // so it is white where they meet and its edges open into colour; they part and close as it breathes. Under them
+        // a soft glow in the seven colours, from its foot up
         if (props.colors?.length > 1) {
-            const n = props.colors.length, spread = 2.6 + 0.7 * Math.sin(t * 1.3);
             const glow = clamp((head - tail) * 0.7 + flare * 0.6);
+            const g = ctx.createLinearGradient(0, H, 0, 0);
+            props.colors.forEach((c, i) => g.addColorStop(i / (props.colors.length - 1), c));
             ctx.globalCompositeOperation = 'lighter';
-            props.colors.forEach((c, i) => {
-                const k = i - (n - 1) / 2, wob = Math.sin(t * 2.1 + i * 0.9) * 0.15;
+            ctx.fillStyle = g;
+            ctx.globalAlpha = (0.05 + glow * 0.05) * fade; stroke(2.6);
+            ctx.globalAlpha = (0.07 + glow * 0.07) * fade; stroke(1.6);
+            const apart = 1.5 + 0.6 * Math.sin(t * 1.3) + flare * 1.2, turn = t * 0.7;
+            ['#ff2a4a', '#2aff7a', '#3a6aff'].forEach((c, i) => {
+                const a = turn + i * TAU / 3;
                 ctx.save();
-                ctx.translate(k * spread + wob, -k * spread * 0.35);
-                ctx.fillStyle = c;
-                if (glow > 0.02) { ctx.globalAlpha = glow * 0.06 * fade; stroke(2.4); }
-                ctx.globalAlpha = 0.75 * fade;
-                stroke(0.42);
+                ctx.translate(Math.cos(a) * apart, Math.sin(a) * apart * 0.8);
+                ctx.fillStyle = c; ctx.shadowColor = c; ctx.shadowBlur = 1.6 * unit;
+                ctx.globalAlpha = 0.95 * fade;
+                stroke(0.7);
                 ctx.restore();
             });
             ctx.globalCompositeOperation = 'source-over';
