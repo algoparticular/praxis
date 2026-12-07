@@ -2054,11 +2054,19 @@ function update(dt, now) {
         if (CHORD_BLOOM.has(card) && !still && !bloom.done && bloomDue(card)) { if (bloom.card == null) bloom.card = card; }
         else openPortal(card);
     }
-    if (state.underTree >= RULITO_AFTER && !state.rul && !door && !ui.guide) {
+    if (state.underTree >= RULITO_AFTER && (!state.rul || state.rul.keep) && !door && !ui.guide) {
         state.rul = { age: 0, head: 0, tail: 0, pop: 0, full: false, card };
         rulitoColour.value = RULITO_COLOURS[card] ?? RULITO_COLOURS[15]; rulitoColours.value = null;
         rulito.value?.reshape();
         heardChord(card);
+    }
+    // an octave closed (or more): sitting away from the places, the rulito of the octave is born over his head and
+    // stays while he sits, in light broken into the seven colours (Rulito.vue); the leap, seen and not heard (no sound,
+    // no seed: `octave` on it; `keep`: a place's own rulito takes its place)
+    if (memory.octave > 0 && seated && card == null && !state.rul && !octave.on && state.sitT > 0.8) {
+        state.rul = { age: 0, head: 0, tail: 0, pop: 0, full: false, card: null, octave: true, keep: true };
+        rulitoColours.value = OCTAVE_COLOURS;
+        rulito.value?.reshape();
     }
     // at a house's door, sent there or pushing into it: he goes in
     if (!house.open && !zoom.on && !ui.sitting && portal.card == null) {
@@ -2580,27 +2588,6 @@ function draw() {
         const grow = 1 + 0.2 * r.pop * r.pop, w = (32 + 28) * u * grow, h = (86 + 28) * u * grow;
         c.drawImage(rulito.value.canvas, head.x - w / 2, head.y - 40 - h + 14 * u, w, h);
     }
-    // an octave closed (or more): sitting, a faint halo of the seven colours over his head, a ring for each octave (up to
-    // three), Do at its left round to Si, breathing with him; the leap of the octave, seen and not heard
-    const sitK = ui.sitting ? Math.min(...state.legSit) : 0;
-    if (memory.octave > 0 && sitK > 0.05 && !octave.on) {
-        const head = map(f, PIVOT.x, rig.silhouette.crown[1]), now = performance.now() / 1000;   // (in his own units, as the rulito)
-        const breathe = 0.75 + 0.25 * Math.sin(now * 1.1);
-        c.save();
-        c.lineCap = 'round';
-        for (let ring = 0; ring < Math.min(3, memory.octave); ring++) {
-            const rx = 150 + ring * 40, ry = 34 + ring * 9, y = head.y - 36 - ring * 22;
-            c.lineWidth = 9;
-            OCTAVE_COLOURS.forEach((col, i) => {
-                const a0 = Math.PI + (i / 7) * Math.PI * 2 + now * 0.15, a1 = a0 + (Math.PI * 2) / 7 * 0.82;
-                c.globalAlpha = 0.6 * sitK * breathe * (1 - ring * 0.25);
-                c.strokeStyle = col; c.shadowColor = col; c.shadowBlur = 24;
-                c.beginPath(); c.ellipse(head.x, y, rx, ry, 0, a0, a1); c.stroke();
-            });
-        }
-        c.restore();
-    }
-
     if (ui.bones) {
         c.lineWidth = 2; c.strokeStyle = '#FF6F61'; c.fillStyle = '#FF6F61';
         const dot = (q) => { c.beginPath(); c.arc(q.x, q.y, 4, 0, Math.PI * 2); c.fill(); };

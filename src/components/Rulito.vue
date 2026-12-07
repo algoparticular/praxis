@@ -146,11 +146,28 @@
                 ctx.fill();
             });
         };
+        // the rulito of the octave: light broken as by a prism, one copy of the stroke a colour, each a little apart
+        // (Do to one side, Si to the other), added, so where they cross it is white and its edges are rainbows;
+        // the copies part and close with its breathing
         if (props.colors?.length > 1) {
-            const g = ctx.createLinearGradient(0, H, 0, 0);
-            props.colors.forEach((c, i) => g.addColorStop(i / (props.colors.length - 1), c));
-            ctx.fillStyle = g;
-        } else ctx.fillStyle = props.color;
+            const n = props.colors.length, spread = 2.6 + 0.7 * Math.sin(t * 1.3);
+            const glow = clamp((head - tail) * 0.7 + flare * 0.6);
+            ctx.globalCompositeOperation = 'lighter';
+            props.colors.forEach((c, i) => {
+                const k = i - (n - 1) / 2, wob = Math.sin(t * 2.1 + i * 0.9) * 0.15;
+                ctx.save();
+                ctx.translate(k * spread + wob, -k * spread * 0.35);
+                ctx.fillStyle = c;
+                if (glow > 0.02) { ctx.globalAlpha = glow * 0.06 * fade; stroke(2.4); }
+                ctx.globalAlpha = 0.75 * fade;
+                stroke(0.42);
+                ctx.restore();
+            });
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.globalAlpha = 1;
+            return;
+        }
+        ctx.fillStyle = props.color;
         const glow = clamp((head - tail) * 0.7 + flare * 0.6);
         if (glow > 0.02) {
             ctx.globalCompositeOperation = 'lighter';
