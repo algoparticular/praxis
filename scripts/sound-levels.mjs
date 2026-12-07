@@ -19,7 +19,7 @@ const WORLDS = { Hogar: 25, Khanti: 5, Viriya: 4, Metta: 8, Sacca: 6, 'Pañña':
 // what each effect is given besides the chord, and how it is played: once, or several times in a row (as a burst of
 // stars or a walk past the garden really plays them)
 const EFFECTS = {
-    tap: {}, star: { times: 5, every: 0.25 }, pick: {}, flip: {}, resonate: {}, converge: {}, unravel: {},
+    tap: {}, star: { times: 5, every: 0.25 }, pick: {}, gather: { times: 5, every: 0.15 }, flip: {}, resonate: {}, converge: {}, unravel: {},
     resolve: {}, rulito: {}, sow: {}, sprout: {}, open: {}, release: {}, bloom: {}, bowl: {}, kindle: { times: 6, every: 0.3, step: true },
     ignite: {}, give: {}, sing: { times: 4, every: 0.5, step: true }, tine: { times: 7, every: 0.3, step: true },
     garden: { times: 8, every: 0.25, midi: true }, dance: {}, caught: {}, heartbeat: {}, inhale: {}, exhale: {},

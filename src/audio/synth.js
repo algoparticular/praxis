@@ -621,6 +621,24 @@ export const garden = (ctx, out, time, harmony, { midi = 67, level = 1 } = {}) =
     bell(ctx, out, at, hz(midi), midi < 64 ? 3.2 : 2.4, (midi < 64 ? 0.045 : 0.032) * k);
 };
 
+// Something gathered in Sid's world (a seed into the button, motes into the notebook): two soft notes of the chord, its
+// root and its fifth, a little apart; gathered one after another, one note each, walking up the chord. It was `pick`, the oracle's card chosen, three times as loud and the loudest sound
+// of the app (scripts/sound-levels.mjs): in the world it comes often and several at once (the notebook's first time),
+// and they piled up. Quieter the more were gathered just before, as the garden's notes
+let gatherLoad = 0, gatherAt = -Infinity;
+export const gather = (ctx, out, time, harmony) => {
+    const h = harmony ?? PLAIN;
+    // (a clock far behind the last one is another context: start counting again)
+    const since = time - gatherAt;
+    gatherLoad = since < -0.5 ? 1 : gatherLoad * Math.exp(-Math.max(0, since) / 1.2) + 1;
+    gatherAt = since < -0.5 ? time : Math.max(gatherAt, time);
+    // (one after another they walk up the chord, as the taps do, rather than ring the same note on itself: two of the
+    // same pitch at once add up to twice as loud)
+    const k = 1 / gatherLoad, walk = h.tones(h.voice, 12), i = Math.min(walk.length - 1, Math.round(gatherLoad) - 1);
+    bell(ctx, out, time, hz(walk[i]), 2.6, 0.04 * k);
+    if (gatherLoad < 1.5) bell(ctx, out, time + 0.14, hz(h.voice + 7), 2.4, 0.028);
+};
+
 // Creatividad (Resonar, a music box): a lit coral or weed passing the comb plays its note like the tine of a music box,
 // a bright pluck with a tick of metal that dies fast and a sine that rings on. `step` (0..1) is how high the piece hangs
 // on the crown (it picks a note of the card's chord across two octaves); a weed (`low`) plays an octave and a half lower,

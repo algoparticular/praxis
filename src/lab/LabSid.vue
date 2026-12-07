@@ -195,7 +195,7 @@ function intoNotebook(from, light, count, then = null) {
     const many = Array.isArray(light) && typeof light[0] === 'string';
     const root = labEl.value, to = notebookMiddle(), colour = many ? light[0] : Array.isArray(light) ? `rgb(${light.map(Math.round).join(',')})` : light;
     const arrive = () => {
-        releaseNotebook(); play('pick');
+        releaseNotebook(); play('gather');
         then?.();
         note.got = false;
         requestAnimationFrame(() => { note.got = true; setTimeout(() => { note.got = false; }, 2300); });
@@ -968,7 +968,7 @@ function buttonMiddle() {
 // rulito born at a place (its card's game, or the place's own without WebGL) gives a seed of that card, which he can
 // plant in another world
 function addSeed(card, from, light) {
-    memory.seeds.push(card); saveMemory(memory); play('pick');
+    memory.seeds.push(card); saveMemory(memory); play('gather');
     fly(from, buttonMiddle(), light ?? world.seedLight(card), () => {
         ui.seeds = memory.seeds.length; ui.seedPop += 1;
         if (seedWaiting) visit?.firstSeed('picked');
