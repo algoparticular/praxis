@@ -172,7 +172,6 @@
                     </svg>
                     <span class="ring"></span><span class="ring two"></span>
                 </a>
-                <a class="dive" :class="{ going }" href="/sid" tabindex="-1" aria-hidden="true" @click.prevent="enterWorld">{{ $t('landing.worldGo') }}</a>
             </section>
         </div>
 
@@ -407,25 +406,6 @@
         0% { opacity: 0; transform: scale(0.3); }
         6% { opacity: 0.85; }
         29%, 100% { opacity: 0; transform: scale(1.5); }
-    }
-
-    /* The word under it, also a way in; it fades as the labyrinth goes */
-    #uno .dive {
-        margin-top: 4px;
-        padding: 8px 16px;
-        font-family: 'Caveat', 'Nunito', helvetica, sans-serif;
-        font-size: 26px;
-        line-height: 1;
-        color: #F7F8F1;
-        text-decoration: none;
-        text-shadow: 0 0 12px rgba(247, 248, 241, 0.35);
-        transition: opacity 500ms ease-out;
-        -webkit-tap-highlight-color: transparent;
-    }
-
-    #uno .dive.going {
-        opacity: 0;
-        pointer-events: none;
     }
 
     #uno .world:not(.going):hover,
