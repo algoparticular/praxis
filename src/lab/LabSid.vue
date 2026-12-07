@@ -1141,6 +1141,7 @@ const rulFoot = { x: 0, y: 0 };      // (where the rulito over his head starts, 
 const octaveAt = () => ({ chakras: chakrasAt.map(seen), base: seen(sowAt.base), crown: seen(sidCrown), foot: seen(rulFoot) });
 function closeOctave() {
     octave.done = true; octave.t = 0;
+    if (state.rul?.keep) state.rul = null;      // (the one of an octave before goes: this one comes out of his crown)
     if (webgl && !still) { octave.on = true; zoomIntoBody(); return; }
     // (without its particles: only its sound, the scale a note at a time and the octave, and then its rulito)
     BEINGS.forEach((b, i) => setTimeout(() => { if (!gone && ui.sitting) play('garden', { midi: b.midi, level: 0.9 }); }, 300 + i * 600));
@@ -2097,8 +2098,9 @@ function update(dt, now) {
     }
     // an octave closed (or more): sitting away from the places, the rulito of the octave is born over his head and
     // stays while he sits, in light broken into the seven colours (Rulito.vue); the leap, seen and not heard (no sound,
-    // no seed: `octave` on it; `keep`: a place's own rulito takes its place)
-    if (memory.octave > 0 && seated && card == null && !state.rul && !octave.on && state.sitT > 0.8) {
+    // no seed: `octave` on it; `keep`: a place's own rulito takes its place); not under her tree while an octave waits
+    // there: the one to be seen is the one coming out of his crown
+    if (memory.octave > 0 && seated && card == null && !state.rul && !octave.on && !atTree && state.sitT > 0.8) {
         state.rul = { age: 0, head: 0, tail: 0, pop: 0, full: false, card: null, octave: true, keep: true };
         rulitoColours.value = OCTAVE_COLOURS;
         rulito.value?.reshape();
