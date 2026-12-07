@@ -14,6 +14,9 @@
 
     const props = defineProps({
         color: { type: String, default: '#f37b85' },
+        // several colours at once, from its foot up (the rulito of the octave in Sid's world: the seven chakras, the
+        // root at the bottom): in place of `color`
+        colors: { type: Array, default: null },
     });
 
     const W = 32;                    // the glyph's box, in the units of the traced points
@@ -143,6 +146,32 @@
                 ctx.fill();
             });
         };
+        // the rulito of the octave: its light split as the world's colours split as he sits (chromatic aberration):
+        // a red, a green and a blue copy of the stroke, added, each a little apart and turning slowly round the others,
+        // so it is white where they meet and its edges open into colour; they part and close as it breathes. Under them
+        // a soft glow in the seven colours, from its foot up
+        if (props.colors?.length > 1) {
+            const glow = clamp((head - tail) * 0.7 + flare * 0.6);
+            const g = ctx.createLinearGradient(0, H, 0, 0);
+            props.colors.forEach((c, i) => g.addColorStop(i / (props.colors.length - 1), c));
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.fillStyle = g;
+            ctx.globalAlpha = (0.05 + glow * 0.05) * fade; stroke(2.6);
+            ctx.globalAlpha = (0.07 + glow * 0.07) * fade; stroke(1.6);
+            const apart = 1.5 + 0.6 * Math.sin(t * 1.3) + flare * 1.2, turn = t * 0.7;
+            ['#ff2a4a', '#2aff7a', '#3a6aff'].forEach((c, i) => {
+                const a = turn + i * TAU / 3;
+                ctx.save();
+                ctx.translate(Math.cos(a) * apart, Math.sin(a) * apart * 0.8);
+                ctx.fillStyle = c; ctx.shadowColor = c; ctx.shadowBlur = 1.6 * unit;
+                ctx.globalAlpha = 0.95 * fade;
+                stroke(0.7);
+                ctx.restore();
+            });
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.globalAlpha = 1;
+            return;
+        }
         ctx.fillStyle = props.color;
         const glow = clamp((head - tail) * 0.7 + flare * 0.6);
         if (glow > 0.02) {

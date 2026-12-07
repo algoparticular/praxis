@@ -6,7 +6,7 @@ Pestaña de "Anima GDD", la tercera (con sus Juegos, de `verbos-y-dinamicas.md`,
 
 Sid camina un mundo dibujado en tinta que toma color a su paso. Encuentra semillas y los fragmentos de su historia, se sienta a meditar, planta un jardín que canta y, en el lugar de cada zona, abre su carta y la juega. Sin puntaje, sin tiempo, sin perder: lo que se gana es el rulito, una semilla, una planta nueva, un pedazo de la historia.
 
-Todavía no está decidido qué es en el fondo: un mapa de las cartas, un camino de aprendizaje o un jardín para estar. Se va viendo jugando con él, de a una pieza por vez, probando cada una en el teléfono.
+Tiene una meta sin palabras, en el idioma de su música: **completar la octava** (7 de diciembre de 2026, ver "La octava"). Siete mundos, uno por nota; escuchar el acorde de cada uno en su lugar, en cualquier orden, y volver al árbol de Sporá a cerrarla. El mundo sigue abierto: no hay camino marcado ni puntaje, y después de cerrarla empieza otra, una octava más arriba. Lo demás (el jardín, la historia, los secretos) sigue siendo para estar.
 
 Está en `/sid` y en la app se llama "Sid" (hasta el 20 de noviembre de 2026 fue "el laboratorio de Sid", `/lab/sid`, que sigue llevando ahí). Hoy se llega desde el laberinto del footer de Inicio y desde el mismo ícono en el menú.
 
@@ -18,6 +18,7 @@ Está en `/sid` y en la app se llama "Sid" (hasta el 20 de noviembre de 2026 fue
 4. **Jugar la carta.** Completar su juego hace nacer el rulito: Sid vuelve al mundo con él sobre la cabeza, la afirmación de la carta y una semilla de esa carta.
 5. **Crecer.** Cada planta crece cuando Sid vuelve a ella, y también mientras nadie está: un paso por cada día real desde que se sembró (en una semana está grande); canta su nota; la libreta se llena: la Bitácora con la historia, el Herbario con las plantas, la Partitura con los seres y los acordes.
 6. **Volver.** Todo queda guardado en el teléfono: la próxima visita sigue donde estaba el jardín.
+7. **Cerrar la octava.** Con el acorde de los siete mundos escuchado, el árbol de Sporá llama: sentado bajo él, sube la escala y nace el Do de arriba.
 
 ## Cómo se juega
 
@@ -30,7 +31,7 @@ Está en `/sid` y en la app se llama "Sid" (hasta el 20 de noviembre de 2026 fue
 ## Los sistemas
 
 ### Zonas y lugares
-**Desde diciembre de 2026, un mundo por nota:** Do Hogar (Sporá), Re Khanti (Samas), Mi Viriya (Kätus), Fa Metta (Vulpes), Sol Sacca (Aura), La Pañña (Huit) y Si Vipassana (Particular, que es Sid): en cada uno el acorde de su carta está parado sobre esa nota y su verbo es el de ese personaje. Van en orden de escala hacia la derecha (de Si se vuelve a Do) y hacia el fondo suben de a tercera, como se arma un acorde (Do, Mi, Sol, Si…). La primera visita empieza en Hogar. Las plantas del herbario se repartieron entre ellos con nombres nuevos (`herbarium.js`) y cada uno tiene su constelación nueva. Los siete primeros (Ciclos, Upekkha, Paciencia, Gratitud, Transformación, Celebración) quedan guardados con sus lugares para cuando estén las 33; el árbol de la ilustradora, con Ciclos. Por ahora solo Metta tiene su lugar; los de los demás vienen de a uno.
+**Desde diciembre de 2026, un mundo por nota:** Do Hogar (Sporá), Re Khanti (Samas), Mi Viriya (Kätus), Fa Metta (Vulpes), Sol Sacca (Aura), La Pañña (Huit) y Si Vipassana (Particular, que es Sid): en cada uno el acorde de su carta está parado sobre esa nota y su verbo es el de ese personaje. Van en orden de escala hacia la derecha (de Si se vuelve a Do) y hacia el fondo suben de a tercera, como se arma un acorde (Do, Mi, Sol, Si…). La primera visita empieza en Hogar. Las plantas del herbario se repartieron entre ellos con nombres nuevos (`herbarium.js`) y cada uno tiene su constelación nueva. **Son siete y quedan siete** (decidido con Juan el 7 de diciembre de 2026: un mundo por nota, no por carta; no se suman las 33). Los mundos de antes (Ciclos, Upekkha, Paciencia, Gratitud, Transformación, Celebración) descansan en el código con sus lugares; el árbol de la ilustradora, con Ciclos. Por ahora solo Metta tiene su lugar; los de los demás vienen de a uno.
 
 Siete zonas, una por carta. Cada una cambia todo: la tinta, el cielo de día y de noche, el suelo, el sol, las plantas y la música, que toma el acorde de su carta. Son una grilla a lo ancho y hacia el fondo, cada carta una vez por fila y por columna; siete zonas después, para cualquier lado, se vuelve al mismo lugar. El orden se sortea en la primera visita y después queda (`memory.order`), y cada visita arranca donde quedó Sid la anterior (`memory.where`): el mundo se encuentra como se lo dejó. Cada mundo tiene siempre el mismo paisaje.
 
@@ -90,6 +91,17 @@ Si Sid medita junto a los Samas, a los 3 s una luz sale de su corazón hacia ell
 ### Día, noche y secretos
 El día y la noche son los de quien juega, en tiempo real (diciembre de 2026): con el reloj del teléfono, el sol sale a las 6:30 y se pone a las 19:30 todo el año (no se pide ubicación); `/sid?hora=22` lo abre a otra hora, para probar la noche de día. Sol y luna que salen y se ponen; de día mariposas y abejas de luz, de noche luciérnagas, esporas y estrellas fugaces. Mientras Sid medita, el tiempo del mundo casi se detiene (el viento, las nubes), pero el sol sigue al de afuera. Sentado de noche un rato, solo de 20 a 24 y de 4 a 6:30, a veces (como mucho una vez por visita) la cámara mira al cielo y las estrellas forman la constelación de la carta de la zona. El día tiene sus dos secretos en espejo, porque quien viene solo de día quizá nunca vea la noche: sentado de día un rato, solo en las horas doradas (de 6:30 a 8 y de 18 a 19:30), a veces (una vez por visita) la cámara mira al cielo y las nubes se juntan en la misma figura de la carta, como formas de nubes, y se deshacen al levantarse o al caer la tarde; y a veces una mariposa de luz baja y se le posa en la cabeza, respira con él (las alas al ritmo de su respiración) y al irse le deja una semilla de luz a los pies, como la estrella fugaz de noche.
 
+### La octava (7 de diciembre de 2026)
+
+La meta del mundo, sin palabras, en el idioma de su música. Hasta entonces el mundo tenía muchas cosas sueltas y ninguna decía "vas hacia algo": en los 30 días antes, la visita típica duraba 34 s, el 9 % llegaba a un lugar y el 4 % veía nacer un rulito. Decidido con Juan:
+
+- **Cada mundo es una nota** de la escala, de Do (Hogar) a Si (Vipassana), y **suena cuando su acorde se forma sobre Sid en su lugar** (el acorde del lugar, `ChordBloom.vue`; sin WebGL, cuando se abre su carta o nace su rulito ahí). En cualquier orden: el mundo sigue abierto. Queda en `memory.heard`; en la Partitura, debajo de cada ser, un anillito se enciende en su color.
+- **Con las siete, el árbol de Sporá llama**: una columna de luz en los siete colores sube detrás de su copa al cielo, y se ve de lejos. En la Partitura aparece el Do de arriba, como un átomo que respira.
+- **La octava se cierra bajo el árbol de Sporá**, sentado en loto delante de su tronco, donde se lo ve (atrás no cuenta; no en el lugar de Hogar: el árbol está aparte). El mundo hace zoom a su cuerpo (lento y suave, hasta que su cuerpo ocupa la mitad de la pantalla, llevado al medio) y las siete notas se acomodan en él como chakras (`OctaveBloom.vue`, decidido con Juan el 7/12, después de probar la escala en columna con los seres: no explicaba el salto de octava): Do nace del suelo bajo él y sube a la raíz, y cada nota siguiente nace de la de abajo y sube a su chakra (sacro, plexo, corazón, garganta, tercer ojo y corona), un átomo chiquito que gira ahí, sonando su nota al llegar, con un anillo de su luz. Sin seres: lo que se ve es el salto. Después, una respiración contenida (el paso si-do, el que no tiene semitono que lo lleve, `musica.md`): una luz sube por las siete, de la raíz a la corona, encendiendo cada una al pasar; y de la corona sale la octava: el Do de arriba es el **rulito de la octava**, que nace sobre su cabeza en los siete colores, con un anillo de los siete colores en la coronilla y un hilo de luz que sube de ella al pie del rulito. Las siete se quedan un momento, se hunden en él y el mundo vuelve a abrirse (unos 14 s en total). No da semilla ni abre carta. El árbol de Hogar lleva los colores de su mundo: la copa en el rojo rosado de sus hongos y el tronco en su pizarra (`colours` en su lugar, `PLACES`); el de Ciclos, que descansa, sigue en naranja y turquesa.
+- **El salto se oye una sola vez**: la escala nota por nota y, al final, solo dos notas juntas, el Do y el Do de arriba (`octave` en `synth.js`): el intervalo de octava solo, sin acorde apilado ni barrido. Después nada del sonido sube: hoy algunos sonidos ya suenan ásperos en el teléfono (ver "Sonido" en `musica.md`).
+- **Después, una octava más arriba**, que se ve: sentado lejos de los lugares, nace sobre su cabeza el rulito de la octava y se queda mientras medita, con su luz separada como se separan los colores del mundo al sentarse, en aberración cromática (una copia roja, una verde y una azul del trazo, sumadas, apenas separadas y girando: blanco donde se juntan y color en los bordes, sobre un brillo suave de los siete colores; sin sonido ni semilla). Reemplazó a una aureola de anillos que no se entendía (7/12); en la Partitura la escala se escribe un escalón más arriba y sus anillitos empiezan apagados; y el acorde de cada lugar se forma de nuevo la primera vez que se sienta ahí. `memory.octave` cuenta las octavas cerradas.
+- Para probarla: `/sid?octava` deja las siete notas escuchadas; `window.__sid.closeOctave()` la cierra donde esté. Analítica: `world_octave`.
+
 ## Las siete zonas
 
 Desde diciembre de 2026, los siete mundos de la escala (en orden hacia la derecha). Cada lugar es la escena de su carta puesta sobre el suelo del mundo, con piezas recortadas de sus capas por `scripts/convert-lab-suelo.mjs` (`PLACES` en `sidWorld.js`); donde la carta dibuja a Sid (Viriya, Sacca, Pañña, Vipassana), queda afuera: Sid es el que camina, y el que medita en el lugar. Se hicieron de a uno, mirando capturas de teléfono (4/12/2026). Lo aprendido: lo que está de pie es una pieza; lo que está acostado en el suelo (la laguna de Hogar, la red de Khanti, el claro de Viriya) se dibuja en código, proyectado sobre el piso, y tiene que ser poco profundo, porque el piso del mundo se ve estirado en profundidad (si no, parece parado); y mejor piezas sueltas pintadas con los colores de la carta (`palette` en el conversor) que recortes de la carta superpuestos, y nada espejado.
@@ -108,12 +120,12 @@ Vipassana no tiene plantas propias (su escena se dibuja en código), así que tr
 
 **El cuerpo de Sid** (4/12/2026) se probó llevado a mitad de camino hacia el Sid de la carta de Vipassana (cabeza redonda como un huevo, cuello marcado, panza redonda; lo leía de la carta `scripts/make-sid-body.mjs`, en la historia de git), y se volvió al de antes, el calcado del Sid de Nekkhamma: el cuello quedaba largo y el cuerpo dejaba de ser orgánico. Se mantiene igual en todo el mundo, en la casa y en su cabecita.
 
-Los siete mundos de antes (Ciclos, Upekkha, Paciencia, Gratitud, Transformación, Celebración) descansan en el código con sus lugares hasta que el mundo llegue a las 33 cartas.
+Los mundos de antes (Ciclos, Upekkha, Paciencia, Gratitud, Transformación, Celebración) descansan en el código con sus lugares. El mundo se queda con siete, uno por nota (7 de diciembre de 2026).
 
 ## Progresión y memoria
 
 - **Lo que queda en el teléfono**, sin cuentas: las visitas, las semillas que lleva, lo plantado (por zona, así se encuentra aunque las zonas cambien de lugar), qué frase toca en cada lugar, los fragmentos encontrados, lo que ya se vio en la libreta y las pistas ya aprendidas.
-- **Lo que se completa:** la Bitácora (18 fragmentos), el Herbario (13 tipos, al menos tres visitas) y la Partitura (seis de los siete seres, hasta que llegue Huit, y los siete acordes).
+- **Lo que se completa:** la octava (los siete acordes escuchados en sus lugares y cerrada bajo el árbol de Sporá; después, otra), la Bitácora (18 fragmentos), el Herbario (13 tipos, al menos tres visitas) y la Partitura (los siete seres y los siete acordes).
 - **Lo que crece de visita en visita:** las plantas, un paso al volver y otro al meditar a su lado.
 - **Empezar de nuevo:** el laberinto del menú, apretado 3 s, olvida todo, como en una primera visita.
 - **Volver al mundo:** si el teléfono cierra la app instalada en segundo plano, al abrirla vuelve al mundo (si se estuvo en él en las últimas 6 horas).
@@ -198,23 +210,9 @@ Sale de las escenas de cada carta, para elegir: los abanicos y el pasto de Ciclo
 
 **A decidir al sentarnos:** cuáles dos de cada carta, sus nombres (los de hoy están "para revisar") y si la semilla de luz sigue dando cualquier planta que falte.
 
-### Sumar mundos
+### Sumar mundos (descartado)
 
-Hoy hay 7 mundos (zonas), cada uno con su carta, su lugar, sus personajes y sus piezas. La grilla es de 7 por 7 y cada fila corre las mismas 7 cartas dos lugares (`SHIFT`), así cada carta está una vez en cada fila y en cada columna. Cada zona mide 8000 de ancho, unos 19 s caminando.
-
-**Propuesta: llegar a las 33, pero de a tandas de 6 o 7.** Que estén todas tiene sentido: el mundo pasa a ser el mapa del mazo, cada carta tiene su lugar y su juego se abre desde ahí. Pero cada mundo nuevo pide trabajo:
-- su paleta y su cielo (`ZONES`),
-- su lugar y sus personajes, recortados de las capas de la escena (`PLACES`, `convert-lab-suelo.mjs`),
-- sus piezas sueltas por el suelo,
-- sus 2 plantas del herbario,
-- sus pensamientos (`thoughts.js`) y su constelación (`constellations.js`),
-- y peso: cada tanda suma imágenes al trozo del mundo, que se mide en `check:budget`.
-
-Además, con muchas cartas el mundo se hace largo: una fila de 33 son unos 10 minutos caminando. Con 7 se vuelve a la misma carta en unos 2 minutos.
-
-**A decidir al sentarnos:**
-- El orden de las tandas. Por ejemplo, primero las escenas que ya tienen sus piezas y personajes por separado (más fáciles de recortar), o agruparlas por verbo o por acorde.
-- Cómo se arma el mapa con más de 7. Hoy el orden se baraja en cada visita. Para las 33 ya estaba anotado un mapa fijo, por ejemplo una grilla de 6x6 que se cierra sobre sí misma (en `abierto.md`). Una grilla de 6x6 tiene 36 lugares para 33 cartas: quedan 3 libres, y uno podría ser el mundo oculto, Viljandi-sama (idea, sin decidir).
+Se pensó llegar a las 33 cartas, de a tandas de 6 o 7, con un mapa fijo (una grilla de 6x6). **Decidido con Juan el 7 de diciembre de 2026: no.** El mundo se queda con siete, uno por nota, y la meta es la octava. Con 7 se vuelve a la misma carta en unos 2 minutos; con 33, una fila eran unos 10. Las demás cartas viven en el oráculo y en "Las cartas"; los mundos de antes descansan en el código. La sensación de mundo abierto se mantiene: la grilla sigue yendo hacia todos lados.
 
 ### El mundo oculto
 

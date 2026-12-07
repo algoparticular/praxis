@@ -684,7 +684,7 @@ const PLACES = [
     // her tree in Hogar's world (December 2026): Hogar's being is Sporá, every plant and mushroom, and her tree stands
     // for it as the others' beings walk theirs, off to one side of its place (dx across, by its row's side, as Juan's
     // characters) and back; only a tree there: no card opens under it and it thinks nothing aloud (`quiet`)
-    { card: 'hogar', kind: 'tree', id: 25, dx: -0.3, dd: 0.12 * ZONE_D, quiet: true },
+    { card: 'hogar', kind: 'tree', id: 25, dx: -0.3, dd: 0.12 * ZONE_D, quiet: true, colours: [0, 3] },
     { card: 'metta', kind: 'nest', id: 8, dd: 0, reach: 1100, anchor: [1082, 1729], depthK: 1.1,
         parts: ['nest'], crowd: ['metta0', 'metta1', 'metta2', 'metta3', 'metta4', 'metta5', 'mettaFox', 'mettaKitten'],
         block: { r: 330 }, sit: 350, clear: { w: 1150, front: 420, back: 620 } },
@@ -794,7 +794,7 @@ const PART_COLOUR = { cap: 2, stem: null };   // the mushrooms of the tree: thei
 const ROLES = { plant: 'plants', bead: 'beads', stone: 'stones' };
 const mixRgb = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`;
 
-export function createWorld({ clouds = null, moon = null, planted = [], visit = 0, onSeed = null, onGrow = null, onSing = null, marks = null, onMark = null, firstSeed = null }) {
+export function createWorld({ clouds = null, moon = null, planted = [], visit = 0, onSeed = null, onGrow = null, onSing = null, marks = null, onMark = null, firstSeed = null, octaveCall = null }) {
     // (firstSeed: { x, d }, on the very first visit: a seed lies there, near him, calling with rings of light on the
     // ground, so the first thing learnt is that seeds are gathered; LabSid.vue)
     // (marks: { found: [keys], open: () => whether they are out, first: { x, d } or null }: the marks of the story,
@@ -1894,22 +1894,44 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             break;
         }
         case 'tree': {
+            // the octave's seven notes heard (LabSid.vue): Sporá's tree calls from afar with a column of light in the seven
+            // colours of the chakras, from Do at its left to Si, rising behind its crown to the sky (as a mark's column)
+            const call = item.speaker === 'spora' ? octaveCall?.() : null;
+            if (call?.length) {
+                const breath = 0.5 + 0.5 * Math.sin(time * 1.2), band = 7, H = 3000;
+                c.save();
+                call.forEach((hex, i) => {
+                    const [r, g, b] = [1, 3, 5].map((j) => parseInt(hex.slice(j, j + 2), 16));
+                    const col = c.createLinearGradient(0, 0, 0, -H);
+                    col.addColorStop(0, `rgba(${r},${g},${b},${0.32 + 0.12 * breath})`); col.addColorStop(1, `rgba(${r},${g},${b},0)`);
+                    c.fillStyle = col;
+                    c.fillRect((i - call.length / 2) * band, -H, band, H);
+                });
+                // (a soft glow round it, cream, so it reads by day too)
+                const glow = c.createLinearGradient(0, 0, 0, -H);
+                glow.addColorStop(0, `rgba(255,248,226,${0.16 + 0.06 * breath})`); glow.addColorStop(1, 'rgba(255,248,226,0)');
+                c.fillStyle = glow; c.fillRect(-call.length * band, -H, call.length * band * 2, H);
+                c.restore();
+            }
             // her tree, round its foot: the trunk with its roots, its bark, and its crown swaying a little with the wind
             // about the top of the trunk (its plants and stones are spread over the world, each on the ground). The crown's
             // colour goes behind the trunk, its line over it
+            const own = ZONES.find((z) => z.card === item.place.card)?.palette ?? PALETTE;
             const k = TREE.scale, part = (name, colour, opts = {}) => {
                 const box = boxOf(name), left = (box[0] - TREE.foot.x) * k, top = (box[1] - TREE.foot.y) * k;
                 if (opts.sway) {
                     const px = left + box[2] * k / 2, py = top + box[3] * k;
                     c.save(); c.translate(px, py); c.rotate(opts.sway); c.translate(-px, -py);
-                    piece(c, name, left, top, k, PALETTE[colour], col, opts.tintLine, opts.layer);
+                    piece(c, name, left, top, k, own[colour], col, opts.tintLine, opts.layer);
                     c.restore();
-                } else piece(c, name, left, top, k, PALETTE[colour], col, opts.tintLine, opts.layer);
+                } else piece(c, name, left, top, k, own[colour], col, opts.tintLine, opts.layer);
             };
-            const sway = wind(item.x) * 0.04;
-            part('crown', 1, { sway, layer: 'fill' });
-            part('trunk', 4); part('bark', 4);
-            part('crown', 1, { sway, layer: 'line' });
+            // (her crown and trunk in two of its world's colours, `colours` on its place: Hogar's, December 2026; by
+            // default Ciclos's orange and teal, as she was first coloured)
+            const sway = wind(item.x) * 0.04, [crown, trunk] = item.place.colours ?? [1, 4];
+            part('crown', crown, { sway, layer: 'fill' });
+            part('trunk', trunk); part('bark', trunk);
+            part('crown', crown, { sway, layer: 'line' });
             break;
         }
         case 'place': {

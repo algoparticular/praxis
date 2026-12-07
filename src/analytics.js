@@ -190,12 +190,12 @@ export const startTableVisit = (table) => {
 // It counts this visit only: what the world remembers on the phone (worldMemory.js: visits, seeds, plants) is never
 // sent, so it cannot tell who comes back. `from` is the page they came from (the landing's labyrinth, a link...).
 export const startWorldVisit = ({ from, touch, webgl, standalone = false, visit: number = null }) => {
-    if (!tracking()) return { zone() {}, moved() {}, sat() {}, meditated() {}, seedPicked() {}, seedPlanted() {}, firstSeed() {}, fragment() {}, notebook() {}, plantDiscovered() {}, beingMet() {}, overture() {}, guideChosen() {}, cardOpened() {}, cardClosed() {}, rulito() {}, secret() {}, guided() {}, finish() {} };
+    if (!tracking()) return { zone() {}, moved() {}, sat() {}, meditated() {}, seedPicked() {}, seedPlanted() {}, firstSeed() {}, fragment() {}, notebook() {}, plantDiscovered() {}, beingMet() {}, octave() {}, overture() {}, guideChosen() {}, cardOpened() {}, cardClosed() {}, rulito() {}, secret() {}, guided() {}, finish() {} };
     const startedAt = performance.now();
     const meter = measureFrames();
     const secs = (at = performance.now()) => Math.round((at - startedAt) / 100) / 10;
     const zones = new Set(), places = new Set(), cards = new Set(), secrets = new Set();
-    let meditations = 0, notebookOpens = 0, fragments = 0;
+    let meditations = 0, notebookOpens = 0, fragments = 0, octaves = null;
     let distance = 0, sits = 0, seedsPicked = 0, seedsPlanted = 0, rulitos = 0, firstMoveAt = null, firstSitAt = null;
     let opened = null, finished = false;
 
@@ -255,6 +255,11 @@ export const startWorldVisit = ({ from, touch, webgl, standalone = false, visit:
         overture(skipped, sound, seconds) {
             track('world_overture', { skipped, sound, seconds });
         },
+        // the octave closed under Sporá's tree, the seven worlds' chords heard (LabSid.vue): which octave this was
+        octave(octave) {
+            octaves = octave;
+            track('world_octave', { octave });
+        },
         // one of the beings met for the first time ever (it comes into the notebook's score): which, and how many now
         beingMet(being, beings) {
             track('world_being_met', { being, beings });
@@ -313,6 +318,7 @@ export const startWorldVisit = ({ from, touch, webgl, standalone = false, visit:
                 notebook_opens: notebookOpens,
                 fragments,
                 secrets: secrets.size,
+                ...(octaves == null ? {} : { octave: octaves }),
                 seconds_to_first_move: firstMoveAt === null ? null : secs(firstMoveAt),
                 seconds_to_first_sit: firstSitAt === null ? null : secs(firstSitAt),
                 touch,
