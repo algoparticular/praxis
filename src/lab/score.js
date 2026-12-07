@@ -199,7 +199,7 @@ export function chordBeings(name) {
 // of the story; the rest a draft: Belén and Juan have the last word on them)
 export const OVERTURE = {
     lines: [
-        { es: '¿Dónde termino yo y empieza el aire?', en: 'Where do I end and the air begin?' },
+        { es: '¿Dónde terminas tú y empieza el mundo?', en: 'Where do you end and the world begin?' },
         { es: 'Cada partícula, una nota.', en: 'Each particle, a note.' },
         { es: 'Cada nota, un ser.', en: 'Each note, a being.' },
         { es: 'Juntas, un mundo.', en: 'Together, a world.' },

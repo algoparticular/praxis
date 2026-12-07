@@ -71,10 +71,10 @@ function learn(what) {
     saveMemory(memory);
 }
 // A few words written by hand on the teaching's card, once ever each (memory.learned): the story of the world, which
-// is also how it is played. Opening the first visit, the answer to the overture's question (we are all made of the
-// same, docs/mundo.md); with the first seed in the button, what to do with it
+// is also how it is played. Opening the first visit, the answer to the overture's question (our limits are not where
+// we think, docs/mundo.md); with the first seed in the button, what to do with it
 const STORY = {
-    intro: { es: 'Todo lo que ves está hecho de lo mismo que tú.', en: 'Everything you see is made of what you are made of.' },
+    intro: { es: 'Tus bordes no están donde crees.', en: 'Your edges are not where you think.' },
     seed: { es: 'Lo que se siembra en calma, florece.', en: 'What is sown in calm, blooms.' },
 };
 const STORY_SHOW = 6500;
