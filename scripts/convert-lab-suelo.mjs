@@ -30,6 +30,7 @@ const ciclos = JSON.parse(await (await import('node:fs/promises')).readFile(path
 const SACCA = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(root, 'src', 'composables', 'saccaScene.json'), 'utf8'));
 const atlas = (i) => { const [, , w, h, ax, ay] = ciclos.plants[i]; return [ax, ay, w, h]; };
 
+const WHOLE_RISE = 30;   // px a mushroom has to rise over the cut to be kept whole (`whole`: smaller ones sink in the mound)
 const GAP = 3;          // px the line is thickened by before finding what is inside (so small gaps do not let the outside in)
 
 // name: { from (a layer in public/assets), crop [x, y, w, h] (px of that layer), unit (world units a pixel), inside:
@@ -152,15 +153,12 @@ const PIECES = {
     hgInside: { compose: [['hogar/golgi', 972, 1164], ['hogar/bucle', 753, 887], ['hogar/mitocondria', 1332, 987], ['hogar/vesiculas', 822, 1158],
         ['hogar/garabato', 1297, 851], ['hogar/rulo', 1001, 1141]], canvas: [555, 528, 1022, 1050], unit: 0.95, inside: 'none' },
     hgLarva: { card: ['hogar', 'larva'], unit: 0.95, inside: 'colour', dark: 80 },
-    // (its ring of mushrooms: loose mushrooms of other cards, painted in the colours of its crown (its pink-red caps,
-    // its plum line, its mauve stems, the peach under its caps): Celebración's, Upekkha's by its pond, Desafío's)
-    hgShroomA: { from: 'celebracion/mushrooms', unit: 1.2, inside: 'colour', dark: 75, palette: [[[72, 72, 120], [92, 36, 64]], [[72, 72, 96], [92, 36, 64]],
-        [[96, 72, 96], [110, 50, 80]], [[216, 120, 168], [236, 74, 122]], [[240, 216, 240], [150, 118, 146]], [[216, 168, 192], [255, 176, 105]]] },
-    hgShroomB: { compose: [['upekkha/land', 48, 1020], ['upekkha/crystals', 1202, 1237]], canvas: [1258, 1676, 342, 264], unit: 0.9, inside: 'colour', dark: 75,
-        palette: [[[96, 72, 144], [92, 36, 64]], [[96, 96, 144], [92, 36, 64]], [[96, 72, 168], [92, 36, 64]], [[240, 240, 96], [236, 74, 122]], [[240, 240, 120], [236, 74, 122]],
-            [[255, 240, 192], [255, 186, 128]], [[255, 240, 216], [160, 126, 154]]] },
-    hgShroomC: { from: 'desafio/mushrooms', unit: 1, inside: 'colour', dark: 75, palette: [[[0, 120, 144], [92, 36, 64]], [[24, 96, 144], [92, 36, 64]], [[48, 96, 144], [92, 36, 64]],
-        [[0, 96, 144], [92, 36, 64]], [[240, 120, 168], [236, 74, 122]], [[216, 144, 192], [255, 176, 105]]] },
+    // (the cell's own mushrooms, those of its crown, December 2026: clumps of them cut out of the crown and stood upright
+    // along the ring, `straighten`, only whole mushrooms kept, coming straight out of the ground, `whole`; the first three with
+    // a big one. Hogar's world grows these most, and its ring round the lagoon is of these: HG_CLUMPS in sidWorld.js)
+    ...Object.fromEntries([9, 42, 28, 6, 12, 16, 5, 13, 35, 38, 40, 44].map((k, i) => [`hgClump${i}`,
+        { from: 'hogar/crown', straighten: [[522.5, 552.5], -Math.PI / 2 + k / 48 * Math.PI * 2, 366, 578, 150, 460], whole: [34, 0],
+            unit: 1, inside: 'colour', dark: 75 }])),
     // Khanti: the chakana of its middle sign, alone, with its stipple of light (khantiLayers.json; its picture was made
     // smaller than the card has it, so it is drawn back at the card's size); its flasks and tubes lie on the ground,
     // drawn in code
@@ -198,9 +196,12 @@ const PIECES = {
 };
 
 await mkdir(target, { recursive: true });
-const out = { pieces: {} };
+// (only the pieces named on the command line, if any, merged into suelo.json: node scripts/convert-lab-suelo.mjs hgClump0 ...)
+const only = process.argv.slice(2);
+const out = only.length ? JSON.parse(await readFile(path.join(target, 'suelo.json'), 'utf8')) : { pieces: {} };
 
 for (const [name, piece] of Object.entries(PIECES)) {
+    if (only.length && !only.includes(name)) continue;
     let img;
     // (a layer of a card, where the card has it: its box, from the scene's json)
     if (piece.card) {
@@ -268,6 +269,101 @@ for (const [name, piece] of Object.entries(PIECES)) {
         }
         // (only what is drawn: the faint stipple of the crown's halo round it goes)
         if (piece.solid) for (let k = 3; k < out.length; k += 4) out[k] = out[k] < piece.solid ? 0 : Math.min(255, Math.round((out[k] - piece.solid) * 255 / (255 - piece.solid) * 1.3));
+        // (`whole`: [cut, mound]: only whole mushrooms are kept, on a new foot. The crown's own foot is a thick mass with
+        // the bottoms of every stem in it, so it cannot be cut without leaving stubs: everything is cut at `cut` px over
+        // the bottom, and of what stands above that line only what touches no side of the window, has a cap (the
+        // crown's pink), and rises at least WHOLE_RISE px is kept, with its soft edge, its stems ending at that line (a little mushroom
+        // whose cap that line cuts goes), so
+        // in the world they come straight out of the ground; with `mound` (px deep), a low mound in the crown's mauve
+        // under them, with its dark line along its arched top and its ends rounded. Nothing is faded over a mushroom)
+        if (piece.whole) {
+            const [CUT, MOUND] = piece.whole, line = H - CUT, A = (u, v) => out[(v * W + u) * 4 + 3];
+            const comp = new Int32Array(W * H).fill(-1), comps = [];
+            for (let v0 = 0; v0 < line; v0++) for (let u0 = 0; u0 < W; u0++) {
+                if (comp[v0 * W + u0] >= 0 || A(u0, v0) < 120) continue;
+                const id = comps.length, c = { side: false, cap: 0, t: H, low: 0 }, st = [[u0, v0]];
+                comps.push(c);
+                while (st.length) {
+                    const [u, v] = st.pop();
+                    if (u < 0 || v < 0 || u >= W || v >= line) continue;
+                    const i = v * W + u;
+                    if (comp[i] >= 0 || A(u, v) < 120) continue;
+                    comp[i] = id; c.t = Math.min(c.t, v);
+                    if (out[i * 4] > 180) { c.cap++; c.low = Math.max(c.low, v); }
+                    if (u === 0 || u === W - 1) c.side = true;
+                    st.push([u + 1, v], [u - 1, v], [u, v + 1], [u, v - 1]);
+                }
+            }
+            const keep = comps.map((c) => !c.side && c.cap > 12 && c.t <= line - WHOLE_RISE);
+            const kept = new Uint8Array(W * H);
+            for (let i = 0; i < W * H; i++) if (comp[i] >= 0 && keep[comp[i]]) kept[i] = 1;
+            // (a little mushroom whose cap the line cuts goes, with what is round its cap down to the line, so no cap
+            // is left cut: each cap a patch of the crown's pink and peach)
+            // (again, until none is left touched: taking one away can take a bit off a cap beside it)
+            const erased = new Uint8Array(W * H), capPx = (i) => kept[i] === 1 && out[i * 4] > 180;
+            for (let changed = true; changed;) {
+                changed = false;
+                const seen = new Uint8Array(W * H);
+                for (let i0 = 0; i0 < W * H; i0++) {
+                    if (seen[i0] || !capPx(i0)) continue;
+                    const st = [i0], box = [W, H, 0, 0];
+                    let touched = false;
+                    seen[i0] = 1;
+                    while (st.length) {
+                        const i = st.pop(), u = i % W, v = (i / W) | 0;
+                        box[0] = Math.min(box[0], u); box[1] = Math.min(box[1], v); box[2] = Math.max(box[2], u); box[3] = Math.max(box[3], v);
+                        for (const j of [i - 1, i + 1, i - W, i + W]) {
+                            if (j < 0 || j >= W * H) continue;
+                            if (erased[j]) touched = true;
+                            if (!seen[j] && capPx(j)) { seen[j] = 1; st.push(j); }
+                        }
+                    }
+                    if (box[3] < line - 8 && !touched) continue;
+                    for (let v = Math.max(0, box[1] - 6); v < line; v++) for (let u = Math.max(0, box[0] - 5); u <= Math.min(W - 1, box[2] + 5); u++) {
+                        const i = v * W + u;
+                        if (kept[i] === 1) { kept[i] = 0; erased[i] = 1; changed = true; }
+                    }
+                }
+            }
+            // (and what is left of them with no cap, their stems' bits, goes too)
+            const left = new Uint8Array(W * H);
+            for (let i0 = 0; i0 < W * H; i0++) {
+                if (left[i0] || kept[i0] !== 1) continue;
+                const st = [i0], part = [];
+                let caps = 0;
+                left[i0] = 1;
+                while (st.length) {
+                    const i = st.pop();
+                    part.push(i);
+                    if (out[i * 4] > 180) caps++;
+                    for (const j of [i - 1, i + 1, i - W, i + W]) if (j >= 0 && j < W * H && !left[j] && kept[j] === 1) { left[j] = 1; st.push(j); }
+                }
+                if (caps <= 12) for (const i of part) kept[i] = 0;
+            }
+            for (let v = 0; v < line; v++) for (let u = 1; u < W - 1; u++) {
+                const i = v * W + u;
+                if (!kept[i] && A(u, v) < 120 && [i - 1, i + 1, i - W, i + W].some((j) => j >= 0 && kept[j] === 1)) kept[i] = 2;
+            }
+            for (let i = 0; i < W * H; i++) if (!kept[i]) out[i * 4 + 3] = 0;
+            const ends = [];
+            if (MOUND) for (let u = 0; u < W; u++) if (kept[(line - 1) * W + u] === 1) ends.push(u);
+            const mL = Math.min(...ends) - 9, mR = Math.max(...ends) + 9, LINE = 3.2, MAUVE = [114, 82, 112], INK = [84, 30, 52];
+            const top0 = line - 3, bottom = top0 + MOUND, half = (mR - mL) / 2, mid = (mL + mR) / 2, R = Math.min(14, half);
+            const topAt = (u) => {
+                const x = Math.abs(u - mid), arch = top0 + 7 * (x / half) ** 2, e = x - (half - R);
+                return e <= 0 ? arch : arch + (bottom - arch) * (1 - Math.sqrt(Math.max(0, 1 - (e / R) ** 2)));
+            };
+            if (MOUND) for (let u = Math.max(0, mL); u <= Math.min(W - 1, mR); u++) {
+                const t = topAt(u);
+                for (let v = Math.max(0, Math.floor(t) - 1); v <= Math.min(H - 1, bottom); v++) {
+                    const d = v - t, a = Math.max(0, Math.min(1, d + 0.5)) * Math.max(0, Math.min(1, (bottom + 0.5 - v) / 4));
+                    if (a <= 0) continue;
+                    const ink = d < LINE ? 1 : Math.max(0, 1 - (d - LINE)), i = (v * W + u) * 4, under = out[i + 3] / 255 * (1 - a);
+                    for (let c = 0; c < 3; c++) out[i + c] = Math.round(((MAUVE[c] + (INK[c] - MAUVE[c]) * ink) * a + out[i + c] * under) / Math.max(1e-6, a + under));
+                    out[i + 3] = Math.round(255 * (a + under));
+                }
+            }
+        }
         // (its sides fading, so the arcs stand side by side with no edge)
         if (piece.fadeSides) for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) {
             const e = Math.min(u, W - 1 - u) / (W * piece.fadeSides);
@@ -286,7 +382,7 @@ for (const [name, piece] of Object.entries(PIECES)) {
     if (piece.rotate) img = sharp(await img.rotate(piece.rotate).png().toBuffer());
     const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
     // (painted again in another card's colours, `palette`: each pixel takes the colours of the nearest of its own,
-    // blended softly, so its shading and its edges stay: Hogar's ring of mushrooms, in its crown's pink, plum and peach)
+    // blended softly, so its shading and its edges stay; Hogar's ring was made so until its crown's own mushrooms took its place)
     if (piece.palette) {
         for (let i = 0; i < data.length; i += 4) {
             if (!data[i + 3]) continue;
