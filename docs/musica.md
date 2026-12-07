@@ -23,6 +23,8 @@ Cada acorde tiene la impronta raíz de su nota principal y los matices de sus te
 - **7 menores:** introspectiva y emocional, para liberar bloqueos.
 - **28 séptimas:** energía compleja y rica, para trabajar más profundo. Solo la dominante es tensión y va hacia otro acorde; la mayor y la menor son estables y resuenan como cualquier otro acorde.
 
+El "Uso" de cada acorde que usan las cartas se lee en el mundo de Sid: la Partitura de la libreta lo muestra bajo cada acorde, y al tocarlo escribe qué le da cada nota según su lugar (ver `mundo.md`). Esos textos están copiados, con su traducción al inglés, en `USE` y `TOWARD` de `src/lab/score.js`: si se corrige un uso acá, hay que corregirlo también ahí.
+
 Siete acordes básicos, 12 si usamos todas las tonalidades cromáticas. 42 acordes en total, 72 con todas las tonalidades. Las cartas usan 28 de los 42.
 
 ## Los 42 acordes

@@ -52,6 +52,8 @@ Cada carta suena en su propio acorde, elegido por su texto (las reglas, en `musi
 | 31 | Vipassana | Simaj7 | Si, Re#, Fa#, La# → corona, sacro, corazón, tercer ojo | "Observar con el corazón": contemplación de uno mismo, desapego, ver las cosas tal cual son. Es contemplación trascendental, la visión interior; la corona manda. | Particular con su rulito, células |
 | 32 | Transformación | Rem7 | Re, Fa, La, Do → sacro, corazón, tercer ojo, raíz | "Mi corazón fluye con alegría en el transcurso del cambio": encontrar equilibrio en medio del movimiento. Un flujo emocional que se asienta y encuentra suelo. | Samas, palmera (Sporá) |
 
+La Partitura del mundo de Sid cierra cada acorde de un mundo con su razón, acortada y traducida, en `WHY` de `src/lab/score.js` (hoy, las 13 cartas que son zonas del mundo; las séptimas de dominante dicen adónde resuelven). Si cambia la razón de una de esas cartas, también hay que actualizarla ahí.
+
 Se cambia una línea en `src/data/cardChords.js`, por ejemplo `28: 'Em'`. Se escriben como `C`, `Dm`, `G7` o `F#m`. Si cambia el motivo, también hay que actualizar esta tabla.
 
 ---
