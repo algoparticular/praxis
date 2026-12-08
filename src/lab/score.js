@@ -203,5 +203,7 @@ export const OVERTURE = {
         { es: 'Cada partícula, una nota.', en: 'Each particle, a note.' },
         { es: 'Cada nota, un ser.', en: 'Each note, a being.' },
         { es: 'Juntas, un mundo.', en: 'Together, a world.' },
+        // (the answer to the first line, as the motes rain down into the world)
+        { es: 'Todos somos vibración.', en: 'We are all vibration.' },
     ],
 };

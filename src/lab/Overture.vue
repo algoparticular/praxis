@@ -49,7 +49,7 @@ let finished = false, field = null, callTimer = 0;
 const OPEN = 2600, GATHER = 1500, WORDS1 = 4300;
 const NOTE = (n) => 5400 + n * 650;
 const HOLD_SPLIT = NOTE(6) + 500;     // (the colours apart until the scale stands, a moment after its last note)
-const BEINGS_AT = NOTE(6) + 1300, CHORD_AT = BEINGS_AT + 4400, OUT_AT = CHORD_AT + 3800, END = OUT_AT + 1900;
+const BEINGS_AT = NOTE(6) + 1300, CHORD_AT = BEINGS_AT + 4400, VIBRATION_AT = CHORD_AT + 2600, OUT_AT = VIBRATION_AT + 3400, END = OUT_AT + 1900;
 const T = { begun: null, from: { x: 0, y: 0 }, chord: new Set(), split: false };
 
 // where each light stands: a scale rising from left to right (fractions of the screen)
@@ -266,6 +266,8 @@ function open() {
         play('star'); field?.boost(0, 0.9); field?.boost(1, 0.5);
         info.notes.forEach((n, i) => at(400 + i * 260, () => { play('garden', { midi: n.midi, level: 0.8 }); pop(BEINGS.indexOf(n.being), 2.4); }));
     });
+    // the last words, the first question's answer: we are all vibration
+    at(160 + VIBRATION_AT, () => { line.value = 4; });
     at(160 + OUT_AT, () => { phase.value = 'out'; });
     at(160 + END, () => finish(false));
 }
