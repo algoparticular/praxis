@@ -287,7 +287,8 @@ function playChord(id) {
 // "5 de 18 fragmentos": how many have been found of how many there are, in words (in place of a row of dots, which read as the
 // dots of a slideshow)
 const NOUNS = { fragment: ['fragmento', 'fragmentos', 'fragment', 'fragments'], plant: ['planta', 'plantas', 'plant', 'plants'],
-    being: ['ser', 'seres', 'being', 'beings'], world: ['mundo', 'mundos', 'world', 'worlds'], note: ['nota', 'notas', 'note', 'notes'] };
+    being: ['ser', 'seres', 'being', 'beings'], world: ['mundo', 'mundos', 'world', 'worlds'], note: ['nota', 'notas', 'note', 'notes'],
+    chord: ['acorde', 'acordes', 'chord', 'chords'] };
 const count = (n, of, lang, what) => {
     const w = NOUNS[what], en = lang === 'en';
     return en ? `${n} of ${of} ${of === 1 ? w[2] : w[3]}` : `${n} de ${of} ${of === 1 ? w[0] : w[1]}`;
@@ -2956,7 +2957,7 @@ onBeforeUnmount(() => {
                             </div>
                         </li>
                     </ul>
-                    <p class="story-total">{{ count(story.known.size, BEINGS.length, $i18n.locale, 'being') }} · {{ count(story.heard.size, 7, $i18n.locale, 'note') }}<template v-if="story.octave"> · {{ $i18n.locale === 'en' ? `octave ${story.octave + 1}` : `octava ${story.octave + 1}` }}</template></p>
+                    <p class="story-total">{{ count(story.known.size, BEINGS.length, $i18n.locale, 'being') }} · {{ count(story.heard.size, 7, $i18n.locale, 'chord') }}<template v-if="story.octave"> · {{ $i18n.locale === 'en' ? `octave ${story.octave + 1}` : `octava ${story.octave + 1}` }}</template></p>
                 </div>
                 <div v-else class="story-card" :class="story.dir">
                     <ul class="herbarium">
