@@ -146,9 +146,10 @@
     }
 
     /* Resets the global button look: these are icon + label, not buttons.
-       --size is the box both icons live in; each is scaled inside it so they weigh the same. */
+       --size is the box both icons live in; each is scaled inside it so they weigh the same. Its size and line are
+       the landing's three icons' (--icon-size, --icon-line in Landing.vue), the labyrinth into the world the third. */
     .mode {
-        --size: 92px;
+        --size: var(--icon-size, 72px);
         --accent: rgba(252, 252, 252, 0.42);
         display: flex;
         flex-direction: column;
@@ -214,10 +215,11 @@
         overflow: visible;
         fill: none;
         stroke: #F7F8F1;
-        stroke-width: 3px;
+        stroke-width: var(--icon-line, 2.5px);
         stroke-linecap: round;
         stroke-linejoin: round;
-        filter: drop-shadow(0px 2px 3px rgba(234, 234, 234, 0.45));
+        /* A glow all round, as the labyrinth's and the name's under it (it was a shadow dropped 2 px) */
+        filter: drop-shadow(0 0 6px rgba(247, 248, 241, 0.45));
         transition: stroke 250ms ease-out, filter 250ms ease-out;
     }
 
@@ -228,7 +230,7 @@
 
     .mode.active svg {
         stroke: var(--accent);
-        filter: drop-shadow(0px 2px 6px var(--accent));
+        filter: drop-shadow(0 0 6px var(--accent));
     }
 
     .mode .name {
@@ -238,17 +240,19 @@
         white-space: nowrap;
         letter-spacing: 0.02em;
         color: #F7F8F1;
-        transition: color 250ms ease-out;
+        /* The icon's glow */
+        text-shadow: 0 0 6px rgba(247, 248, 241, 0.45);
+        transition: color 250ms ease-out, text-shadow 250ms ease-out;
     }
 
     .mode.active .name {
         color: var(--accent);
+        text-shadow: 0 0 6px var(--accent);
     }
 
     /* DESKTOP */
     @media screen and (min-width: 769px) {
         .mode {
-            --size: 116px;
             width: 184px;
         }
 
