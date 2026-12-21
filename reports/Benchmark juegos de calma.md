@@ -4,6 +4,25 @@
 
 > Cómo leer este informe: lo marcado **[sin verificar]** viene del conocimiento previo de quien investigó (en las notas, **[BK]**) y no se confirmó en esta búsqueda. Hay que chequearlo antes de ponerlo en una diapositiva. Muchas páginas (App Store, PubMed Central, Wikipedia) no se pudieron abrir enteras, así que varios datos salen de resúmenes de búsqueda. Los precios cambian según la tienda de cada país.
 
+## Verificación (21 de diciembre de 2026)
+
+Lo marcado **[sin verificar]** se contrastó después con sus fuentes; la tabla completa, con cada fuente, está en `research_notes/Benchmark juegos de calma/verificacion.md`. Donde este informe y esa tabla no coinciden, manda la tabla. Lo que cambia:
+
+- **Sky:** confirmados los siete reinos (uno por cada etapa de la vida), que se pueden volver a visitar, y el final en el Ojo del Edén, donde se entrega la luz y se renace. Sigue sin verificar que cada reino se abra recién al terminar el anterior.
+- **Gris:** no es un centro que se llena de color con una habilidad por color. Desde una torre central se va a cuatro zonas, el color vuelve a estatuas de esas zonas, y las habilidades (volverse piedra, caminos de constelaciones, cantar) se ganan juntando luces.
+- **Journey:** la bufanda se alarga al tocar símbolos que brillan y deja volar más tiempo. Los controles se enseñan con pictogramas al comienzo; no hay fuente de que el terreno los enseñe.
+- **Abzû:** confirmado que meditar sienta a la buceadora en estatuas de tiburón para mirar la vida marina, y que no hay tiempo ni aire que se acabe.
+- **Tetris Effect:** confirmados la Zona y el modo Journey; sus modos sin game over siguen sin verificar.
+- **DEEP:** confirmado el mecanismo (un cinturón mide la respiración del vientre y respirar lento y hondo mueve al jugador bajo el agua) y d = −0,29 con 8 adolescentes. Del ensayo de 2021 solo hay una cita secundaria.
+- **Breathe, Think, Do with Sesame:** su última versión es de julio de 2022, no de 2019.
+- **Daniel Tiger's Grr-ific Feelings y Stop, Breathe & Think Kids:** ya no están en la App Store ni en Google Play. Daniel Tiger salió de Google Play el 1 de marzo de 2025; Stop, Breathe & Think Kids no se actualiza desde 2018 y su marca (MyLife) cerró hacia 2022.
+- **Mightier:** de 6 a 12 años, con membresía; sus criaturas se llaman Lavalings.
+- **Pok Pok:** de 2 a 8 años; de USD 6,99 a 12,99 por mes, 45,99 a 79,99 por año o 89,99 para siempre; 4,7 estrellas con 27 mil opiniones.
+- **Moshi:** hay un plan anual de USD 49,99, por debajo del rango citado.
+- **Kinder World** existe, pero es un juego de bienestar para público general, no una app de calma para chicos.
+- **A Short Hike:** siete plumas es el mínimo por el camino marcado; paredes altas frenan la subida hasta tener suficientes.
+- **Siguen sin verificar:** las cifras de Russoniello 2008 (otra fuente da 134 participantes, no 143), la redacción de la guía 2026 de la Academia Americana de Pediatría, la sección para chicos de Calm, la app "Wonder" y el canal "Flow" de GoNoodle.
+
 ## Las apps de calma hablan y las que no hablan no enseñan calma
 
 El mercado se parte en dos. De un lado están las apps de medios públicos o sin fines de lucro, gratis o de pago único, pensadas para 2 a 5 años. *Breathe, Think, Do with Sesame* es bilingüe (inglés y español), se juega con el adulto y no se actualiza desde mayo de 2019 ([APA](https://psychiatry.org/psychiatrists/practice/mental-health-apps/evaluations/breathe-think-do-with-sesame-evaluation)). *Daniel Tiger's Grr-ific Feelings* (PBS) salió en 2014 a USD 2,99 ([PBS](https://www.pbs.org/about/about-pbs/blogs/news/new-pbs-kids-daniel-tigers-grr-ific-feelings-app-helps-children-build-school-readiness-skills/)). Del otro lado están las suscripciones de bienestar, de **USD 55 a 80 por año** en Moshi y Cosmic Kids ([Moshi](https://apps.apple.com/us/app/-/id1306719339), [Cosmic Kids](https://cosmickids.com/the-cosmic-kids-app/)), y un escalón clínico, Mightier, de **USD 28 a 40 por mes** según el plan ([Mightier](https://www.mightier.com/plans/)). Casi nadie apunta justo a 5–8. Cuando alguien lo dice, otros lo contradicen: Stop, Breathe & Think Kids se lanzó para 5 a 10 años ([PR Newswire](https://prnewswire.com/news-releases/stop-breathe--think-launches-mindfulness-app-for-children-stop-breathe--think-kids-300453973.html)) y una lista de pediatras la ubica en 3 a 6 ([ICAAP](https://illinoisaap.org/wp-content/uploads/2025/09/ICAAP-QI-AppList_Final-1.pdf)). Headspace es de las pocas que separa una banda de **6 a 8** ([Headspace](https://www.headspace.com/articles/headspace-for-kids-meditations)).
