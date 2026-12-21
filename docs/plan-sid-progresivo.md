@@ -78,6 +78,71 @@ Informe completo en `reports/Benchmark juegos de calma.md` (fuera del repo por a
 - **Pantallas a la hora de dormir:** la evidencia y la Academia Americana de Pediatría dicen cortar al menos una hora antes. Si el final calmo es para antes de dormir, conviene que sea guiado por el adulto o casi solo sonido. Los secretos de noche (de 20 a 24 y de 4 a 6:30) habría que repensarlos para chicos.
 - **Reglas:** apuntado a chicos de 5 a 8, cuenta como dirigido a chicos (COPPA en EE. UU.; el código del Reino Unido aplica ya si es probable que lo usen chicos). En la categoría Kids de Apple, PostHog probablemente tendría que irse o alojarse en servidor propio, y compartir o abrir enlaces necesitaría una puerta para adultos. Ser **una app para toda la familia**, no vendida como "para chicos", evita parte de eso. Hace falta revisión legal antes de decidir.
 
+## Cómo se haría (borrador del 21/12/2026)
+
+Cómo llevar al juego las ideas del benchmark. Sigue siendo un borrador: cada fase se prueba con chicos antes de pasar a la siguiente.
+
+### 1. Sid inquieto, que el chico ayuda a calmarse (de *Breathe, Think, Do with Sesame*)
+
+- **Un número por mundo, `calm`**, de 0 a 1, guardado en `worldMemory.js`. Sube cuando Sid gana un mundo y no baja nunca, porque el cambio es para siempre.
+- **Con poca calma, Sid es inquieto:** respira rápido, sus ojos se van para los costados, da saltitos sin que nadie se lo pida y, si se sienta, se levanta solo a los pocos segundos. Todo eso son parámetros que ya existen en `sid/rig.js` y `LabSid.vue` (el ritmo de la respiración, los ojos, cuánto tiempo sigue sentado).
+- **Mantener el dedo sobre Sid es respirar con él.** Hoy un toque sobre Sid hace que salude. Con el dedo apoyado, un anillo de luz alrededor suyo se abre durante 4 s y se cierra durante 6 s, como en la meditación guiada. Respiración a respiración, Sid se va aquietando hasta sentarse solo.
+- **Nunca se lee como un error del chico:** el Sid inquieto es tierno, no torpe, y nada se pierde por estar inquieto.
+
+### 2. La quietud cambia el mundo (de *Mightier* y *MindLight*, sin sensores)
+
+- **Mientras Sid está sentado y nadie toca la pantalla**, crece una luz alrededor suyo y, con ella, se abren flores, aparecen los seres y el mundo toma color. Ya existen la mancha de color alrededor suyo en loto y el jardín que canta: esto lo vuelve una respuesta visible y gradual.
+- **Previsible:** siempre pasa lo mismo, siempre a la misma velocidad. No es un premio sorpresa.
+- **Sube de mundo en mundo:** en Do alcanzan unos segundos quieto; en Si hace falta un rato largo.
+
+### 3. Pasar de mundo ganando algo (de *Journey*, *Gris* y la meseta de *Zelda*)
+
+- **No hace falta una pared.** Un mundo que todavía no se ganó está dormido: en tinta, sin seres, con su lugar apagado y sin abrir su carta. Se puede caminar, pero no pasa nada. Lo que se ve es hacia dónde se va.
+- **Lo que se gana en cada mundo ya existe: su acorde.** Hoy la octava pide los siete acordes escuchados (`memory.heard`), en cualquier orden. Cerrar el mundo es pedirlos en orden: el acorde de Do despierta Re, el de Re despierta Mi, y así.
+- **Al despertar, el color corre por el suelo** desde el borde hacia el mundo nuevo, como en Gris. Es el momento del verbo nuevo de Sid.
+- **Quien ya cerró una octava** tiene todo despierto, como hoy.
+- **Por resolver:** las filas de atrás de la grilla mezclan mundos (`SHIFT`). Probablemente, mientras no se cierre la octava, las filas de atrás quedan dormidas también.
+
+### 4. Los seres piden algo sin palabras (de *Sago Mini Jinja's Garden*)
+
+- **El ser de cada mundo muestra un globito con un dibujo** de lo que falta: una semilla, Sid sentado, el anillo del lugar. Reemplaza a las pistas que hoy solo llaman con un brillo.
+- **Uno por vez**, y solo hasta que se hace una vez (`memory.learned`, como las pistas de hoy).
+
+### 5. Las escondidas, en cada mundo y con el verbo de cada uno
+
+Las escondidas son el juego más querido a esta edad y el único que hoy se juega de a dos. Hoy se llega recién en Vipassana, el último mundo, y en un claro del bosque con la escena de Belleza.
+
+**La propuesta:** en cada mundo, el ser de ese mundo invita a jugar, y la pista que delata al que se esconde es el verbo de ese mundo. Así las escondidas también van de 100 a 0: en los primeros mundos se encuentra corriendo, y en los últimos, quedándose quieto.
+
+| Mundo | Verbo | Qué delata al escondido |
+|---|---|---|
+| Do, Hogar | Arraigar | Raíces de luz que crecen desde su escondite; cuanto más tiempo pasa, más se ven |
+| Re, Khanti | Fluir | Una corriente lleva burbujas desde su escondite |
+| Mi, Viriya | Encender | Huellas de brasas que se van apagando |
+| Fa, Metta | Dar y recibir | Deja regalos en el camino; los seres miran hacia donde está |
+| Sol, Sacca | Resonar | El que busca canta una nota y el escondite contesta; más fuerte cuanto más cerca |
+| La, Pañña | Ver | Hilos de luz que solo aparecen con el dedo quieto, como en Belleza |
+| Si, Vipassana | Soltar | Solo quedándose quieto se oye su respiración |
+
+- **Quiénes juegan:** Sid y Sad, como hoy. Contra la máquina puede esconderse el ser del mundo, y lo que se le ve es la cola o las orejas, como hoy el pie del que se escondió tarde. Así no hace falta animar a cada ser como títere.
+- **No es obligatorio para pasar de mundo:** quien juega solo no puede quedar trabado por un juego de a dos.
+- **Cómo se haría:** el claro ya funciona por datos: un fondo (hoy Belleza), unas piezas que son escondites (`PIECES`), una paleta (`MAP`) y una pista (el rocío). Tematizarlo es darle a cada mundo su fondo, sus piezas (ya recortadas en `src/lab/suelo` por `convert-lab-suelo.mjs`), su paleta (la de su zona en `ZONES`) y su pista. Lo caro es la pista de cada verbo y volver a ajustar a la máquina, que hoy se calibró con simulaciones para las huellas.
+- **Por dónde empezar:** Hogar, con las raíces, y medir cuánto costó antes de hacer los otros seis.
+
+### 6. Lo demás
+
+- **El rol del adulto:** que el adulto lea en voz alta la invitación de la carta al nacer el rulito, y que las escondidas se jueguen pasándose el teléfono.
+- **Los mundos ya ganados quedan libres**, sin presión, para volver a Do cuando el chico necesita movimiento.
+- **Revisar los premios al azar** (constelación, mariposa, estrella fugaz): que pasen siempre que se cumple una condición clara, y que la noche no tenga premios propios.
+- **Cada sesión termina en calma:** al irse, Sid se sienta y el mundo se apaga despacio.
+
+### Orden
+
+1. **Probar Sid como está hoy con 3 o 4 chicos** de 5 a 8, con su padre o madre.
+2. **Hogar completo como prototipo:** Sid inquieto que se calma (1), la quietud que cambia el mundo (2), el pedido de Sporá (4) y las escondidas con raíces (5).
+3. **Probarlo con chicos de nuevo.**
+4. **Cerrar el mundo** (3) y seguir mundo por mundo.
+
 ## Próximos pasos posibles
 
 1. **Probarlo como está hoy con 3 o 4 chicos de 5 a 8**, con su padre o madre al lado, mirando.
