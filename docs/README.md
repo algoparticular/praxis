@@ -21,3 +21,4 @@ Otros documentos:
 - `registro-cartas-vivas.md`: qué hace cada escena al tocarla.
 - `escenas.md`: cómo está construida cada escena inmersiva (detalle técnico).
 - `plan-inmersivo.md`: el plan de las escenas inmersivas.
+- `plan-sid-progresivo.md`: ideas (no decisiones) para un mundo de Sid que vaya de 100 a 0, cerrado de Do a Si, para chicos de 5 a 8 con su padre o madre.
