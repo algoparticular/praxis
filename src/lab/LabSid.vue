@@ -4,6 +4,7 @@
 // traced off Nekkhamma's Sid (scripts/make-sid-lab.mjs -> sid.json), bent, squashed and stretched as a soft body; his
 // eyes (they look, blink and close); his arms and legs, strokes with his ink and line that bend freely. Canvas 2D on purpose: it shows the movement;
 // if it is what we want, the same rig goes into the WebGL stage (useLayerStage.js). Plan: docs/sid-en-piezas.md.
+import { createShroom, drawShroom, SHROOM_TALL } from './house/shroom.js';
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import Header from '../components/Header.vue';
 import rig from './sid/sid.json';
@@ -542,6 +543,8 @@ const STILL = { after: 1, full: 5.4, slowest: 0.75 };
 const ASK = { range: 1700, lift: 140 };
 function askFor() {
     if (playingSamas() || portal.card != null || house.open || bloom.card != null || overture.on || story.open || teaching.on || firstVisit || ui.sitting || state.together) return null;
+    // (Hogar's mushroom, near, asks to play before anything else: the quick, loud thing of the first world)
+    if (hopperNear()) return 'play';
     if (restless() > 0.05) return 'hold';
     const zone = world.zoneCard();
     return OCTAVE_WORLDS.includes(zone) && !(memory.heard ?? []).includes(zone) ? 'sit' : null;
@@ -1204,17 +1207,56 @@ function octaveDone() {
 // its own chunk, loaded only when he goes in). Its "back to the world" (or Escape, or the labyrinth in the header's
 // corner) brings him out at its door. `/sid?escondidas` goes straight in (to try it)
 const HideSeek = defineAsyncComponent(() => import('./house/HideSeek.vue'));
+// Hogar's little mushroom (house/shroom.js; a trial, docs/plan-sid-progresivo.md): the being that plays hide and seek
+// there. It lives on the way to Hogar's place (`dx`, `dd` from it), hopping about near its spot (`roam`); as Sid comes
+// (`near`) it stops, looks at him, greets him with its cap and asks him to play, in words; a touch on it opens the game
+// in Hogar's clearing. Not on the first visit, until its seed is planted
+const HOPPER = { card: 25, dx: -1150, dd: -190, roam: [230, 90], near: 800, wait: 700 };
+const hopper = createShroom({ pace: 0.6 });
+let hopperHome = null, hopperRest = 2, hopperMet = false;
+const hopperHere = () => hopperHome != null && !firstVisit && !house.open;
+const hopperNear = () => hopperHere() && Math.hypot(hopper.state.x - state.x, (hopper.state.d - state.d) * 1.6) < HOPPER.near;
+function moveHopper(dt, now) {
+    const place = world.placeNear(state.x, state.d, 3200), home = place?.id === HOPPER.card ? { x: place.x + HOPPER.dx, d: place.d + HOPPER.dd } : null;
+    if (home && (home.x !== hopperHome?.x || home.d !== hopperHome?.d)) { hopper.place(home.x, home.d); hopperMet = false; }
+    hopperHome = home;
+    if (!hopperHere()) return;
+    const near = hopperNear();
+    hopper.lookAt(near ? { x: state.x, y: -400 } : null);
+    if (near && !hopperMet) { hopperMet = true; hopper.stop(); hopper.hop(0.8); setTimeout(() => { if (!gone) hopper.wave(); }, 1000); }
+    if (!near) {
+        hopperMet = false;
+        hopperRest -= dt;
+        if (hopperRest <= 0 && !hopper.state.target) {
+            hopperRest = 2 + Math.random() * 4;
+            hopper.walkTo(home.x + (Math.random() - 0.5) * 2 * HOPPER.roam[0], home.d + (Math.random() - 0.5) * 2 * HOPPER.roam[1]);
+        }
+    }
+    hopper.update(dt, now);
+}
+function onHopper(screen) {
+    if (!hopperHere()) return false;
+    const h = hopper.state, s = scaleAt(h.d), x = view.w / view.k / 2 + (h.x - state.cam) * s, y = groundAt(h.d);
+    return Math.abs(screen.x - x) < Math.max(60, 210 * s) && screen.y < y + 30 && screen.y > y - SHROOM_TALL * 1.15 * s;
+}
+function playWithHopper() {
+    if (house.open || zoom.on) return;
+    state.target = null; if (ui.sitting) sit(false);
+    hopper.stop(); hopper.hop(1); play('giggle');
+    setTimeout(() => { if (!gone && portal.card == null) enterHouse(false, 'hogar'); }, HOPPER.wait);
+}
 // The hide and seek's way in now (December 2026; Gratitud, whose house had it, rests): sitting in lotus beside Sad, who
 // meditates in Vipassana's world, for `after` s once he has spoken to him (memory.met), he opens his eyes and looks at
 // Sid (`wakeSad` in sidWorld.js), and `wake` s later the world zooms in and the game opens; once a sitting
 // (`state.sadTried`). Coming back, Sid is still sitting beside him, and Sad closes his eyes again
 const SAD_JOIN = { near: 650, after: 3, wake: 1.4 };
 let sadItem = null;
-const house = reactive({ open: false, played: false });
+const house = reactive({ open: false, played: false, world: null });      // (world: the card of the world it is played in; null, Vipassana, with Sad)
 const HOUSE_AFTER = 0.3, DOOR_REACH = 90;
 let houseTimer = 0, doorT = 0;
-function enterHouse(direct = false) {
+function enterHouse(direct = false, where = null) {
     if (house.open) return;
+    house.world = where;
     release(); state.target = null; state.guide = null; state.toDoor = false; doorT = 0;
     play('flip');
     learn('house');
@@ -1231,10 +1273,11 @@ function closeHouse() {
     if (door) { state.x = door.x; state.d = door.d - 120; state.heading = -Math.PI / 2; state.feet = [null, null]; }
     state.toDoor = false; doorT = 0;
     if (sadItem) { world.wakeSad(sadItem, false); sadItem = null; }
-    // a game played gives a seed of Vipassana, Sad's world, as he comes back (once a visit)
-    if (house.played && !wonHere.has('house')) {
-        wonHere.add('house');
-        setTimeout(() => { if (!gone) addSeed(PLACE_SEED[31], { x: sidOnScreen.x, y: sidOnScreen.y - 60 }); }, 1200);
+    // a game played gives a seed of the world it was played in as he comes back (once a visit each)
+    const seed = house.world ?? PLACE_SEED[31], won = `house-${seed}`;
+    if (house.played && !wonHere.has(won)) {
+        wonHere.add(won);
+        setTimeout(() => { if (!gone) addSeed(seed, { x: sidOnScreen.x, y: sidOnScreen.y - 60 }); }, 1200);
     }
     house.played = false;
 }
@@ -1842,6 +1885,8 @@ function onDown(e) {
         state.onSid = { id: e.pointerId, t: 0 };
         return;
     }
+    // On Hogar's mushroom: they play
+    if (onHopper(screen)) { playWithHopper(); return; }
     // On a house's door: he walks to it, and goes in
     const door = doorAt(screen);
     if (door) { walkTo(door.x, door.d); state.toDoor = true; state.mark = { ...state.target, t: 0 }; return; }
@@ -2260,9 +2305,10 @@ function update(dt, now) {
         if (state.fidget <= 0) { state.jumped = false; act('jump', 1.4); state.fidget = RESTLESS.hop[0] + Math.random() * (RESTLESS.hop[1] - RESTLESS.hop[0]); }
     }
     if (state.holdCall > 0) state.holdCall = Math.max(0, state.holdCall - dt);
+    moveHopper(dt, now);
     // (the being's request: who asks, looked for now and then, and its bubble coming and going)
     // (over the being nearest him; with none near, over its place to sit at it, or over Sid himself)
-    const asked = askFor(), being = asked ? world.speakerNear(state.x, state.d, ASK.range) : null;
+    const asked = askFor(), being = asked === 'play' ? { x: hopper.state.x, d: hopper.state.d, up: Math.max(SHROOM_TALL, TALL + STAND + 130) } : asked ? world.speakerNear(state.x, state.d, ASK.range) : null;
     const spot = asked === 'sit' ? world.placeNear(state.x, state.d, ASK.range) : null;
     const asker = being ? { x: being.x, d: being.d, up: being.up ?? 380 } : spot ? { x: spot.x, d: spot.d, up: 420 } : asked ? { x: state.x, d: state.d, up: 900 } : null;
     if (asker) state.asking = { ...asker, what: asked };
@@ -2525,6 +2571,7 @@ function draw() {
     world.drawGround(c, place);
     drawMark(c, x0);
     world.draw(c, place, (d) => d > state.d);                         // what is behind him
+    if (hopperHere() && hopper.state.d > state.d) hopper.draw(c, place);
     const depth = scaleAt(state.d);
     c.save();
     c.translate(x0, groundAt(state.d)); c.scale(depth, depth); c.translate(-state.cam, -state.ground);
@@ -2775,6 +2822,7 @@ function draw() {
     }
     c.restore();
     world.draw(c, place, (d) => d <= state.d, playingSamas() ? { x: samas.x, d: samas.d } : { x: state.x, d: state.d });   // and what is in front of him (faint close to him, or to the Samas)
+    if (hopperHere() && hopper.state.d <= state.d) hopper.draw(c, place);
     drawSamasLight(c);
     drawWisdom(c);
     if (state.sowing && state.sowing.t >= SOW.fly && !still) drawSowing(c, state.sowing, toScreen(state.sowing.x, state.sowing.d));
@@ -2787,6 +2835,7 @@ function draw() {
 // drawing in ink (Sid with a finger's light on him in a breathing ring: hold him; Sid in the ring of dots of a place:
 // sit there) and what to do, written by hand, in the chosen language. It breathes a little, so it is seen
 const ASK_WORDS = {
+    play: { es: '¿Jugamos a las escondidas? ¡Tocame!', en: 'Hide and seek? Touch me!' },
     hold: { es: 'Mantené el dedo sobre Sid y respiren juntos', en: 'Hold your finger on Sid and breathe together' },
     sit: { es: 'Llevá a Sid al lugar y sentalo ahí', en: 'Take Sid to the place and sit him there' },
 };
@@ -2813,7 +2862,11 @@ function drawAsk(c) {
         c.beginPath(); c.ellipse(cx, cy - 7 * s, 5.5 * s, 6.5 * s, 0, 0, Math.PI * 2); c.fill(); c.stroke();
         c.beginPath(); c.ellipse(cx, cy + 5 * s, 7 * s, 8 * s, 0, 0, Math.PI * 2); c.fill(); c.stroke();
     };
-    if (w.what === 'hold') {
+    if (w.what === 'play') {
+        c.save(); c.translate(ix, iy + 19); c.scale(0.115, 0.115);
+        drawShroom(c, { eyes: { open: [1, 1], x: 0, y: 0, show: 1 }, cap: { rot: 0.12 * Math.sin(t * 5), dy: 0, sq: 1 } });
+        c.restore();
+    } else if (w.what === 'hold') {
         const b = 0.5 - 0.5 * Math.cos(t * Math.PI * 2 / (BREATH_IN + BREATH_OUT) * 2);
         c.strokeStyle = 'rgba(20,50,70,0.45)'; c.lineWidth = 1.8;
         c.beginPath(); c.arc(ix, iy, 17 + 5 * b, 0, Math.PI * 2); c.stroke();
@@ -2958,7 +3011,7 @@ function loop(now) {
 }
 
 // (for trying him out from the browser's console)
-if (typeof window !== 'undefined') window.__sid = { bloom, octave, closeOctave, samas, story, overture, openStory, readFragment, note, state, springs, hands, ui, world, walkTo, sit, memory, portal, portalWon, closePortal, toScreen, meditate, shoot: () => stars?.shoot(true), freeSky: () => freeSky(92, Math.min(horizon() * view.k, sidCrown.y) - 24), clouds: (card = world.zoneCard()) => { state.lookUp = true; state.lookBy = 'clouds'; state.cloud = null; state.cloudOf = { card, points: undefined }; const shape = beingCloud(card); if (shape) shape.then((points) => { state.cloudOf.points = points; }); else state.cloudOf.points = null; }, butterfly: sendButterfly, figure: (card) => { state.lookUp = true; state.look = 1; clearTimeout(state.figure); state.figure = setTimeout(() => {}, 1e9); requestAnimationFrame(() => requestAnimationFrame(() => stars?.constellation(constellationFigure(card), { color: RULITO_COLOURS[card] }))); } };
+if (typeof window !== 'undefined') window.__sid = { hopper, playWithHopper, bloom, octave, closeOctave, samas, story, overture, openStory, readFragment, note, state, springs, hands, ui, world, walkTo, sit, memory, portal, portalWon, closePortal, toScreen, meditate, shoot: () => stars?.shoot(true), freeSky: () => freeSky(92, Math.min(horizon() * view.k, sidCrown.y) - 24), clouds: (card = world.zoneCard()) => { state.lookUp = true; state.lookBy = 'clouds'; state.cloud = null; state.cloudOf = { card, points: undefined }; const shape = beingCloud(card); if (shape) shape.then((points) => { state.cloudOf.points = points; }); else state.cloudOf.points = null; }, butterfly: sendButterfly, figure: (card) => { state.lookUp = true; state.look = 1; clearTimeout(state.figure); state.figure = setTimeout(() => {}, 1e9); requestAnimationFrame(() => requestAnimationFrame(() => stars?.constellation(constellationFigure(card), { color: RULITO_COLOURS[card] }))); } };
 
 onMounted(() => {
     document.body.classList.add('lab-page');
@@ -2979,7 +3032,9 @@ onMounted(() => {
     if (!overture.on) { scheduleHint(); tell('intro', 1400); }
     // (where he is, every few seconds)
     whereTimer = setInterval(keepWhere, 5000);
-    if (new URLSearchParams(window.location.search).has('escondidas')) enterHouse(true);
+    // (`?escondidas=hogar`: in Hogar's clearing, with its mushroom)
+    const seek = new URLSearchParams(window.location.search).get('escondidas');
+    if (seek != null) enterHouse(true, seek === 'hogar' ? 'hogar' : null);
     // where they came from: the page before this one in the app (the landing's labyrinth), or nothing (a link)
     const back = window.history.state?.back;
     const standalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
@@ -3038,7 +3093,7 @@ onBeforeUnmount(() => {
         </Transition>
         <!-- inside Gratitud's house: the hide and seek (enterHouse), over the world and under the header -->
         <Transition name="portal">
-            <HideSeek v-if="house.open" @close="closeHouse" @played="house.played = true" />
+            <HideSeek v-if="house.open" :world="house.world" @close="closeHouse" @played="house.played = true" />
         </Transition>
         <!-- the way back to him while one plays the Samas (placeCompass) -->
         <button v-show="compass.on" ref="compassEl" class="compass glass" :aria-label="$i18n.locale === 'en' ? 'Back to Sid' : 'Volver a Sid'" @pointerdown.stop @click="compassTap">

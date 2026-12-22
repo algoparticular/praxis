@@ -12,12 +12,15 @@
 // ground. A camera `cam` ({ x0, cam, groundAt(d), scaleAt(d), perDepth }) puts a point on the screen. `ROOM` is the
 // clearing (its trees at x0, x1 and d1, as tall as `wall`), `BOUNDS` where they can walk.
 
+import { drawShroom } from './shroom.js';
 import { assetUrl } from '../../assetUrl.js';
 import shroomsUrl from '../suelo/pondShrooms-colour.webp?url';
 import coneUrl from '../suelo/pacCone-colour.webp?url';
 import fanUrl from '../anima/anSunFan-colour.webp?url';
 
 export const INK = '#102A34';
+// (how far to the side of its hiding place Hogar's mushroom leans out as it peeks, `peek`, 0..1)
+const PEEK_OUT = 150;
 // The pieces drawn for the cards, as the clearing uses them: each one or more pictures (`parts`, each with its box in
 // px of its card's art, where the card's scene puts it; a picture may be stored smaller than its box) and its foot, the
 // middle of where it stands on the ground in the same px; `h`: how tall it stands in the clearing (a Sid standing is
@@ -45,8 +48,30 @@ for (const P of Object.values(PIECES)) P.parts = P.parts.map(([src, box, crop]) 
 // mapped through the clearing's own night colours by how light it is (a gradient map: its lines to the ink, its fills
 // along the night's teal to the cream of the moon), mixed with what it was (`KEEP`: how much of its own colour stays,
 // more for the pine cone, a light). Made once per picture, as it loads
-const MAP = [[0, [15, 38, 48]], [0.3, [38, 74, 78]], [0.55, [86, 128, 112]], [0.78, [178, 186, 170]], [1, [243, 235, 200]]];
+let MAP = [[0, [15, 38, 48]], [0.3, [38, 74, 78]], [0.55, [86, 128, 112]], [0.78, [178, 186, 170]], [1, [243, 235, 200]]];
 const KEEP = { cone: 0.6, default: 0.35 };
+// The clearing in a world of its own (`setTheme`, by the world's card; null: as above, Vipassana's Sad's): its night
+// colours, and which of the pieces are something else there. In Hogar: the plums and roses of its ground, and clumps of
+// its common mushrooms for the pine cone, the yellow mushrooms, the fan and the little glowing ones, drawn as the one
+// that hides among them (shroom.js), without its eyes; each [across, how big, lean], back to front
+const WOOD = MAP;
+const THEMES = {
+    hogar: {
+        sky: 'rgb(74, 54, 96)', ground: 'rgb(142, 104, 134)',
+        map: [[0, [38, 18, 42]], [0.3, [74, 46, 78]], [0.55, [132, 98, 124]], [0.78, [206, 164, 170]], [1, [252, 228, 206]]],
+        clumps: {
+            shrooms: [[-120, 1.05, -0.08], [130, 1.3, 0.05], [-10, 0.8, 0]], cone: [[40, 1.5, 0.03], [-110, 0.85, -0.12]],
+            fan: [[-90, 1.25, -0.05], [100, 1.45, 0.06], [10, 0.7, 0]], glow: [[-150, 0.45, -0.1], [-40, 0.6, 0.04], [70, 0.42, 0], [160, 0.52, 0.12]],
+        },
+    },
+};
+let theme = null;
+export function setTheme(name) {
+    theme = THEMES[name] ?? null;
+    MAP = theme?.map ?? WOOD;
+    // (each picture is mapped through these colours again as it is next drawn)
+    for (const part of [...Object.values(PIECES).flatMap((q) => q.parts), ...bellezaParts, bellezaLeaves]) part.ready = null;
+}
 function mapped(L) {
     for (let i = 1; i < MAP.length; i++) {
         if (L <= MAP[i][0]) { const [l0, a] = MAP[i - 1], [l1, b] = MAP[i], t = (L - l0) / (l1 - l0); return a.map((v, k) => v + (b[k] - v) * t); }
@@ -79,6 +104,16 @@ const NIGHT = 'none';
 // A piece standing at (x, d) on the ground: `lean` (radians, about its foot), `dx` (moved across), `flip`
 function piece(c, cam, name, x, d, { lean = 0, dx = 0, flip = false, filter = NIGHT, h = null, unit = null } = {}) {
     const P = PIECES[name], base = P_(cam, x + dx, d), s = cam.scaleAt(d), k = (unit ?? (h ?? P.h) / tallOf(P)) * s;
+    const clump = theme?.clumps[name];
+    if (clump) {
+        for (const [ax, size, bent] of clump) {
+            c.save();
+            c.translate(base.x + ax * s, base.y); c.scale(size * s, size * s);
+            drawShroom(c, { lean: bent + lean * 1.4 });
+            c.restore();
+        }
+        return;
+    }
     c.save();
     c.translate(base.x, base.y); c.rotate(lean); if (flip) c.scale(-1, 1);
     c.filter = filter;
@@ -216,7 +251,7 @@ export function obstacles() {
 // The live state of each hiding place: open (looking in it, 0..1), a tremble (the one hiding moves a little), seen
 // (looked in and empty), lit (just touched), sloppy (hidden in a hurry: a foot shows)
 export function createSpots() {
-    return SPOTS.map((s) => ({ ...s, open: 0, openTo: 0, shake: 0, seen: false, lit: 0, sloppy: null, box: null }));
+    return SPOTS.map((s) => ({ ...s, open: 0, openTo: 0, shake: 0, seen: false, lit: 0, peek: 0, peekT: 0, sloppy: null, box: null }));
 }
 
 // --- Drawing ---
@@ -275,8 +310,8 @@ function drawBelleza(c, cam, view, t) {
     const hy = cam.groundAt(ROOM.d1), k = Math.max(hy / BELLEZA.horizon, view.H / 2700), y0 = hy - BELLEZA.horizon * k;
     // (by night: a little darker than the hiding places, so they stand out of it)
     c.save(); c.filter = 'brightness(0.72)';
-    c.fillStyle = night(BELLEZA.sky); c.fillRect(0, 0, view.W, hy + 1);
-    c.fillStyle = night(BELLEZA.ground); c.fillRect(0, hy, view.W, view.H - hy);
+    c.fillStyle = theme?.sky ?? night(BELLEZA.sky); c.fillRect(0, 0, view.W, hy + 1);
+    c.fillStyle = theme?.ground ?? night(BELLEZA.ground); c.fillRect(0, hy, view.W, view.H - hy);
     const atlas = ready(bellezaLeaves, 'belleza');
     // a strip of the card, from x a to b in its px, drawn from `at` on the screen (mirrored: `flip`)
     const strip = (a, b, at, flip = false, middle = false) => {
@@ -408,6 +443,16 @@ const SOLE = (() => {
 export function drawPrints(c, cam, prints, t = 0) {
     for (const p of prints) {
         if (p.alpha <= 0.01) continue;
+        // (the mushroom's: the ring of its foot where it landed)
+        if (p.round) {
+            const sc = cam.scaleAt(p.d);
+            for (let i = 0; i < 16; i++) {
+                if (i / 16 * 0.9 > p.alpha) continue;
+                const b = i * 2.4, r = i % 3 ? 74 : 40, tw = Math.max(0, Math.sin(t * 2.2 + i + p.x)) ** 6;
+                dot(c, P(cam, p.x + Math.cos(b) * r, p.d + Math.sin(b) * r), (8 + 3 * tw) * sc, `rgba(232,250,246,${Math.min(0.95, 0.4 + p.alpha * 0.55)})`);
+            }
+            continue;
+        }
         const ca = Math.cos(p.a), sa = Math.sin(p.a), s = cam.scaleAt(p.d), K = 1.9;
         for (const g of SOLE) {
             if (g.at > p.alpha) continue;
@@ -437,7 +482,7 @@ export function drawThings(c, cam, spots, t, between, hider = null) {
 
 function drawDecor(c, cam, o, t) {
     // (the little glowing mushrooms glow, breathing)
-    if (o.id === 'glow') glow(c, P(cam, o.x, o.d, 60), 320 * cam.scaleAt(o.d), '230,240,170', 0.3 * (0.6 + 0.4 * Math.sin(t * 1.1)));
+    if (o.id === 'glow' && !theme) glow(c, P(cam, o.x, o.d, 60), 320 * cam.scaleAt(o.d), '230,240,170', 0.3 * (0.6 + 0.4 * Math.sin(t * 1.1)));
     piece(c, cam, o.id, o.x, o.d);
 }
 
@@ -451,12 +496,21 @@ function drawSpot(c, cam, sp, t, hider) {
     // (just touched: a warm glow round it)
     if (sp.lit > 0.01) glow(c, P(cam, sp.x, d0, h * 0.45), Math.max(w, h) * 0.7 * s, '255,240,200', 0.55 * sp.lit);
     // (the pine cone glows, as in its card, breathing)
-    if (sp.id === 'cone') glow(c, P(cam, sp.x, sp.d, h * 0.45), h * 0.9 * s, '250,236,120', 0.22 + 0.08 * Math.sin(t * 1.3));
+    if (sp.id === 'cone' && !theme) glow(c, P(cam, sp.x, sp.d, h * 0.45), h * 0.9 * s, '250,236,120', 0.22 + 0.08 * Math.sin(t * 1.3));
+    // Hogar's mushroom hidden here: now and then it cannot help it and leans out to one side to spy, its eyes over the
+    // edge, and back in at once; hidden in a hurry, the edge of its cap is left showing
+    const out = Math.max(sp.peek ?? 0, sp.sloppy ? 0.42 : 0);
+    if (hider?.kind === 'shroom' && out > 0.02 && o < 0.3) {
+        const side = sp.x < 0 ? 1 : -1, at = P(cam, sp.x + side * (Math.min(w, 460) / 2 - 90 + PEEK_OUT * out), sp.d + 6);
+        c.save(); c.translate(at.x, at.y); c.scale(s * 1.3, s * 1.3);
+        drawShroom(c, { lean: side * 0.14 * out, cap: { rot: side * 0.12 * out, dy: 0, sq: 1 }, eyes: { open: sp.peek > 0.5 ? [1.1, 1.1] : [0, 0], x: side * 10 * Math.sin(t * 3), y: 0, show: 1 } });
+        c.restore();
+    }
     const breeze = (sp.id === 'fern' || sp.id === 'fan' || sp.id === 'lotus' ? 0.015 : 0) * Math.sin(t * 0.8 + sp.x * 0.01);
     piece(c, cam, sp.id, sp.x, sp.d, { lean: way * OPEN[sp.id] * o + breeze + shake * 0.004, dx: shake + way * 40 * o });
         c.restore();
     // hidden in a hurry: a foot shows at its foot, in his colours
-    if (sp.sloppy && hider && o < 0.3) {
+    if (sp.sloppy && hider && hider.kind !== 'shroom' && o < 0.3) {
         const f = P(cam, sp.x + sp.w * 0.18, d0 - 12, 0), fs = s;
         c.fillStyle = hider.white; c.strokeStyle = hider.ink; c.lineWidth = 9 * fs;
         c.beginPath(); c.ellipse(f.x, f.y - 12 * fs, 30 * fs, 16 * fs, 0, 0, Math.PI * 2); c.fill(); c.stroke();

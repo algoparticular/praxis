@@ -26,21 +26,27 @@
 // (puppet.js). (Its first home was the inside of Gratitud's house, November 2026; its names keep `house`.)
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, watchEffect } from 'vue';
 import { createPuppet, SID_TALL } from '../puppet.js';
-import { BOUNDS, ENTRY, ROOM, DEW, SPOTS, beginFrame, createSpots, drawAir, drawPrints, drawGround, drawThings, obstacles, onDew, scatterDew, setLayout, spotAt } from './clearing.js';
+import { createShroom } from './shroom.js';
+import { BOUNDS, ENTRY, ROOM, DEW, SPOTS, beginFrame, createSpots, drawAir, drawPrints, drawGround, drawThings, obstacles, onDew, scatterDew, setLayout, setTheme, spotAt } from './clearing.js';
 import { play, vibrate } from '../../composables/useSound.js';
 import { menuOpen } from '../../composables/menuOpen.js';
-import SidHead from './SidHead.vue';
+import PlayerHead from './PlayerHead.vue';
 import labIcon from '../../assets/icon/Lab.svg';
 import { startHouseVisit } from '../../analytics.js';
 
+// (the world it is played in, by its card: the clearing takes its colours, and alone one plays against its being. Null:
+// Vipassana, whose being is Sad; docs/plan-sid-progresivo.md)
+const props = defineProps({ world: { type: String, default: null } });
 const emit = defineEmits(['close', 'played']);
 const vm = getCurrentInstance().proxy;
 const t = (es, en) => (vm.$i18n.locale === 'en' ? en : es);
 
-const PLAYERS = [
-    { es: 'Sid', en: 'Sid', ink: '#102A34', white: '#FBF4E4' },
-    { es: 'Sad', en: 'Sad', ink: '#4E2F7A', white: '#E9DDFB' },
-];
+// Two people play Sid and Sad; alone, one is Sid against the being of the world: in Hogar Sporá, who is every plant and
+// mushroom, as one of its pink mushrooms (shroom.js)
+const SID = { es: 'Sid', en: 'Sid', ink: '#102A34', white: '#FBF4E4' }, SAD = { es: 'Sad', en: 'Sad', ink: '#4E2F7A', white: '#E9DDFB' };
+const BEINGS = { hogar: { es: 'Sporá', en: 'Sporá', kind: 'shroom' } };
+const being = BEINGS[props.world] ?? SAD;
+const PLAYERS = reactive([SID, SAD]);
 const HIDE_TIME = 20, SEEK_TIME = 60, SAFETY = 40, LOOK = 0.75, ROUNDS = 2;
 const QUICK = { looks: 2, time: 12 };     // found this soon (in looks, or in seconds of looking): a dance and a caught one
 const PRINT_FADE = 14, PRINT_STEP = 105, SLOPPY = 5, DUST = 6;
@@ -87,7 +93,9 @@ const hintText = computed(() => {
 
 // (a little quicker than in the world: the house is a game against the clock)
 const WALK = { pace: 630, trot: 900 };
-const puppets = PLAYERS.map((p) => createPuppet({ ink: p.ink, white: p.white, x: ENTRY.from.x, d: ENTRY.from.d, ...WALK }));
+const puppetOf = (p) => (p.kind === 'shroom' ? createShroom({ x: ENTRY.from.x, d: ENTRY.from.d }) : createPuppet({ ink: p.ink, white: p.white, x: ENTRY.from.x, d: ENTRY.from.d, ...WALK }));
+const puppets = PLAYERS.map(puppetOf);
+setTheme(props.world);
 const inRoom = [false, false];
 const entering = [false, false];
 let spots = createSpots();
@@ -183,6 +191,9 @@ function startTurn() {
 }
 function begin(mode = game.mode) {
     game.mode = mode;
+    const other = mode === 'machine' ? being : SAD;
+    if ((PLAYERS[1].kind ?? '') !== (other.kind ?? '')) puppets[1] = puppetOf(other);
+    PLAYERS[1] = other;
     stats?.started(mode);
     game.turn = 0;
     game.score = [{ looks: 0, time: 0, turns: [] }, { looks: 0, time: 0, turns: [] }];
@@ -210,6 +221,17 @@ function startHiding() {
 // print, fainter each time
 function track(p) {
     const s = p.state;
+    // (hopping: a round print where it lands)
+    if (p.kind === 'shroom') {
+        if (!s.landed) return;
+        s.landed = false;
+        if (s.x < ROOM.x0 + 30) return;
+        if (onDew(s.x, s.d)) { dust = DUST; return; }
+        if (dust <= 0) return;
+        prints.push({ x: s.x, d: s.d, a: s.heading, side: 1, round: true, strength: dust / DUST, alpha: dust / DUST });
+        dust -= 1.5;
+        return;
+    }
     if (lastAt) walked += Math.hypot(s.x - lastAt.x, s.d - lastAt.d);
     lastAt = { x: s.x, d: s.d };
     if (walked < PRINT_STEP || s.x < ROOM.x0 + 30) return;
@@ -368,15 +390,17 @@ function found(sp, out) {
     const ex = at(way) > BOUNDS.x0 && at(way) < BOUNDS.x1 ? at(way) : at(-way);
     ph.place(ex, sp.spot.d + 30, -Math.PI / 2);
     inRoom[h] = true;
-    ph.emerge();
+    // (Sporá, found, plays a common mushroom a moment, then jumps: what follows waits for it)
+    const wait = ph.kind === 'shroom' && !out ? ph.freeze * 1000 : 0;
+    ph.emerge(wait > 0);
     const quick = !out && (looks <= QUICK.looks || time <= QUICK.time);
-    if (!quick) later(() => ph.hop(0.8), 350);
+    if (!quick && !wait) later(() => ph.hop(0.8), 350);
     // found, the chord, rising (`pick`); come out by himself, not found, the chord falling softly (`unravel`)
     play(out ? 'unravel' : 'pick');
     if (out) later(() => ph.wave(), 1100);
     // found at once (QUICK): the one who found him dances a little and he, caught, scratches his neck with his head down
-    else if (quick) { vibrate?.(30); later(() => { ps.dance(2.6); ph.sheepish(2.4); play('caught'); later(() => play('dance'), 900); }, 400); }
-    else { vibrate?.(30); later(() => { ps.cheer(1.6); ph.cheer(1.2); }, 400); }
+    else if (quick) { vibrate?.(30); later(() => { ps.dance(2.6); ph.sheepish(2.4); play('caught'); later(() => play('dance'), 900); }, 400 + wait); }
+    else { vibrate?.(30); later(() => { ps.cheer(1.6); ph.cheer(1.2); }, 400 + wait); }
     later(() => { sp.openTo = 0; }, 900);
     ps.faceTo(null); ph.faceTo(null);
     later(() => {
@@ -384,7 +408,7 @@ function found(sp, out) {
         if (lastTurn.value) { finish(); return; }
         game.turn += 1;
         toHiding();
-    }, 3200);
+    }, 3200 + wait);
 }
 function finish() {
     game.phase = 'result';
@@ -494,9 +518,9 @@ function update(dt, now) {
         // passing near him, now and then he cannot help a giggle: his place trembles a little
         if (sp && dist(p.state, sp.spot) < GIGGLE.near && game.clock - game.giggleAt > GIGGLE.rest) {
             game.giggleAt = game.clock;
-            if (Math.random() < GIGGLE.odds) { sp.shake = 0.35; play('giggle'); if (isMachine(seeker.value) && Math.random() < MACHINE.hear) game.heard = true; }
+            if (Math.random() < GIGGLE.odds) { sp.shake = 0.35; sp.peekT = 0.9; play('giggle'); if (isMachine(seeker.value) && Math.random() < MACHINE.hear) game.heard = true; }
         }
-        if (sp && !game.safety && game.clock >= SAFETY) { game.safety = true; sp.shake = 0.8; play('giggle'); if (isMachine(seeker.value)) game.heard = true; }
+        if (sp && !game.safety && game.clock >= SAFETY) { game.safety = true; sp.shake = 0.8; sp.peekT = 1.4; play('giggle'); if (isMachine(seeker.value)) game.heard = true; }
         if (sp && game.clock >= SEEK_TIME) found(sp, true);
     }
     // the footprints fade once he is looking (read them quickly)
@@ -506,6 +530,9 @@ function update(dt, now) {
         sp.open += (sp.openTo - sp.open) * Math.min(1, dt * 9);
         sp.shake = Math.max(0, sp.shake - dt);
         sp.lit = Math.max(0, sp.lit - dt * 1.5);
+        // (peeking: a tremble first, then out, a look, and quickly in)
+        sp.peekT = Math.max(0, sp.peekT - dt);
+        sp.peek += ((sp.peekT > 0.12 && sp.shake < 0.2 ? 1 : 0) - sp.peek) * Math.min(1, dt * 13);
     }
     puppets.forEach((p, i) => { if (inRoom[i]) p.update(dt, now, { obstacles: blocking, bounds: entering[i] ? null : BOUNDS }); });
     if (game.phase === 'found' || game.phase === 'result') puppets.forEach((p, i) => { const o = puppets[1 - i]; p.lookAt({ x: o.state.x, y: -420 }); });
@@ -552,7 +579,7 @@ onMounted(() => {
         // (for simulated games: the game's time moved on by so many seconds at once, nothing drawn)
         run: (seconds) => { for (let i = 0; i < seconds * 30; i++) { played += 1 / 30; runTimers(); update(1 / 30, played * 1000); } } };
     resize();
-    stats = startHouseVisit({ from: new URLSearchParams(window.location.search).has('escondidas') ? 'direct' : 'world', touch: matchMedia('(pointer: coarse)').matches, layout: shapeFor() });
+    stats = startHouseVisit({ from: new URLSearchParams(window.location.search).has('escondidas') ? 'direct' : 'world', world: props.world ?? 'vipassana', touch: matchMedia('(pointer: coarse)').matches, layout: shapeFor() });
     window.addEventListener('resize', resize);
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKey);
@@ -595,7 +622,8 @@ onBeforeUnmount(() => {
              are only for screen readers) -->
         <Transition name="fade">
             <div v-if="['hide', 'seek', 'found'].includes(game.phase)" class="line glass" role="status" :aria-label="hintText">
-                <SidHead class="who" :ink="PLAYERS[game.phase === 'hide' ? hider : seeker].ink" :white="PLAYERS[game.phase === 'hide' ? hider : seeker].white" />
+                <PlayerHead class="who" :player="PLAYERS[game.phase === 'hide' ? hider : seeker]" />
+                <span class="say" aria-hidden="true">{{ hintText }}</span>
                 <span v-if="game.phase === 'hide'" class="time">{{ Math.max(0, Math.ceil(HIDE_TIME - game.clock)) }}</span>
                 <span v-else class="eyes" :aria-label="looksText(game.looks)">
                     <span v-for="n in SPOTS.length" :key="n" :class="{ on: n <= game.looks }"></span>
@@ -613,21 +641,23 @@ onBeforeUnmount(() => {
                     <!-- few words: the game's name, the end's, a word on a button, and between turns whose turn it is under their heads -->
                     <template v-if="game.phase === 'intro'">
                         <h2>{{ t('¿Dónde estás?', 'Where are you?') }}</h2>
-                        <!-- two heads, two people on one phone; one head, you alone against Sad -->
+                        <!-- two people on one phone, or you alone with the being of the world -->
                         <div class="modes">
                             <button class="mode glass" :aria-label="t('Con un amigo', 'With a friend')" :title="t('Con un amigo', 'With a friend')" @click="begin('friend')">
-                                <SidHead v-for="(p, i) in PLAYERS" :key="i" class="who big" :ink="p.ink" :white="p.white" />
+                                <span class="faces"><PlayerHead v-for="(p, i) in [SID, SAD]" :key="i" class="who big" :player="p" /></span>
+                                <span class="how">{{ t('De a dos', 'Two players') }}</span>
                             </button>
                             <button class="mode glass" :aria-label="t('Con la máquina', 'With the machine')" :title="t('Con la máquina', 'With the machine')" @click="begin('machine')">
-                                <SidHead class="who big" :ink="PLAYERS[0].ink" :white="PLAYERS[0].white" />
+                                <span class="faces"><PlayerHead v-for="(p, i) in [SID, being]" :key="i" class="who big" :player="p" /></span>
+                                <span class="how">{{ t(`Con ${being.es}`, `With ${being.en}`) }}</span>
                             </button>
                         </div>
                     </template>
                     <!-- (with a friend) the one hiding, big, and the one seeking with his eyes shut: no peeking -->
                     <template v-else-if="game.phase === 'cover'">
                         <div class="heads" aria-hidden="true">
-                            <SidHead class="who huge" :ink="PLAYERS[hider].ink" :white="PLAYERS[hider].white" />
-                            <SidHead class="who small" closed :ink="PLAYERS[seeker].ink" :white="PLAYERS[seeker].white" />
+                            <PlayerHead class="who huge" :player="PLAYERS[hider]" />
+                            <PlayerHead class="who small" closed :player="PLAYERS[seeker]" />
                         </div>
                         <p>{{ t(`Le toca esconderse a ${nameOf(hider)}.`, `${nameOf(hider)}'s turn to hide.`) }}</p>
                         <p class="soft">{{ t(`${nameOf(seeker)}, no mires.`, `${nameOf(seeker)}, don't look.`) }}</p>
@@ -636,7 +666,7 @@ onBeforeUnmount(() => {
                     <!-- (with the machine) Sad hiding, a breathing row of dots while he does -->
                     <template v-else-if="game.phase === 'machineHide'">
                         <div class="heads" aria-hidden="true">
-                            <SidHead class="who huge" :ink="PLAYERS[hider].ink" :white="PLAYERS[hider].white" />
+                            <PlayerHead class="who huge" :player="PLAYERS[hider]" />
                         </div>
                         <p class="dots" :class="{ done: game.ready }" aria-hidden="true"><span></span><span></span><span></span></p>
                         <p>{{ game.ready ? t(`${nameOf(hider)} ya se escondió.`, `${nameOf(hider)} has hidden.`) : t(`${nameOf(hider)} se está escondiendo…`, `${nameOf(hider)} is hiding…`) }}</p>
@@ -646,9 +676,9 @@ onBeforeUnmount(() => {
                     <!-- (with a friend) the phone goes from the one who hid to the one who seeks -->
                     <template v-else-if="game.phase === 'pass'">
                         <div class="heads" aria-hidden="true">
-                            <SidHead class="who small" :ink="PLAYERS[hider].ink" :white="PLAYERS[hider].white" />
+                            <PlayerHead class="who small" :player="PLAYERS[hider]" />
                             <span class="pass"><span></span><span></span><span></span></span>
-                            <SidHead class="who huge" :ink="PLAYERS[seeker].ink" :white="PLAYERS[seeker].white" />
+                            <PlayerHead class="who huge" :player="PLAYERS[seeker]" />
                         </div>
                         <p>{{ t(`Le toca buscar a ${nameOf(seeker)}.`, `${nameOf(seeker)}'s turn to seek.`) }}</p>
                         <p class="soft">{{ t(`Pasale el teléfono.`, `Pass the phone.`) }}</p>
@@ -659,7 +689,7 @@ onBeforeUnmount(() => {
                         <h2>{{ t('¡Bien jugado!', 'Well played!') }}</h2>
                         <div class="scores">
                             <p v-for="(p, i) in PLAYERS" :key="i" class="score" :class="{ best: best === i, other: best != null && best !== i }" :aria-label="`${nameOf(i)}: ${looksText(game.score[i].looks)}`">
-                                <SidHead class="who big" :ink="p.ink" :white="p.white" /><span>{{ game.score[i].looks }}</span>
+                                <PlayerHead class="who big" :player="p" /><span>{{ game.score[i].looks }}</span>
                             </p>
                         </div>
                         <div class="buttons">
@@ -743,7 +773,10 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .card p.soft { opacity: 0.85; font-size: 17px; }
 .modes { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
 /* a choice is its heads on the app's glass: two for a friend, one alone with the machine */
-.mode { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 132px; min-height: 104px; padding: 14px 22px; border-radius: 28px; cursor: pointer; }
+.mode { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #F7F8F1; min-width: 132px; height: auto; min-height: 104px; padding: 16px 20px 18px; border-radius: 28px; cursor: pointer; }
+.mode .faces { display: flex; align-items: flex-end; gap: 6px; }
+.mode .how { font-family: Caveat, cursive; font-size: 26px; line-height: 1; }
+.line .say { font-family: Caveat, cursive; font-size: 24px; line-height: 1; }
 .mode:hover { background-color: rgba(247, 248, 241, 0.28); }
 .who.small { height: 58px; margin: 0; }
 .who.huge { height: 96px; margin: 0; }

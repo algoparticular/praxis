@@ -7,6 +7,7 @@
 // drawing over the ground at his depth (y grows down, the ground at 0). A camera (`cam`, below) puts him on the screen:
 // { x0, cam, groundAt(d), scaleAt(d), perDepth } (perDepth: how many px of the screen a unit of depth is, at scale 1).
 import rig from './sid/sid.json';
+import { collideWith, steerRound } from './steer.js';
 import { PIVOT, TALL, LEG, ARM, STAND, HIP, FRONT_HIP, SHOULDER, REST_HAND, spread, EYES, FRONT_EYES, FRONT_SHOULDER, FRONT_HAND, mix,
     standsOn, lowest, gaitLegs, cycleLength, spring, step, local, map, bend, turnPace, wrap, codeBody } from './sid/rig.js';
 
@@ -59,38 +60,8 @@ export function createPuppet({ ink = '#102A34', white = '#FBF4E4', x = 0, d = 0,
         } else state.turnWay = 0;
         state.heading = wrap(state.heading + Math.max(-most, Math.min(most, diff)));
     }
-    // What stands in his way: ellipses on the floor { x, d, r, rd } (from env.obstacles), and the room's bounds
-    const squash = (o) => o.r / (o.rd ?? o.r);
-    function steer(mx, mz, obstacles) {
-        const goal = state.target ? Math.hypot(state.target.x - state.x, state.target.d - state.d) : Infinity;
-        let best = null;
-        for (const o of obstacles) {
-            const q = squash(o), rx = state.x - o.x, rz = (state.d - o.d) * q, dist = Math.hypot(rx, rz) || 1, R = o.r + 26;
-            if (dist > R + 130 || dist - o.r > goal) continue;
-            if (-(mx * rx + mz * q * rz) / dist <= 0) continue;
-            if (!best || dist - R < best.gap) best = { q, rx, rz, dist, R, gap: dist - R };
-        }
-        if (!best) return [mx, mz];
-        const { q, rx, rz, dist, R } = best;
-        let mzq = mz * q;
-        const a = { x: -rz / dist, z: rx / dist }, b = { x: rz / dist, z: -rx / dist };
-        const t = a.x * mx + a.z * mzq >= b.x * mx + b.z * mzq ? a : b;
-        const kk = Math.max(0, Math.min(1, 1 - (dist - R) / 130));
-        mx = mx * (1 - kk) + t.x * kk; mzq = mzq * (1 - kk) + t.z * kk;
-        mz = mzq / q;
-        const l = Math.hypot(mx, mz) || 1;
-        return [mx / l, mz / l];
-    }
-    function collide(obstacles, bounds) {
-        for (const o of obstacles) {
-            const q = squash(o), rx = state.x - o.x, rz = (state.d - o.d) * q, dist = Math.hypot(rx, rz) || 1;
-            if (dist < o.r) { state.x = o.x + rx / dist * o.r; state.d = o.d + rz / dist * o.r / q; }
-        }
-        if (bounds) {
-            state.x = Math.max(bounds.x0, Math.min(bounds.x1, state.x));
-            state.d = Math.max(bounds.d0, Math.min(bounds.d1, state.d));
-        }
-    }
+    const steer = (mx, mz, obstacles) => steerRound(state, mx, mz, obstacles);
+    const collide = (obstacles, bounds) => collideWith(state, obstacles, bounds);
     const act = (name, dur, extra = {}) => { state.action = { name, t: 0, dur, ...extra }; };
     function turnedRound() {
         const n = hands.near, f = hands.far;

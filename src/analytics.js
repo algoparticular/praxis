@@ -336,13 +336,13 @@ export const startWorldVisit = ({ from, touch, webgl, standalone = false, visit:
 // The hide and seek in Gratitud's house (lab/house/HideSeek.vue), one story a time it is opened: each game started, each
 // turn (who looked, a person or the machine, how many looks and how long: whether the machine is too easy or too hard
 // to beat), each game finished, and `house_left` with the totals
-export const startHouseVisit = ({ from, touch, layout }) => {
+export const startHouseVisit = ({ from, world, touch, layout }) => {
     const none = { started() {}, turn() {}, finished() {}, paused() {}, finish() {} };
     if (!tracking()) return none;
     const startedAt = performance.now();
     const secs = () => Math.round((performance.now() - startedAt) / 100) / 10;
     let games = 0, done = 0, turns = 0, quick = 0, pauses = 0, mode = null, finished = false;
-    track('house_entered', { from, touch, layout });
+    track('house_entered', { from, world, touch, layout });
     const visit = {
         started(how) {
             games += 1; mode = how;

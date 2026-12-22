@@ -143,6 +143,17 @@ Las escondidas son el juego más querido a esta edad y el único que hoy se jueg
 3. **Probarlo con chicos de nuevo.**
 4. **Cerrar el mundo** (3) y seguir mundo por mundo.
 
+### Lo que ya está en la rama (22/12/2026, para probar)
+
+En `claude/sid-progresivo`, sin decidir nada todavía:
+
+- **Sid inquieto y respirar con él** (`RESTLESS` en `LabSid.vue`; `/sid?inquieto` olvida la calma).
+- **La quietud que extiende el color** (`STILL`).
+- **El pedido del ser**, con dibujito y palabras (`ASK`): lo importante es que se entienda qué hacer, así que no todo es sin palabras.
+- **Las escondidas en Hogar.** Un honguito rosado de Hogar anda a los saltos camino a su lugar, saluda con el sombrero e invita: "¿Jugamos a las escondidas? ¡Tocame!". De a dos juegan Sid y Sad; de a uno, Sid contra él (Sporá, que es todas las plantas y los hongos). El claro toma los colores de Hogar y tres de sus escondites son matas de hongos iguales a él. `/sid?escondidas=hogar` entra directo.
+  - **Animado como los dibujos animados clásicos** (`src/lab/house/shroom.js`): junta impulso antes de saltar, se estira y se aplasta sin perder volumen, va en arcos, y el sombrero, flojo, llega un poco después. Encontrado, se hace el hongo común, abre un ojo y salta. Escondido, cada tanto se asoma a espiar.
+  - **Lo que delata es lo de siempre** (huellas de rocío, la risita, asomarse). Que la pista sea el verbo de cada mundo queda sin decidir: Juan no está seguro.
+
 ## Próximos pasos posibles
 
 1. **Probarlo como está hoy con 3 o 4 chicos de 5 a 8**, con su padre o madre al lado, mirando.
