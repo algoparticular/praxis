@@ -536,6 +536,16 @@ const RESTLESS = { hold: 0.35, breaths: 3, sit: [3, 16], hop: [5, 11] };
 // (stillness: how long after a touch the screen counts as still, s; how long the colour takes to spread all round him in
 // Do, s, as the world's own wave, 1400 at 260 a second; and how much slower it is in Si, the last of the scale)
 const STILL = { after: 1, full: 5.4, slowest: 0.75 };
+// A request from the world's being (a trial, as Sago Mini Jinja's Garden's): over the being nearest him (her tree in
+// Hogar, the Samas in Khanti...), a bubble with a little drawing and a few words of what this world still asks: a finger
+// held on Sid while he is restless ('hold'), then sitting at its place while its chord has not formed over him ('sit')
+const ASK = { range: 1700, lift: 140 };
+function askFor() {
+    if (playingSamas() || portal.card != null || house.open || bloom.card != null || overture.on || story.open || teaching.on || firstVisit || ui.sitting || state.together) return null;
+    if (restless() > 0.05) return 'hold';
+    const zone = world.zoneCard();
+    return OCTAVE_WORLDS.includes(zone) && !(memory.heard ?? []).includes(zone) ? 'sit' : null;
+}
 const restless = () => {
     if (memory.octave > 0 || !memory.learned.planted || ui.guide) return 0;
     return 1 - (memory.calm[world.zoneCard()] ?? 0);
@@ -1406,7 +1416,8 @@ const state = {
     onSid: null,                   // a finger down on him ({ id, t }): let go soon, he waves; held, he breathes with it
     together: null,                // breathing with that finger ({ id, t, breaths }), and the ring round him (0..1)
     togetherRing: 0, fidget: 6, holdCall: 0,
-    touchedAt: 0, still: 0,        // when the screen was last touched, and how far stillness has spread round him (0..1)
+    touchedAt: 0, still: 0,
+    ask: 0, asking: null,          // the being's bubble (0..1), and who asks what ({ x, d, up, what })        // when the screen was last touched, and how far stillness has spread round him (0..1)
     pointer: null, pointerAt: 0,   // the pointer on the screen (px / k)
     glance: null, nextGlance: 3,
     feet: [null, null],            // his feet on the floor: { x, d, y } (y: lifted), each at its own depth
@@ -2249,6 +2260,13 @@ function update(dt, now) {
         if (state.fidget <= 0) { state.jumped = false; act('jump', 1.4); state.fidget = RESTLESS.hop[0] + Math.random() * (RESTLESS.hop[1] - RESTLESS.hop[0]); }
     }
     if (state.holdCall > 0) state.holdCall = Math.max(0, state.holdCall - dt);
+    // (the being's request: who asks, looked for now and then, and its bubble coming and going)
+    // (over the being nearest him; with none near, over its place to sit at it, or over Sid himself)
+    const asked = askFor(), being = asked ? world.speakerNear(state.x, state.d, ASK.range) : null;
+    const spot = asked === 'sit' ? world.placeNear(state.x, state.d, ASK.range) : null;
+    const asker = being ? { x: being.x, d: being.d, up: being.up ?? 380 } : spot ? { x: spot.x, d: spot.d, up: 420 } : asked ? { x: state.x, d: state.d, up: 900 } : null;
+    if (asker) state.asking = { ...asker, what: asked };
+    state.ask += ((asker ? 1 : 0) - state.ask) * Math.min(1, dt * 2.5);
 
     // Breathing (slower and deeper sitting; faster, restless), blinking, looking
     const rate = (ui.sitting ? 0.16 : 0.26) + 0.18 * r;
@@ -2761,7 +2779,56 @@ function draw() {
     drawWisdom(c);
     if (state.sowing && state.sowing.t >= SOW.fly && !still) drawSowing(c, state.sowing, toScreen(state.sowing.x, state.sowing.d));
     drawButterfly(c);
+    drawAsk(c);
     splitWorld(el);
+}
+
+// The being's request (ASK): a cream bubble over it, with two little ones below it pointing at it; in it a little
+// drawing in ink (Sid with a finger's light on him in a breathing ring: hold him; Sid in the ring of dots of a place:
+// sit there) and what to do, written by hand, in the chosen language. It breathes a little, so it is seen
+const ASK_WORDS = {
+    hold: { es: 'Mantené el dedo sobre Sid y respiren juntos', en: 'Hold your finger on Sid and breathe together' },
+    sit: { es: 'Llevá a Sid al lugar y sentalo ahí', en: 'Take Sid to the place and sit him there' },
+};
+function drawAsk(c) {
+    const w = state.asking, a = state.ask;
+    if (!w || a < 0.02) return;
+    const words = ASK_WORDS[w.what][document.documentElement.lang === 'en' ? 'en' : 'es'];
+    const t = performance.now() / 1000, p = toScreen(w.x, w.d, w.up + ASK.lift), k = 1 + 0.03 * Math.sin(t * 2.4);
+    c.save();
+    c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    c.font = '600 24px Caveat, cursive';
+    const tw = Math.min(view.w - 120, c.measureText(words).width), W = (tw + 96) * k, H = 64 * k;
+    const x = Math.max(W / 2 + 10, Math.min(view.w - W / 2 - 10, p.x)), y = Math.max(H / 2 + 80, Math.min(view.h - 200, p.y));
+    c.globalAlpha = a;
+    c.fillStyle = 'rgba(247,248,241,0.95)'; c.shadowColor = 'rgba(20,50,70,0.25)'; c.shadowBlur = 12;
+    c.beginPath(); c.roundRect(x - W / 2, y - H / 2, W, H, H / 2); c.fill();
+    c.beginPath(); c.arc(x - 6, y + H / 2 + 11, 8, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.arc(x - 12, y + H / 2 + 27, 4.5, 0, Math.PI * 2); c.fill();
+    c.shadowBlur = 0;
+    // the little drawing, at the bubble's left
+    const ix = x - W / 2 + 36, iy = y;
+    const sid = (cx, cy, s) => {
+        c.fillStyle = '#F7F8F1'; c.strokeStyle = '#143246'; c.lineWidth = 2;
+        c.beginPath(); c.ellipse(cx, cy - 7 * s, 5.5 * s, 6.5 * s, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.beginPath(); c.ellipse(cx, cy + 5 * s, 7 * s, 8 * s, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+    };
+    if (w.what === 'hold') {
+        const b = 0.5 - 0.5 * Math.cos(t * Math.PI * 2 / (BREATH_IN + BREATH_OUT) * 2);
+        c.strokeStyle = 'rgba(20,50,70,0.45)'; c.lineWidth = 1.8;
+        c.beginPath(); c.arc(ix, iy, 17 + 5 * b, 0, Math.PI * 2); c.stroke();
+        sid(ix, iy, 1);
+        c.fillStyle = 'rgba(255,111,97,0.95)'; c.beginPath(); c.arc(ix + 1, iy - 2, 3.8, 0, Math.PI * 2); c.fill();
+    } else {
+        for (let i = 0; i < 9; i++) {
+            const q = i / 9 * Math.PI * 2 + t * 0.4;
+            c.fillStyle = 'rgba(255,111,97,0.9)'; c.beginPath(); c.arc(ix + Math.cos(q) * 20, iy + 12 + Math.sin(q) * 5, 2.2, 0, Math.PI * 2); c.fill();
+        }
+        sid(ix, iy - 2, 0.9);
+    }
+    c.fillStyle = '#143246'; c.textBaseline = 'middle'; c.textAlign = 'left';
+    c.fillText(words, ix + 26, y + 1, tw);
+    c.restore();
 }
 
 // Sitting down and getting up, the world's colours slip apart for an instant and come into focus over his first breaths:
