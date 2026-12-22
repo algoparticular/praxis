@@ -17,7 +17,7 @@ const KEY = 'lab.sid.world';
 const MAX_PLANTED = 300;
 
 export function loadMemory() {
-    const fresh = { v: 1, visits: 0, seeds: [], planted: [], learned: {}, marks: [], fragments: [], thoughts: {}, storySeen: [], herbSeen: [], met: [], chords: [], scoreSeen: [], blooms: [], bloomSaw: {}, octave: 0, heard: [], order: null, where: null };
+    const fresh = { v: 1, visits: 0, seeds: [], planted: [], learned: {}, marks: [], fragments: [], thoughts: {}, storySeen: [], herbSeen: [], met: [], chords: [], scoreSeen: [], blooms: [], bloomSaw: {}, octave: 0, heard: [], order: null, where: null, calm: {} };
     try {
         const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
         if (!saved || saved.v !== 1) return fresh;
@@ -49,6 +49,9 @@ export function loadMemory() {
             heard: Array.isArray(saved.heard) ? saved.heard.filter(Number.isInteger) : null,
             order: Array.isArray(saved.order) && saved.order.every((c) => typeof c === 'string') ? saved.order : null,
             where: saved.where && Number.isFinite(saved.where.x) && Number.isFinite(saved.where.d) ? { x: saved.where.x, d: saved.where.d } : null,
+            // (how calm Sid is in each world, by its card, 0..1: it only grows, docs/plan-sid-progresivo.md)
+            calm: saved.calm && typeof saved.calm === 'object' ? Object.fromEntries(Object.entries(saved.calm)
+                .filter(([, v]) => Number.isFinite(v)).map(([k, v]) => [k, Math.max(0, Math.min(1, v))])) : {},
         };
     } catch {
         return fresh;

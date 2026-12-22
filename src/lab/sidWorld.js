@@ -1313,7 +1313,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         if ((dayCheck -= dt) <= 0) { dayCheck = 60; byDays(true); }
         if (sid.sitting) {
             if (!ripple) ripple = { x: sid.x, d: sid.d, r: 0 };
-            ripple.r = Math.min(1400, ripple.r + dt * 260);
+            ripple.r = Math.min(1400, ripple.r + dt * 260 * (sid.grow ?? 1));   // (only while the screen is still, LabSid.vue)
         } else ripple = null;
         flySpore(dt, sid, pace);
         // (the Samas played, wherever they have gone: in their colours and alive)

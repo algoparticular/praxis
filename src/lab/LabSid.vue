@@ -523,6 +523,28 @@ function placeThought() {
 // light; a shooting star of the sky passes without a sound). It is offered once, wordless,
 // to whoever sits a while without it (GUIDE_PEEK: the menu comes out of the seed for a moment), until one has been chosen
 const BREATH_IN = 4, BREATH_OUT = 6, GUIDE_MINUTES = [1, 3, 5], GUIDE_PEEK = 25, LONG_PRESS = 450;
+
+// Sid restless, and breathing with him (a trial, docs/plan-sid-progresivo.md: the child calms Sid, as in Sesame's
+// Breathe, Think, Do). Each world keeps how calm Sid is in it (memory.calm, by its card, 0..1, only growing). Restless
+// (1 - calm), he breathes faster, his eyes wander, now and then he hops for nothing, and sat in lotus he gets up by
+// himself after a few seconds (RESTLESS.sit: the calmer, the longer). A finger held on him (RESTLESS.hold s) is
+// breathing with him: he sits, a ring of light round him opens as he breathes in (BREATH_IN s) and closes as he
+// breathes out (BREATH_OUT s), and each whole breath calms him a step (1 / RESTLESS.breaths); let go, he stays as calm
+// as he got. Not before the first visit's lesson (a seed planted), nor once an octave is closed (he is calm), nor while
+// a meditation is chosen. `/sid?inquieto` forgets the calm of every world, to try it
+const RESTLESS = { hold: 0.35, breaths: 3, sit: [3, 16], hop: [5, 11] };
+// (stillness: how long after a touch the screen counts as still, s; how long the colour takes to spread all round him in
+// Do, s, as the world's own wave, 1400 at 260 a second; and how much slower it is in Si, the last of the scale)
+const STILL = { after: 1, full: 5.4, slowest: 0.75 };
+const restless = () => {
+    if (memory.octave > 0 || !memory.learned.planted || ui.guide) return 0;
+    return 1 - (memory.calm[world.zoneCard()] ?? 0);
+};
+function calmStep(k) {
+    const zone = world.zoneCard();
+    memory.calm[zone] = Math.min(1, (memory.calm[zone] ?? 0) + k);
+    saveMemory(memory);
+}
 let pressTimer = 0, longPressed = false, peeked = false, peekTimer = 0;
 const guideLeft = computed(() => (ui.guide ? Math.max(0, 1 - ui.guide.t / ui.guide.total) : 0));
 function openChoose() { ui.choose = true; ui.peek = false; ui.hint = false; ui.press = false; ui.pop += 1; vibrate(10); }
@@ -1271,6 +1293,8 @@ memory.visits += 1;
 memory.heard ??= memory.chords.filter((c) => OCTAVE_WORLDS.includes(c));
 // `/sid?octava`: the seven notes heard, to try the octave closing under Sporá's tree
 if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('octava')) memory.heard = [...OCTAVE_WORLDS];
+// (`/sid?inquieto`: Sid restless again in every world, to try breathing with him, RESTLESS)
+if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('inquieto')) memory.calm = {};
 // The overture (Overture.vue): once ever, before the world (it asks a question the words that open the first visit
 // answer, written once it is over); `/sid?obertura` shows it again, to try it
 const overture = reactive({ on: !memory.learned.overture || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('obertura')) });
@@ -1379,6 +1403,10 @@ const state = {
     mark: null,                    // where he was sent, on the floor ({ x, d, t }): a ring of dots there, fading
     action: null,                  // { name, t, dur, ... }
     breath: 0, blink: 0, nextBlink: 2, ready: 0, split: null,
+    onSid: null,                   // a finger down on him ({ id, t }): let go soon, he waves; held, he breathes with it
+    together: null,                // breathing with that finger ({ id, t, breaths }), and the ring round him (0..1)
+    togetherRing: 0, fidget: 6, holdCall: 0,
+    touchedAt: 0, still: 0,        // when the screen was last touched, and how far stillness has spread round him (0..1)
     pointer: null, pointerAt: 0,   // the pointer on the screen (px / k)
     glance: null, nextGlance: 3,
     feet: [null, null],            // his feet on the floor: { x, d, y } (y: lifted), each at its own depth
@@ -1677,7 +1705,7 @@ function sit(on = !ui.sitting, minutes = null) {
     state.rising = !on && Math.max(...state.legSit) > 0.1;
     // (where: the card of the place he sits at, or none; whether by night; and the meditation chosen, if one was)
     if (on) visit?.sat({ place: world.placeCard(state.x, state.d) ?? null, zone: world.zoneCard(), night: world.night() > 0.5, minutes });
-    if (!on) endGuide(false);
+    if (!on) { endGuide(false); state.together = null; }
     ui.sitting = on; state.sitT = 0; state.settled = false; state.target = null; state.action = null;
     if (!still) state.split = { t: 0, ...(on ? SPLIT.sit : SPLIT.rise) };
 }
@@ -1775,7 +1803,16 @@ function onMove(e) {
     state.pointer = pointerTo(e); state.pointerAt = performance.now();
     if (state.guide && e.pointerId === state.guide.id) state.guide.screen = state.pointer;
 }
+// (a quick touch on him greets us; a finger that was breathing with him lets him be, as calm as he got: wherever it is
+// let go, as something may have come over the world meanwhile)
+function letGoOfSid(e) {
+    if (!state.onSid || e.pointerId !== state.onSid.id) return false;
+    if (!state.together && !ui.sitting && !state.action) wave();
+    state.onSid = null; state.together = null;
+    return true;
+}
 function onUp(e) {
+    if (letGoOfSid(e)) return;
     if (!state.guide || e.pointerId !== state.guide.id) return;
     state.guide = null;
     if (state.mark) state.mark.t = 0;          // (and its ring fades from now)
@@ -1784,13 +1821,14 @@ function onDown(e) {
     ui.choose = false;
     lastInput = e.pointerType === 'touch' ? 'touch' : 'pointer';
     const screen = pointerTo(e);
-    state.pointer = screen; state.pointerAt = performance.now();
+    state.pointer = screen; state.pointerAt = performance.now(); state.touchedAt = state.pointerAt;
     if (samas.phase !== 'off') { samasDown(e, screen); return; }
-    // On him: he does not walk (it would be to a point just behind him); he greets us
+    // On him: he does not walk (it would be to a point just behind him); let go soon, he greets us; held, he breathes
+    // with the finger (RESTLESS)
     const me = toSid(screen), top = frame().root.y - TALL * springs.sy.x;
     if (Math.abs(me.x - state.x) < 120 && me.y > top && me.y < state.ground + 10) {
         state.target = null;
-        if (!ui.sitting && !state.action) wave();
+        state.onSid = { id: e.pointerId, t: 0 };
         return;
     }
     // On a house's door: he walks to it, and goes in
@@ -1965,7 +2003,14 @@ function update(dt, now) {
     // the Samas walk
     const meditating = ui.sitting && springs.drop.x > (STAND - SIT) * 0.8;
     state.pace += ((meditating && !playingSamas() ? STILLNESS : 1) - state.pace) * Math.min(1, dt * (meditating ? 0.9 : 1.6));
-    world.update(dt, playingSamas() ? { x: samas.x, d: samas.d, sitting: false, pace: state.pace, visitor: true } : { x: state.x, d: state.d, sitting: meditating, pace: state.pace });
+    // Stillness changes the world (a trial, docs/plan-sid-progresivo.md: Mightier's and MindLight's calm that the world
+    // answers, with no sensor): sitting, the colour spreads out of him only while nothing touches the screen (a finger
+    // breathing with him aside), at a pace that is always the same in each world, quick in Do and slower note by note to
+    // Si (STILL); a light on the ground round him grows with it
+    const untouched = performance.now() - state.touchedAt > STILL.after * 1000 || !!state.together;
+    const note = OCTAVE_WORLDS.indexOf(world.zoneCard()), grow = untouched ? 1 - STILL.slowest * Math.max(0, note) / 6 : 0;
+    state.still = meditating ? Math.min(1, state.still + dt * grow / STILL.full) : 0;
+    world.update(dt, playingSamas() ? { x: samas.x, d: samas.d, sitting: false, pace: state.pace, visitor: true } : { x: state.x, d: state.d, sitting: meditating, pace: state.pace, grow });
     // (how far he walked this frame, for the analytics)
     if (wasAt) visit?.moved(Math.hypot(state.x - wasAt.x, state.d - wasAt.d), lastInput);
     wasAt = { x: state.x, d: state.d };
@@ -2131,7 +2176,7 @@ function update(dt, now) {
         if (g.t >= g.total) endGuide(true);
     }
     // (sitting a while without one, the three lights are offered once, for a moment)
-    if (meditating && !ui.guide && !peeked && !memory.learned.guided && state.sitT > GUIDE_PEEK && samas.phase === 'off') {
+    if (meditating && !ui.guide && !peeked && !memory.learned.guided && state.sitT > GUIDE_PEEK && samas.phase === 'off' && !state.together) {
         peeked = true; ui.choose = true; ui.peek = true;      // (offered, the world is not dimmed)
         peekTimer = setTimeout(() => { if (ui.peek) ui.choose = false; }, 4500);
     }
@@ -2174,9 +2219,42 @@ function update(dt, now) {
     // the instant of split colours as he sits and gets up (splitWorld)
     if (state.split) state.split.t += dt;
 
-    // Breathing (slower and deeper sitting), blinking, looking
-    const rate = ui.sitting ? 0.16 : 0.26;
-    state.breath = ui.guide?.started ? (breathAt(ui.guide.t) * 2 - 1) * 1.5 : Math.sin(now / 1000 * Math.PI * 2 * rate) * (ui.sitting ? 1.3 : 1);
+    // Breathing with him (RESTLESS): a finger held on him a moment sits him and breathes with him; each whole breath
+    // calms him a step in this world
+    if (state.onSid) {
+        state.onSid.t += dt;
+        if (!state.together && state.onSid.t >= RESTLESS.hold && samas.phase === 'off' && !ui.guide) {
+            state.together = { t: 0, breaths: 0 };
+            if (!ui.sitting) sit(true);
+            state.holdCall = 0;
+        }
+    }
+    if (state.together) {
+        const g = state.together;
+        if (g.t >= g.breaths * (BREATH_IN + BREATH_OUT)) {
+            if (g.breaths > 0 && restless() > 0) calmStep(1 / RESTLESS.breaths);
+            g.breaths += 1; play('guideBreath');
+        }
+        g.t += dt;
+    }
+    state.togetherRing += ((state.together ? 1 : 0) - state.togetherRing) * Math.min(1, dt * 3);
+    // Restless: sat in lotus by himself he does not stay, he gets up after a few seconds (the ring round him calls to
+    // hold him a moment); standing still, now and then a little hop for nothing
+    const r = restless();
+    const busy = samas.phase !== 'off' || portal.card != null || bloom.card != null || house.open || zoom.on || state.sowing;
+    if (r > 0.05 && ui.sitting && !state.together && !state.onSid && !busy
+        && state.sitT > RESTLESS.sit[0] + (RESTLESS.sit[1] - RESTLESS.sit[0]) * (1 - r)) { sit(false); state.holdCall = 4; }
+    if (r > 0.3 && !ui.sitting && !state.target && !state.action && !state.air && !state.guide && !state.onSid && !busy) {
+        state.fidget -= dt * r;
+        if (state.fidget <= 0) { state.jumped = false; act('jump', 1.4); state.fidget = RESTLESS.hop[0] + Math.random() * (RESTLESS.hop[1] - RESTLESS.hop[0]); }
+    }
+    if (state.holdCall > 0) state.holdCall = Math.max(0, state.holdCall - dt);
+
+    // Breathing (slower and deeper sitting; faster, restless), blinking, looking
+    const rate = (ui.sitting ? 0.16 : 0.26) + 0.18 * r;
+    state.breath = ui.guide?.started ? (breathAt(ui.guide.t) * 2 - 1) * 1.5
+        : state.together ? (breathAt(state.together.t) * 2 - 1) * 1.5
+        : Math.sin(now / 1000 * Math.PI * 2 * rate) * (ui.sitting ? 1.3 : 1);
     state.nextBlink -= dt;
     if (state.nextBlink <= 0) { state.blink = 0.16; state.nextBlink = 2 + Math.random() * 3.5; }
     state.blink = Math.max(0, state.blink - dt);
@@ -2307,7 +2385,7 @@ function update(dt, now) {
     else if (aim !== null && off > 0.25 && !ui.sitting) look = { x: head.x + Math.cos(aim) * 500, y: head.y + 40 };   // his eyes first, where he turns
     else {
         state.nextGlance -= dt;
-        if (state.nextGlance <= 0) { state.glance = Math.random() < 0.4 ? null : { x: head.x + (Math.random() - 0.5) * 600, y: head.y + (Math.random() - 0.6) * 300 }; state.nextGlance = 1.5 + Math.random() * 3; }
+        if (state.nextGlance <= 0) { state.glance = Math.random() < 0.4 ? null : { x: head.x + (Math.random() - 0.5) * 600, y: head.y + (Math.random() - 0.6) * 300 }; state.nextGlance = (1.5 + Math.random() * 3) * (1 - 0.65 * restless()); }
         look = state.glance;
     }
     if (look) {
@@ -2451,6 +2529,38 @@ function draw() {
             c.beginPath(); c.ellipse(x, y, 16, 16 / FLAT, 0, 0, Math.PI * 2); c.fill();
             c.fillStyle = `rgba(255,248,226,${a * w})`;
             c.beginPath(); c.ellipse(x, y, 8, 8 / FLAT, 0, 0, Math.PI * 2); c.fill();
+        }
+        c.restore();
+    }
+
+    // Stillness (STILL): a warm light on the ground round him, spreading as the colour spreads out of him
+    if (state.still > 0.01) {
+        const R = 160 + 900 * state.still, a = 0.35 * Math.min(1, state.still * 3);
+        c.save(); c.translate(f.root.x, state.ground + 4); c.scale(1, 0.22);
+        const glow = c.createRadialGradient(0, 0, 0, 0, 0, R);
+        glow.addColorStop(0, `rgba(255,236,190,${a})`); glow.addColorStop(0.7, `rgba(255,236,190,${a * 0.45})`); glow.addColorStop(1, 'rgba(255,236,190,0)');
+        c.fillStyle = glow; c.beginPath(); c.arc(0, 0, R, 0, Math.PI * 2); c.fill();
+        c.restore();
+    }
+    // Breathing with him (RESTLESS): a ring of light round him that opens as he breathes in and closes as he breathes
+    // out; and, having got up restless, a soft ring that calls a finger to hold him (twice, going out from him)
+    if (state.togetherRing > 0.01 || state.holdCall > 0) {
+        const cx = f.root.x, cy = state.ground - TALL * 0.42;
+        c.save();
+        if (state.togetherRing > 0.01) {
+            const b = state.together ? breathAt(state.together.t) : 0, R = 170 + 150 * b, a = state.togetherRing;
+            const glow = c.createRadialGradient(cx, cy, R * 0.7, cx, cy, R * 1.15);
+            glow.addColorStop(0, 'rgba(255,240,200,0)'); glow.addColorStop(0.75, `rgba(255,236,190,${0.32 * a})`); glow.addColorStop(1, 'rgba(255,236,190,0)');
+            c.fillStyle = glow; c.beginPath(); c.arc(cx, cy, R * 1.15, 0, Math.PI * 2); c.fill();
+            c.strokeStyle = `rgba(255,248,226,${0.95 * a})`; c.lineWidth = 10;
+            c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.stroke();
+        }
+        if (state.holdCall > 0) {
+            for (let i = 0; i < 2; i++) {
+                const u = ((4 - state.holdCall) / 2 + i * 0.5) % 1, a = Math.min(1, state.holdCall) * Math.sin(Math.PI * u);
+                c.strokeStyle = `rgba(255,248,226,${0.7 * a})`; c.lineWidth = 6;
+                c.beginPath(); c.arc(cx, cy, 120 + 200 * u, 0, Math.PI * 2); c.stroke();
+            }
         }
         c.restore();
     }
@@ -2790,6 +2900,7 @@ onMounted(() => {
     ui.touch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKey);
+    window.addEventListener('pointerup', letGoOfSid); window.addEventListener('pointercancel', letGoOfSid);
     window.addEventListener('blur', release);
     resize();
     // (the inset under the clock can come a moment after the page starts on an iPhone: looked at again)
@@ -2825,6 +2936,7 @@ onBeforeUnmount(() => {
     window.removeEventListener('resize', resize);
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('keyup', onKey);
+    window.removeEventListener('pointerup', letGoOfSid); window.removeEventListener('pointercancel', letGoOfSid);
     window.removeEventListener('blur', release);
 });
 </script>
