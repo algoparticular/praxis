@@ -91,6 +91,17 @@ Si Sid medita junto a los Samas, a los 3 s una luz sale de su corazón hacia ell
 ### Día, noche y secretos
 El día y la noche son los de quien juega, en tiempo real (diciembre de 2026): con el reloj del teléfono, el sol sale a las 6:30 y se pone a las 19:30 todo el año (no se pide ubicación); `/sid?hora=22` lo abre a otra hora, para probar la noche de día. Sol y luna que salen y se ponen; de día mariposas y abejas de luz, de noche luciérnagas, esporas y estrellas fugaces. Mientras Sid medita, el tiempo del mundo casi se detiene (el viento, las nubes), pero el sol sigue al de afuera. Sentado de noche un rato, solo de 20 a 24 y de 4 a 6:30, a veces (como mucho una vez por visita) la cámara mira al cielo y las estrellas forman la constelación de la carta de la zona. El día tiene sus dos secretos en espejo, porque quien viene solo de día quizá nunca vea la noche: sentado de día un rato, solo en las horas doradas (de 6:30 a 8 y de 18 a 19:30), a veces (una vez por visita) la cámara mira al cielo y las nubes se juntan en la misma figura de la carta, como formas de nubes, y se deshacen al levantarse o al caer la tarde; y a veces una mariposa de luz baja y se le posa en la cabeza, respira con él (las alas al ritmo de su respiración) y al irse le deja una semilla de luz a los pies, como la estrella fugaz de noche.
 
+### El pulso (24 de diciembre de 2026)
+
+Todos en el mundo comparten un pulso lento, de 60 por minuto, como un corazón en reposo. No suena solo ni se anuncia: se siente. Cada uno conserva su manera de moverse, pero su movimiento dura un número entero de latidos.
+
+- **Los seres:** el Sama grande da un paso por latido y el chico, de piernas más cortas, cuatro pasos por cada tres del grande; el gatito cae de su salto en el latido; Aura late cada cuatro; Vulpes, Huit, Sad y los seres de los lugares respiran y se mecen con él.
+- **Sid:** respira en seis latidos sentado y en cuatro de pie. Cómo camina lo decide la persona, no el pulso.
+- **El jardín:** mientras Sid medita canta una planta por latido, y la planta que cuida baila con él.
+- **Libres:** el viento, el agua, el fuego, las luciérnagas, las mariposas y las campanas de la música de fondo.
+
+Con el sonido prendido el pulso es el reloj del sonido, así lo que se ve y lo que se oye caen juntos. Código: `src/audio/pulse.js`. Falta probarlo en un teléfono: si se siente mecánico, lo primero a tocar es cuánto dura cada movimiento (`sync` en `sidWorld.js`).
+
 ### La octava (7 de diciembre de 2026)
 
 La meta del mundo, sin palabras, en el idioma de su música. Hasta entonces el mundo tenía muchas cosas sueltas y ninguna decía "vas hacia algo": en los 30 días antes, la visita típica duraba 34 s, el 9 % llegaba a un lugar y el 4 % veía nacer un rulito. Decidido con Juan:

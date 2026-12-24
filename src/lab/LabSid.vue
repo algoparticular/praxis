@@ -26,6 +26,7 @@ import { play, setCardChord, setHush, vibrate } from '../composables/useSound.js
 import { chordFor } from '../data/cardChords.js';
 import { chordColors } from '../data/chordColors.js';
 import { gardenNote } from '../audio/synth.js';
+import { createPulse, turnOf } from '../audio/pulse.js';
 import { getCard } from '../data/cards.js';
 import { loadMemory, saveMemory } from './worldMemory.js';
 import CardTemplate from '../components/CardTemplate.vue';
@@ -1323,7 +1324,11 @@ const world = createWorld({
 // clashes with the world where it grows (gardenNote in synth.js); it sings as he passes near it (sidWorld.js) and, while
 // he meditates among his plants (GARDEN.reach), they sing in turn from left to right, slowly, each swaying as it sings;
 // then they rest a long while (GARDEN.rest s) before singing again, so a plant does not keep ringing by him
-const GARDEN = { reach: 900, first: 2.6, step: 0.75, rest: 7 };
+// (each on a beat of the world's pulse, one after another: `step` is only less than a beat; asked for GARDEN_LEAD of a
+// beat before, as its note waits for the next quarter, `garden` in synth.js)
+const GARDEN = { reach: 900, first: 2.6, step: 0.5, rest: 7 }, GARDEN_LEAD = 0.2;
+// The pulse, for his breath and for the garden's round (his own: it does not slow as he meditates)
+const pulse = createPulse();
 function sing(p, level = 1) {
     if (ui.guide) return;                           // (a meditation is silence)
     const midi = gardenNote(chordFor(world.cardIdOf(p.card)), chordFor(world.zoneCard()), p.pick, p.grown);
@@ -1964,6 +1969,7 @@ function update(dt, now) {
     // sitting in lotus, the world's time all but stops (softly, as he settles; and comes back as he gets up); not while
     // the Samas walk
     const meditating = ui.sitting && springs.drop.x > (STAND - SIT) * 0.8;
+    const pulseWas = pulse.step(dt);
     state.pace += ((meditating && !playingSamas() ? STILLNESS : 1) - state.pace) * Math.min(1, dt * (meditating ? 0.9 : 1.6));
     world.update(dt, playingSamas() ? { x: samas.x, d: samas.d, sitting: false, pace: state.pace, visitor: true } : { x: state.x, d: state.d, sitting: meditating, pace: state.pace });
     // (how far he walked this frame, for the analytics)
@@ -2043,7 +2049,7 @@ function update(dt, now) {
     // meditating among his plants (away from the places), they sing in turn
     if (seated && card == null && portal.card == null && !ui.guide && samas.phase === 'off') {
         state.roundT -= dt;
-        if (state.roundT <= 0) {
+        if (state.roundT <= 0 && pulse.crossed(1 - GARDEN_LEAD, pulseWas)) {
             const seen = new Set(), round = world.plantsNear(state.x, state.d, GARDEN.reach)
                 .filter((p) => Math.hypot(p.x - state.x, (p.d - state.d) * 1.6) < GARDEN.reach && !seen.has(p.key) && seen.add(p.key))
                 .sort((a, b) => a.x - b.x);
@@ -2168,15 +2174,15 @@ function update(dt, now) {
         const el = lotusEl.value;
         if (el) {
             if (readying) el.style.setProperty('--ready-light', world.seedLight(memory.seeds[0]).map(Math.round).join(','));
-            el.style.setProperty('--ready', (state.ready * (0.75 + 0.25 * Math.sin(now / 1000 * Math.PI * 2 * 0.16))).toFixed(3));
+            el.style.setProperty('--ready', (state.ready * (0.75 + 0.25 * Math.sin(turnOf(pulse.beats, 6)))).toFixed(3));
         }
     }
     // the instant of split colours as he sits and gets up (splitWorld)
     if (state.split) state.split.t += dt;
 
     // Breathing (slower and deeper sitting), blinking, looking
-    const rate = ui.sitting ? 0.16 : 0.26;
-    state.breath = ui.guide?.started ? (breathAt(ui.guide.t) * 2 - 1) * 1.5 : Math.sin(now / 1000 * Math.PI * 2 * rate) * (ui.sitting ? 1.3 : 1);
+    // (six beats a breath sitting, four up)
+    state.breath = ui.guide?.started ? (breathAt(ui.guide.t) * 2 - 1) * 1.5 : Math.sin(turnOf(pulse.beats, ui.sitting ? 6 : 4)) * (ui.sitting ? 1.3 : 1);
     state.nextBlink -= dt;
     if (state.nextBlink <= 0) { state.blink = 0.16; state.nextBlink = 2 + Math.random() * 3.5; }
     state.blink = Math.max(0, state.blink - dt);

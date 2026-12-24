@@ -6,6 +6,7 @@
 // (a real or an offline one) so it can be rendered and checked without speakers.
 
 import { BASE_CHORD } from '../data/cardChords.js';
+import { BEAT } from './pulse.js';
 import { INHALE, EXHALE } from '../composables/breathCurve.js';
 import { assetUrl } from '../assetUrl.js';
 
@@ -608,9 +609,9 @@ export const gardenNote = (own, here, pick = 0.5, grown = 1) => {
     const low = grown < 1 ? 79 : grown < 1.5 ? 67 : 55;     // (from G5, G4 or G3 up)
     return low + (((pc - low) % 12) + 12) % 12;
 };
-// A plant of the garden sings its note, a soft bell, on the next step of a slow pulse (GARDEN_BEAT s), so passing a
+// A plant of the garden sings its note, a soft bell, on the next quarter of the world's pulse (pulse.js), so passing a
 // few plays a phrase and not loose keys; quieter the more sang just before it
-const GARDEN_BEAT = 0.25;
+const GARDEN_BEAT = BEAT / 4;
 let gardenLoad = 0, gardenAt = -Infinity;
 export const garden = (ctx, out, time, harmony, { midi = 67, level = 1 } = {}) => {
     const at = Math.ceil(time / GARDEN_BEAT) * GARDEN_BEAT;

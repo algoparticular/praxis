@@ -7,6 +7,7 @@
 // Vibration is not available in iOS browsers, so there it is simply skipped.
 import { ref } from 'vue';
 import * as synth from '../audio/synth.js';
+import { setPulseClock } from '../audio/pulse.js';
 import { track } from '../analytics.js';
 import { cardGame } from './useCardGame.js';
 // the sounds of a game won, never heard on a card with no game
@@ -94,6 +95,7 @@ const ensureContext = () => {
     const Context = window.AudioContext || window.webkitAudioContext;
     if (!Context) return null;
     ctx = new Context();
+    setPulseClock(ctx);
     master = synth.createMaster(ctx);
     musicBus = ctx.createGain();
     effectsBus = ctx.createGain();
