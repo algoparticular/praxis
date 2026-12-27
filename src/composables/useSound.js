@@ -41,6 +41,8 @@ let silentTrack = null;
 let cardChord = null;
 // On a card that is silence (cardChords.js) the music fades away; the effects (its heartbeat) still sound
 let hushed = false;
+// In Sid's world the music's chimes keep its pulse (audio/pulse.js)
+let pulsed = false;
 
 const readPreference = () => {
     try { return localStorage.getItem(STORAGE_KEY) === 'on'; } catch { return false; }
@@ -122,7 +124,7 @@ const enable = () => {
     writePreference(true);
     return resumed.then(() => {
         if (!ambient && soundOn.value) {
-            ambient = synth.createAmbient(ctx, musicBus, cardChord?.name, { hushed });
+            ambient = synth.createAmbient(ctx, musicBus, cardChord?.name, { hushed, pulsed });
             ambients.add(ambient);
             ambient.start();
         }
@@ -177,6 +179,12 @@ export const setCardChord = (name = null) => {
 export const setHush = (on) => {
     hushed = !!on;
     if (ambient && ctx) ambient.hush(hushed);
+};
+
+// Called with true as Sid's world opens and false as it is left
+export const setPulse = (on) => {
+    pulsed = !!on;
+    ambient?.keepPulse(pulsed);
 };
 
 export const vibrate = (pattern) => {

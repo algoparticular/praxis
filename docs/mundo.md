@@ -93,12 +93,13 @@ El día y la noche son los de quien juega, en tiempo real (diciembre de 2026): c
 
 ### El pulso (24 de diciembre de 2026)
 
-Todos en el mundo comparten un pulso lento, de 60 por minuto, como un corazón en reposo. No suena solo ni se anuncia: se siente. Cada uno conserva su manera de moverse, pero su movimiento dura un número entero de latidos.
+Todos en el mundo comparten un pulso lento, de 60 por minuto, como un corazón en reposo. No se anuncia: se siente en cómo se mueven todos y se oye en las campanas de la música. Cada uno conserva su manera de moverse, pero su movimiento dura un número entero de latidos.
 
 - **Los seres:** el Sama grande da un paso por latido y el chico, de piernas más cortas, cuatro pasos por cada tres del grande; el gatito cae de su salto en el latido; Aura late cada cuatro; Vulpes, Huit, Sad y los seres de los lugares respiran y se mecen con él.
 - **Sid:** respira en seis latidos sentado y en cuatro de pie. Cómo camina lo decide la persona, no el pulso.
 - **El jardín:** mientras Sid medita canta una planta por latido, y la planta que cuida baila con él.
-- **Libres:** el viento, el agua, el fuego, las luciérnagas, las mariposas y las campanas de la música de fondo.
+- **Las campanas de la música (27/12/2026):** suenan en frases cortas, de dos a cuatro notas, una por latido, y descansan de 4 a 7 latidos; las gotas caen entre dos latidos. Solo en el mundo de Sid: en el resto de la app siguen sueltas, una cada 5 a 10 s. Se sumó porque, con el sonido prendido, el pulso casi no se notaba.
+- **Libres:** el viento, el agua, el fuego, las luciérnagas y las mariposas.
 
 Con el sonido prendido el pulso es el reloj del sonido, así lo que se ve y lo que se oye caen juntos. Código: `src/audio/pulse.js`. Falta probarlo en un teléfono: si se siente mecánico, lo primero a tocar es cuánto dura cada movimiento (`sync` en `sidWorld.js`).
 

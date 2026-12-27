@@ -1002,8 +1002,8 @@ export const blow = (ctx, out, time) => {
 
 /* ---------- Ambience ---------- */
 
-// hushed: it starts quiet (a card that is silence, hush())
-export const createAmbient = (ctx, out, name = BASE_CHORD, { hushed = false } = {}) => {
+// hushed: it starts quiet (a card that is silence, hush()); pulsed: its chimes keep the pulse of Sid's world (keepPulse())
+export const createAmbient = (ctx, out, name = BASE_CHORD, { hushed = false, pulsed = false } = {}) => {
     // The silence of a card: a gain of its own after the fade, so going quiet and coming back never touch start and stop
     const quiet = ctx.createGain();
     quiet.gain.value = hushed ? 0 : 1;
@@ -1086,6 +1086,21 @@ export const createAmbient = (ctx, out, name = BASE_CHORD, { hushed = false } = 
     let nextDrop = 0;
     let timer = null;
 
+    // In Sid's world (pulse.js) the chimes come as short phrases, a note a beat, two to four of them walking the scale
+    // step by step and each a little softer, then a rest of several beats; the drops fall between two beats
+    let inPulse = pulsed;
+    const onPulse = (time, at = 0) => (Math.ceil(time / BEAT - at) + at) * BEAT;
+    const phrase = (time) => {
+        const chimes = harmony.chimes, notes = 2 + Math.floor(Math.random() * 3), way = Math.random() < 0.5 ? 1 : -1;
+        let index = Math.floor(Math.random() * chimes.length), step = way;
+        for (let n = 0; n < notes; n++) {
+            bell(ctx, events, time + n * BEAT, chimes[index], 6, rand(0.055, 0.07) * 0.86 ** n);
+            if (!chimes[index + step]) step = -step;
+            index += step;
+        }
+        return time + (notes + Math.floor(rand(4, 8))) * BEAT;
+    };
+
     // Schedules chimes and drops up to a point in time (the context's own clock)
     const scheduleUntil = (until) => {
         // While hushed the chimes and drops keep their time but are not made (nobody would hear them)
@@ -1093,6 +1108,7 @@ export const createAmbient = (ctx, out, name = BASE_CHORD, { hushed = false } = 
             if (nextChime < until) nextChime += rand(5, 10);
             if (nextDrop < until) nextDrop += rand(3, 8);
         }
+        while (inPulse && nextChime < until) nextChime = phrase(onPulse(nextChime));
         while (nextChime < until) {
             const chimes = harmony.chimes;
             const index = Math.floor(Math.random() * chimes.length);
@@ -1104,7 +1120,7 @@ export const createAmbient = (ctx, out, name = BASE_CHORD, { hushed = false } = 
             nextChime += rand(5, 10);
         }
         while (nextDrop < until) {
-            drop(ctx, events, nextDrop, rand(0.015, 0.035));
+            drop(ctx, events, inPulse ? onPulse(nextDrop, 0.5) : nextDrop, rand(0.015, 0.035));
             nextDrop += rand(3, 8);
         }
     };
@@ -1142,6 +1158,8 @@ export const createAmbient = (ctx, out, name = BASE_CHORD, { hushed = false } = 
             quiet.gain.cancelScheduledValues(now);
             quiet.gain.setTargetAtTime(on ? 0 : 1, now, seconds / 4);
         },
+        // Whether its chimes keep the pulse (Sid's world) or come on their own (everywhere else)
+        keepPulse(on) { inPulse = on; },
         // Moves the pad and the chimes to another chord: the new pad swells in as the old one fades away
         setChord(next = BASE_CHORD, seconds = 5, time = ctx.currentTime) {
             if (next === harmony.name) return;

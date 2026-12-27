@@ -22,7 +22,7 @@ import Overture from './Overture.vue';
 import Rulito from '../components/Rulito.vue';
 import SidHead from './house/SidHead.vue';
 import SidFigure from './sid/SidFigure.vue';
-import { play, setCardChord, setHush, vibrate } from '../composables/useSound.js';
+import { play, setCardChord, setHush, setPulse, vibrate } from '../composables/useSound.js';
 import { chordFor } from '../data/cardChords.js';
 import { chordColors } from '../data/chordColors.js';
 import { gardenNote } from '../audio/synth.js';
@@ -2791,6 +2791,7 @@ if (typeof window !== 'undefined') window.__sid = { bloom, octave, closeOctave, 
 
 onMounted(() => {
     document.body.classList.add('lab-page');
+    setPulse(true);
     try { localStorage.setItem(WORLD_RESUME, String(Date.now())); } catch { /* (not kept) */ }
     document.addEventListener('visibilitychange', onVisibility);
     ui.touch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
@@ -2818,6 +2819,7 @@ onBeforeUnmount(() => {
     visit?.finish();
     document.body.classList.remove('lab-page', 'lab-night', 'lab-portal', 'lab-story');
     setHush(false);
+    setPulse(false);
     clearTimeout(portalTimer); clearTimeout(houseTimer);
     setCardChord(null);
     cancelAnimationFrame(raf);
