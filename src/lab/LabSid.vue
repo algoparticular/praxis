@@ -2852,15 +2852,15 @@ onBeforeUnmount(() => {
         <ChordBloom v-if="bloom.card != null" :card="bloom.card" :at="bloomAt" :known="knownBeings()" @done="bloomDone" />
         <OctaveBloom v-if="octave.on" :at="octaveAt" @born="octaveBorn" @done="octaveDone" />
         <!-- what a place thinks as he comes near (thoughts.js), over it in the sky -->
-        <Transition name="thought">
-            <p v-if="thought.on" ref="thoughtEl" class="thought glass" :class="{ light: teaching.light }" :style="{ color: teaching.light ? null : teaching.ink }">
-                {{ $i18n.locale === 'en' ? thought.en : thought.es }}
+        <Transition name="thought" :duration="{ enter: 2200, leave: 1400 }">
+            <p v-if="thought.on" ref="thoughtEl" class="thought" :class="{ light: teaching.light }" :style="{ color: teaching.light ? null : teaching.ink }">
+                <span class="cloud glass" aria-hidden="true"></span><span class="words">{{ $i18n.locale === 'en' ? thought.en : thought.es }}</span>
             </p>
         </Transition>
         <!-- the affirmation of the card of the place where he meditates, written by hand in the sky -->
-        <Transition name="teaching">
-            <p v-if="teaching.on" ref="teachingEl" class="teaching glass" :class="{ light: teaching.light }" :style="{ color: teaching.light ? null : teaching.ink }">
-                {{ $i18n.locale === 'en' ? teaching.en : teaching.es }}
+        <Transition name="teaching" :duration="{ enter: 1600, leave: 900 }">
+            <p v-if="teaching.on" ref="teachingEl" class="teaching" :class="{ light: teaching.light }" :style="{ color: teaching.light ? null : teaching.ink }">
+                <span class="cloud glass" aria-hidden="true"></span><span class="words">{{ $i18n.locale === 'en' ? teaching.en : teaching.es }}</span>
             </p>
         </Transition>
         <!-- inside Gratitud's house: the hide and seek (enterHouse), over the world and under the header -->
@@ -3043,29 +3043,48 @@ canvas {
     font-size: clamp(30px, 7.2vw, 44px);
     line-height: 1.15;
     pointer-events: none;
-    /* on the app's frosted glass (its noise and its blur, .glass), as a soft cloud: an uneven round shape that breathes
-       slowly and whose edge fades into the sky, so it reads over anything (a cloud, the sun, the moon) and is not a box */
     width: fit-content;
     max-width: min(520px, calc(100% - 24px));
-    padding: 32px 52px 36px;
+    padding: 22px 52px 20px;
+}
+/* what the words are written on, theirs and a thought's: the app's frosted glass (its noise and its blur, .glass) as a
+   soft cloud, an uneven round shape whose edge fades into the sky, so it reads over anything (a cloud, the sun, the moon)
+   and is not a box. It lies behind the words, a little bigger than them, and only it fades at its edge: round as it is,
+   it cut the ends of the first and last lines when the words were inside its mask */
+.cloud {
+    position: absolute;
+    inset: -14% -8%;
     border: none;
     background-color: rgba(247, 248, 241, 0.62);
     box-shadow: none;
     border-radius: 46% 54% 44% 56% / 56% 46% 54% 44%;
     -webkit-mask-image: radial-gradient(closest-side, #000 80%, transparent 100%);
     mask-image: radial-gradient(closest-side, #000 80%, transparent 100%);
-    animation: teaching-breath 9s ease-in-out infinite alternate;
 }
-.teaching.light { color: #F7F8F1; background-color: rgba(16, 30, 52, 0.5); }
+.teaching .cloud { animation: teaching-breath 9s ease-in-out infinite alternate; }
+.words { position: relative; }
+/* (a low window, or a phone on its side: smaller and wider, clear of the seed's button) */
+@media (max-height: 520px) {
+    .teaching { top: calc(60px + env(safe-area-inset-top, 0px)); font-size: 26px; max-width: min(600px, calc(100% - 24px)); }
+}
+.teaching.light, .thought.light { color: #F7F8F1; }
+.light > .cloud { background-color: rgba(16, 30, 52, 0.5); }
 @keyframes teaching-breath {
     from { border-radius: 46% 54% 44% 56% / 56% 46% 54% 44%; }
     to { border-radius: 54% 46% 56% 44% / 46% 56% 44% 54%; }
 }
-@media (prefers-reduced-motion: reduce) { .teaching { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .teaching .cloud { animation: none; } }
 .teaching-enter-active { transition: opacity 1.6s ease-out, transform 1.6s ease-out; }
 .teaching-leave-active { transition: opacity 0.9s ease-in; }
 .teaching-enter-from { opacity: 0; transform: translateY(8px); }
 .teaching-leave-to { opacity: 0; }
+/* (the words and their cloud come and go each by itself: faded together, the glass loses its blur until they are whole) */
+.teaching.teaching-enter-from, .teaching.teaching-leave-to { opacity: 1; }
+.teaching-enter-active > span { transition: opacity 1.6s ease-out; }
+.teaching-leave-active > span { transition: opacity 0.9s ease-in; }
+.thought-enter-active > span { transition: opacity 2.2s ease-out; }
+.thought-leave-active > span { transition: opacity 1.4s ease-in; }
+.teaching-enter-from > span, .teaching-leave-to > span, .thought-enter-from > span, .thought-leave-to > span { opacity: 0; }
 /* a place's thought: written by hand in the sky over it, on the app's frosted glass as the teaching's card (a soft cloud
    that breathes, its edge fading into the sky), so it reads over anything */
 .thought {
@@ -3082,17 +3101,7 @@ canvas {
     font-size: clamp(24px, 5.6vw, 34px);
     line-height: 1.15;
     pointer-events: none;
-    border: none;
-    background-color: rgba(247, 248, 241, 0.62);
-    box-shadow: none;
-    border-radius: 46% 54% 44% 56% / 56% 46% 54% 44%;
-    -webkit-mask-image: radial-gradient(closest-side, #000 80%, transparent 100%);
-    mask-image: radial-gradient(closest-side, #000 80%, transparent 100%);
 }
-.thought.light { color: #F7F8F1; background-color: rgba(16, 30, 52, 0.5); }
-.thought-enter-active { transition: opacity 2.2s ease-out; }
-.thought-leave-active { transition: opacity 1.4s ease-in; }
-.thought-enter-from, .thought-leave-to { opacity: 0; }
 /* the meditations' menu, as an iPhone's long press: the world dims behind a veil and the menu grows up out of the seed
    on a spring, on the seed's own glass (.glass, darkened a little, a cream line round it): ethereal, as the
    button; the one under the finger lights up */
