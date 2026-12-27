@@ -1155,6 +1155,19 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         if (!life.has(item.id)) life.set(item.id, { bend: 0 });
         return life.get(item.id);
     };
+    // Poked (a loud world, loud.js): a thing on the ground bounces and takes its colour at once; `after` s later, so a poke
+    // can spread out as a wave. `thingsNear`: what stands on the ground near (x, d), for the page to poke and to hear
+    const pokes = new Map();
+    function poke(id, k = 1, after = 0) { pokes.set(id, { at: performance.now() + after * 1000, k }); colour.set(id, 1); }
+    function thingsNear(x, d, range) {
+        const out = [];
+        for (const item of patches(x - range, x + range, d - range, d + range)) {
+            if (item.kind !== 'piece' || item.planted) continue;
+            const dist = Math.hypot(item.x - x, (item.d - d) * 1.6);
+            if (dist < range) out.push({ id: item.id, x: item.x, d: item.d, dist, h: boxOf(item.name)[3] * item.scale, w: boxOf(item.name)[2] * item.scale });
+        }
+        return out.sort((a, b) => a.dist - b.dist);
+    }
     const wind = (x) => 0.07 * Math.sin(time * 0.9 + x * 0.004) + 0.035 * Math.sin(time * 2.3 + x * 0.013);
 
     // A spore of light, now and then, on the wind: it comes in from beyond the screen on one side, a little behind him or
@@ -1371,7 +1384,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 // colour: as he walks by, and inside the wave while he sits (what grows round a place, with its place)
                 let c = colour.get(item.id) ?? 0;
                 const g = item.garden, from = g ? Math.hypot(g.x - sid.x, (g.d - sid.d) * 1.6) : dist;
-                const near = item.kind === 'tree' ? 950 : item.kind === 'place' ? item.reach + 350 : item.kind === 'being' ? 800 : g ? g.P.reach + 350 : 170;
+                const near = item.kind === 'tree' ? 950 : item.kind === 'place' ? item.reach + 350 : item.kind === 'being' ? 800 : g ? g.P.reach + 350 : 170 + 260 * (sid.loud ?? 0);
                 if (from < near) c = Math.min(1, c + dt * 0.9 * (1 - from / near) * 2);
                 // (the characters and the places go back to ink, still, once he has gone a good way off)
                 else if ((item.kind === 'being' || item.kind === 'place' || g) && from > 1800) c = Math.max(0, c - dt * 0.4);
@@ -1732,8 +1745,20 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                 if (grow <= 0.01) break;
             }
             const box = boxOf(item.name), k = item.scale * grow;
+            const poked = pokes.get(item.id);
             let lean = item.sway ? wind(item.x) * item.sway + (l?.bend ?? 0) * 0.5 : 0;
             c.save();
+            // (poked, in a loud world: it squashes, springs up past its size and settles, its volume kept)
+            if (poked) {
+                const t = (performance.now() - poked.at) / 1000;
+                if (t > 1.1) pokes.delete(item.id);
+                else if (t > 0) {
+                    const e = Math.exp(-4.2 * t) * poked.k, sy = Math.max(0.45, 1 - 0.55 * e * Math.cos(t * 17));
+                    c.translate(0, -70 * e * Math.max(0, Math.sin(t * 11)));
+                    c.scale(1 / Math.sqrt(sy), sy);
+                    lean += 0.22 * e * Math.sin(t * 13);
+                }
+            }
             // (touched it wiggles; by him in lotus it dances: it sways to a beat, bounces, stretching and squashing, in a light)
             const dance = item.planted && dancing.get(item.planted.g.key);
             if (dance) {
@@ -2754,5 +2779,5 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     }
     // (seedLight: the light of a card's seeds, for the page to fly one from the button to where it is planted)
     const seedLight = (card) => { if (card === STAR_SEED) return STAR_LIGHT; const z = ZONES.find((q) => q.card === card); return z ? colourOf([{ z, w: 1 }], 'bead', 0.5).light : [255, 244, 214]; };
-    return { order: () => zoneOrder.map((z) => z.card), update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, samasNear, speakerNear, sadNear, wakeSad, drive, hopSamas, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, skyLight: () => skyLight, hour: () => { const n = new Date(Date.now() + HOUR_OFFSET); return n.getHours() + n.getMinutes() / 60; }, setClock: (v) => { held = v == null ? null : ((v % 1) + 1) % 1; clock = clockNow(); } };
+    return { order: () => zoneOrder.map((z) => z.card), update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, samasNear, speakerNear, poke, thingsNear, sadNear, wakeSad, drive, hopSamas, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, skyLight: () => skyLight, hour: () => { const n = new Date(Date.now() + HOUR_OFFSET); return n.getHours() + n.getMinutes() / 60; }, setClock: (v) => { held = v == null ? null : ((v % 1) + 1) % 1; clock = clockNow(); } };
 }

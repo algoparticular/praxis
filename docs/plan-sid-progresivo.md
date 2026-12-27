@@ -149,8 +149,11 @@ En `claude/sid-progresivo`, sin decidir nada todavía:
 
 - **Sid inquieto y respirar con él** (`RESTLESS` en `LabSid.vue`; `/sid?inquieto` olvida la calma).
 - **La quietud que extiende el color** (`STILL`).
-- **El pedido del ser**, con dibujito y palabras (`ASK`): lo importante es que se entienda qué hacer, así que no todo es sin palabras.
-- **Las escondidas en Hogar.** Un honguito rosado de Hogar anda a los saltos camino a su lugar, saluda con el sombrero e invita: "¿Jugamos a las escondidas? ¡Tocame!". De a dos juegan Sid y Sad; de a uno, Sid contra él (Sporá, que es todas las plantas y los hongos). El claro toma los colores de Hogar y tres de sus escondites son matas de hongos iguales a él. `/sid?escondidas=hogar` entra directo.
+- **Una guía, de a una cosa por vez** (27/12/2026; reemplaza el pedido del ser, que llegaba tarde y se pisaba con otras frases). Un cartel siempre en el mismo lugar, bajo el encabezado, dice qué hacer *antes* de hacerlo, con una flecha que muestra dónde; al lograrlo festeja y recién ahí viene lo siguiente. Mientras guía, nada más se escribe ni llama. En Hogar: jugar con el honguito, calmar a Sid (dos respiraciones con el dedo en él), plantar la semilla que se ganó, sentarlo en el lugar; después, el camino al próximo mundo. En los otros mundos: calmarlo y sentarlo en el lugar. Calmar y plantar son dos momentos: mientras se lo sostiene no se planta.
+- **Un mundo ruidoso, de 100 a 0** (`loud.js`). En Do todo lo que se toca o se roza rebota, toma color, larga chispas y suena; nota a nota responde menos, hasta Si.
+- **La carta, sin lectura ni scroll** cuando se abre desde el mundo, con una línea que explica cómo se juega.
+- **Para probarlo de cero**: `/sid?desde0`.
+- **Las escondidas en Hogar.** Un honguito rosado de Hogar llega a los saltos hasta Sid desde el principio y pide jugar; después vive camino a su lugar. De a dos juegan Sid y Sad; de a uno, Sid contra él (Sporá, que es todas las plantas y los hongos). El claro toma los colores de Hogar y tres de sus escondites son matas de hongos iguales a él. `/sid?escondidas=hogar` entra directo.
   - **Animado como los dibujos animados clásicos** (`src/lab/house/shroom.js`): junta impulso antes de saltar, se estira y se aplasta sin perder volumen, va en arcos, y el sombrero, flojo, llega un poco después. Encontrado, se hace el hongo común, abre un ojo y salta. Escondido, cada tanto se asoma a espiar.
   - **Lo que delata es lo de siempre** (huellas de rocío, la risita, asomarse). Que la pista sea el verbo de cada mundo queda sin decidir: Juan no está seguro.
 

@@ -4,7 +4,9 @@
 // traced off Nekkhamma's Sid (scripts/make-sid-lab.mjs -> sid.json), bent, squashed and stretched as a soft body; his
 // eyes (they look, blink and close); his arms and legs, strokes with his ink and line that bend freely. Canvas 2D on purpose: it shows the movement;
 // if it is what we want, the same rig goes into the WebGL stage (useLayerStage.js). Plan: docs/sid-en-piezas.md.
-import { createShroom, drawShroom, SHROOM_TALL } from './house/shroom.js';
+import { createShroom, SHROOM_TALL } from './house/shroom.js';
+import GuideBubble from './GuideBubble.vue';
+import { createSparks, loudOf } from './loud.js';
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import Header from '../components/Header.vue';
 import rig from './sid/sid.json';
@@ -49,7 +51,7 @@ const ui = reactive({ bones: false, sitting: false, touch: false, hint: false, s
 const HINT_AFTER = 7000, HINT_FIRST = 4000, HINT_SHOW = 4400, HINT_AT_PLACE = 5;
 let satThisVisit = false, hintTimer = 0, callTimer = 0, firstSeedCalled = false;
 function callButton(force = false) {
-    if ((ui.sitting && !force) || portal.card != null || overture.on) return;
+    if ((ui.sitting && !force) || portal.card != null || overture.on || (guide.step && guide.icon !== 'seed')) return;
     ui.hint = false;
     clearTimeout(callTimer);
     // (off and on again on the next frame, so the animation starts over)
@@ -60,8 +62,8 @@ function scheduleHint() {
     if (satThisVisit) return;
     hintTimer = setTimeout(() => {
         if (satThisVisit) return;
-        // (on the first visit the seed near him calls first: the button waits until it is picked up)
-        if (seedWaiting) { hintTimer = setTimeout(scheduleHint, HINT_SHOW); return; }
+        // (while the guide leads, it says when)
+        if (guide.step) { hintTimer = setTimeout(scheduleHint, HINT_SHOW); return; }
         callButton();
         hintTimer = setTimeout(scheduleHint, HINT_SHOW);
     }, memory.visits <= 1 ? HINT_FIRST : HINT_AFTER);
@@ -82,7 +84,8 @@ const STORY_SHOW = 6500;
 let storyTimer = 0, gone = false;
 const told = new Set();                     // (said, or waiting to be said, in this visit)
 function tell(what, after = 0) {
-    if (memory.learned[`words_${what}`] || told.has(what)) return;
+    // (where the guide leads, its words are the only ones)
+    if (guideStep() || memory.learned[`words_${what}`] || told.has(what)) return;
     told.add(what);
     setTimeout(function say() {
         if (gone) return;
@@ -232,7 +235,7 @@ function intoNotebook(from, light, count, then = null) {
 let noteCallT = 0, noteCallTimer = 0;
 function callNotebook(dt) {
     const waiting = story.shown && !story.hold && story.fresh && !story.open && !memory.learned.notebook
-        && portal.card == null && !ui.guide && !teaching.on && !overture.on;
+        && portal.card == null && !ui.guide && !teaching.on && !overture.on && !guide.step;
     noteCallT = waiting ? noteCallT + dt : 0;
     if (noteCallT < NOTE_CALL) return;
     noteCallT = 0;
@@ -370,6 +373,8 @@ function firstOpen(tab) {
     if (memory.learned[`opened_${tab}`]) return;
     setTimeout(function open() {
         if (gone || !story.shown) return;
+        // (the guide leads: it is there to be opened, but does not open by itself)
+        if (guide.step) return;
         if (portal.card != null || house.open || overture.on || teaching.on || ui.choose) { setTimeout(open, 1200); return; }
         learn(`opened_${tab}`);
         if (story.open) { story.dir = ''; showTab(tab); return; }
@@ -451,7 +456,7 @@ function think(dt) {
     if (thinkIn > 0) return;
     thinkIn = 0.25;
     // (never before the words that open the world have been read, nor on the first visit until its seed is planted)
-    const waiting = firstVisit || [...told].some((w) => !memory.learned[`words_${w}`]);
+    const waiting = !!guide.step || guide.on || firstVisit || [...told].some((w) => !memory.learned[`words_${w}`]);
     // (Juan's characters out in the world (the Samas, the kitten, the fox, Aura) say something as he comes near them:
     // one of the sentences of the cards of their chakra at random, over them as they go, once each time he comes)
     // (a few steps away it keeps its words, SAMAS_FAR, so walking about by it does not cut them off; and coming back
@@ -526,33 +531,183 @@ function placeThought() {
 const BREATH_IN = 4, BREATH_OUT = 6, GUIDE_MINUTES = [1, 3, 5], GUIDE_PEEK = 25, LONG_PRESS = 450;
 
 // Sid restless, and breathing with him (a trial, docs/plan-sid-progresivo.md: the child calms Sid, as in Sesame's
-// Breathe, Think, Do). Each world keeps how calm Sid is in it (memory.calm, by its card, 0..1, only growing). Restless
-// (1 - calm), he breathes faster, his eyes wander, now and then he hops for nothing, and sat in lotus he gets up by
-// himself after a few seconds (RESTLESS.sit: the calmer, the longer). A finger held on him (RESTLESS.hold s) is
-// breathing with him: he sits, a ring of light round him opens as he breathes in (BREATH_IN s) and closes as he
-// breathes out (BREATH_OUT s), and each whole breath calms him a step (1 / RESTLESS.breaths); let go, he stays as calm
-// as he got. Not before the first visit's lesson (a seed planted), nor once an octave is closed (he is calm), nor while
-// a meditation is chosen. `/sid?inquieto` forgets the calm of every world, to try it
-const RESTLESS = { hold: 0.35, breaths: 3, sit: [3, 16], hop: [5, 11] };
+// Breathe, Think, Do). Each world keeps how calm Sid is in it (memory.calm, by its card, 0..1, only growing). Restless,
+// he breathes faster, his eyes wander, now and then he hops for nothing and, once it is time to calm him (the guide's
+// 'calm'), sat in lotus he gets up by himself after a few seconds (RESTLESS.sit). A finger held on him (RESTLESS.hold s)
+// is breathing with him: he sits, a ring of light round him opens as he breathes in (BREATH_IN s) and closes as he
+// breathes out (BREATH_OUT s), and each whole breath calms him a step (1 / RESTLESS.breaths); calm, he gets up glad.
+// Nothing is planted meanwhile. Once an octave is closed he is calm. `/sid?inquieto` forgets the calm of every world
+const RESTLESS = { hold: 0.35, breaths: 2, sit: [3, 16], hop: [5, 11] };
 // (stillness: how long after a touch the screen counts as still, s; how long the colour takes to spread all round him in
 // Do, s, as the world's own wave, 1400 at 260 a second; and how much slower it is in Si, the last of the scale)
 const STILL = { after: 1, full: 5.4, slowest: 0.75 };
-// A request from the world's being (a trial, as Sago Mini Jinja's Garden's): over the being nearest him (her tree in
-// Hogar, the Samas in Khanti...), a bubble with a little drawing and a few words of what this world still asks: a finger
-// held on Sid while he is restless ('hold'), then sitting at its place while its chord has not formed over him ('sit')
-const ASK = { range: 1700, lift: 140 };
-function askFor() {
-    if (playingSamas() || portal.card != null || house.open || bloom.card != null || overture.on || story.open || teaching.on || firstVisit || ui.sitting || state.together) return null;
-    // (Hogar's mushroom, near, asks to play before anything else: the quick, loud thing of the first world)
-    if (hopperNear()) return 'play';
-    if (restless() > 0.05) return 'hold';
+// What to do now, one thing at a time (a trial for children of 5 to 8, docs/plan-sid-progresivo.md): each step is told
+// before it is done, in the same place (GuideBubble.vue), with an arrow at where to do it (drawArrow), and the next one
+// comes only when it is done, after a cheer; nothing else is written or calls meanwhile. In Hogar: play hide and seek
+// with its mushroom, calm Sid, plant the seed won, and sit at its place, whose card is its last game; in the other worlds:
+// calm him and sit at the place. Worked out of what the world remembers, so whoever comes back goes on where they were;
+// null with nothing left to do there, or once an octave is closed. `/sid?desde0` starts everything again
+const HOGAR = 25;
+function guideStep() {
     const zone = world.zoneCard();
-    return OCTAVE_WORLDS.includes(zone) && !(memory.heard ?? []).includes(zone) ? 'sit' : null;
+    if (memory.octave > 0 || !OCTAVE_WORLDS.includes(zone)) return null;
+    if (zone === HOGAR && !memory.learned.played) return 'play';
+    if ((memory.calm[zone] ?? 0) < 0.99) return 'calm';
+    if (zone === HOGAR && !memory.learned.planted) return 'plant';
+    return (memory.heard ?? []).includes(zone) ? null : 'place';
 }
-const restless = () => {
-    if (memory.octave > 0 || !memory.learned.planted || ui.guide) return 0;
-    return 1 - (memory.calm[world.zoneCard()] ?? 0);
+const guide = reactive({ step: null, on: false, icon: null, es: '', en: '', dots: 0, done: 0, cheer: false });
+// (which way the next world is: 1 to the right, -1 to the left, 0 none)
+const NEXT = { show: 9, every: 45 };
+let nextT = 0;
+function nextWorld() {
+    const here = OCTAVE_WORLDS.indexOf(world.zoneCard()), left = OCTAVE_WORLDS.map((id, i) => i).filter((i) => !(memory.heard ?? []).includes(OCTAVE_WORLDS[i]));
+    if (here < 0 || memory.octave > 0 || !left.length) return 0;
+    return left.some((i) => i > here) ? 1 : -1;
+}
+let guideT = 0, guideAt = null, cheerTimer = 0, cheered = 0;
+const SAY = {
+    play: ['shroom', '¡Tocá al honguito! Quiere jugar.', 'Touch the little mushroom! It wants to play.'],
+    calm: ['sid', 'Sid está inquieto. Apoyá el dedo en él y no lo sueltes.', 'Sid is restless. Put your finger on him and keep it there.'],
+    in: ['sid', 'Inhalen juntos…', 'Breathe in together…'], out: ['sid', 'Exhalen despacio…', 'Breathe out slowly…'],
+    plant: ['seed', 'El honguito te dio una semilla. Tocá el botón de abajo para plantarla.', 'The mushroom gave you a seed. Touch the button below to plant it.'],
+    sprout: ['seed', 'Quedate quieto… está por brotar.', 'Keep still… it is about to sprout.'],
+    next: [null, '¡Vamos al próximo mundo! Seguí la flecha.', 'On to the next world! Follow the arrow.'],
+    go: [null, 'Seguí la flecha: hay un lugar especial.', 'Follow the arrow: there is a special place.'],
+    sit: ['seed', '¡Es acá! Tocá el botón de abajo para sentar a Sid.', 'Here it is! Touch the button below to sit Sid down.'],
 };
+const CHEERS = { play: ['¡Qué bien jugaron!', 'Well played!'], calm: ['¡Lo calmaste!', 'You calmed him!'], plant: ['¡Brotó!', 'It sprouted!'], place: ['¡Despertaste este mundo!', 'You woke this world!'] };
+// The game of each world's card, in a few words over its scene, until it is won
+const PLAY_WORDS = {
+    25: ['Apoyá el dedo en el centro y no lo sueltes.', 'Put your finger on the middle and keep it there.'],
+    5: ['Llevá la luz con el dedo, despacio, hasta cada frasco.', 'Lead the light with your finger, slowly, to each flask.'],
+    4: ['Frotá al caminante hasta que se prenda. Después estirá y soltá.', 'Rub the walker until he lights up. Then pull back and let go.'],
+    8: ['Tocá primero a Sid. Después, a cada uno.', 'Touch Sid first. Then, everyone else.'],
+    6: ['Escuchá las notas y tocá las nubes en el mismo orden.', 'Listen to the notes and touch the clouds in the same order.'],
+    3: ['Uní las luces con el dedo.', 'Join the lights with your finger.'],
+    31: ['Tocá las burbujas para soltarlas.', 'Touch the bubbles to let them go.'],
+};
+const HOME_WORDS = ['¡Lo lograste! Tocá el laberinto para volver.', 'You did it! Touch the labyrinth to go back.'];
+function cheer(step) {
+    const [es, en] = CHEERS[step];
+    Object.assign(guide, { es, en, icon: null, dots: 0, cheer: true, on: true });
+    cheered = performance.now() + 2200;
+    play('star');
+    if (!still) sparks.burst(state.x, state.d, 420, 34, 620);
+    hopper.hop(1);
+    clearTimeout(cheerTimer);
+    cheerTimer = setTimeout(() => { guide.cheer = false; guide.on = false; }, 2100);
+}
+function updateGuide(dt) {
+    guideT -= dt;
+    if (guideT > 0) return;
+    guideT = 0.1;
+    const away = playingSamas() || portal.card != null || house.open || zoom.on || bloom.card != null || overture.on || story.open || octave.on || ui.guide || ui.choose || !!state.sowing;
+    const step = guideStep();
+    if (away) { guide.on = false; guide.cheer = false; return; }
+    // (a step done: a cheer, and only then the next; a world left for another says nothing)
+    if (guide.step && step !== guide.step && guide.zone === world.zoneCard()) { const was = guide.step; guide.step = step; // (nor over the affirmation he comes back with from a card won)
+        if ((was !== 'play' || house.played) && !(was === 'place' && (teaching.on || state.rul))) { cheer(was); return; } }
+    guide.step = step; guide.zone = world.zoneCard();
+    if (performance.now() < cheered) return;
+    // (one thing written at a time)
+    if (teaching.on || thought.on) { guide.on = false; return; }
+    if (!step) {
+        // (nothing left to do here: now and then, the way to the next world not woken yet)
+        const way = ui.sitting ? 0 : nextWorld();
+        nextT = way ? nextT + 0.1 : 0;
+        guide.on = way !== 0 && nextT % NEXT.every < NEXT.show;
+        guideAt = guide.on ? () => ({ x: state.x + way * 9000, d: state.d, up: 320 }) : null;
+        if (guide.on) Object.assign(guide, { icon: null, es: SAY.next[1], en: SAY.next[2], cheer: false, dots: 0 });
+        return;
+    }
+    let say = step;
+    guideAt = null;
+    if (step === 'play') guideAt = () => ({ x: hopper.state.x, d: hopper.state.d, up: SHROOM_TALL + 130 });
+    if (step === 'calm') {
+        if (state.together) say = state.together.t % (BREATH_IN + BREATH_OUT) < BREATH_IN && state.together.t < state.together.breaths * (BREATH_IN + BREATH_OUT) ? 'in' : 'out';
+        else guideAt = () => ({ x: state.x, d: state.d, up: ui.sitting ? 600 : 790 });
+    }
+    if (step === 'plant') {
+        // (with none in hand, the mushroom gives him one)
+        if (!memory.seeds.length && !state.planted) addSeed('hogar', toScreen(hopper.state.x, hopper.state.d, SHROOM_TALL));
+        if (ui.sitting) say = 'sprout';
+    }
+    if (step === 'place') {
+        const at = world.placeCard(state.x, state.d) != null, place = at ? null : world.placeNear(state.x, state.d, 9000);
+        say = at ? 'sit' : 'go';
+        // (still sitting by what he planted: up, to go)
+        if (!at && ui.sitting && !state.onSid && !state.together) sit(false);
+        if (place && place.id === world.zoneCard()) guideAt = () => ({ x: place.x, d: place.d - 260, up: 320 });
+        if (at && ui.sitting) { guide.on = false; return; }
+    }
+    const [icon, es, en] = SAY[say], calm = step === 'calm';
+    Object.assign(guide, { icon, es, en, on: true, cheer: false, dots: calm ? RESTLESS.breaths : 0, done: calm ? Math.round((memory.calm[world.zoneCard()] ?? 0) * RESTLESS.breaths) : 0 });
+    // (the button calls while it is the thing to touch)
+    if (icon === 'seed' && !ui.sitting && performance.now() - buttonCalled > HINT_SHOW) { buttonCalled = performance.now(); callButton(); }
+}
+let buttonCalled = 0;
+const restless = () => {
+    const step = guideStep();
+    return ui.guide ? 0 : step === 'calm' ? 1 - (memory.calm[world.zoneCard()] ?? 0) : step === 'play' ? 0.8 : 0;
+};
+// The loud world (loud.js): how loud it is here; what Sid passes by and what a finger touches bounces, throws sparks and
+// sounds a note of the world's chord, the small things high and the big ones low, a touch spreading out as a wave; each of
+// his steps throws a little puff and, in the loudest, sounds
+const sparks = createSparks();
+const loud = () => (memory.octave > 0 ? 0 : loudOf(OCTAVE_WORLDS.indexOf(world.zoneCard())));
+const LOUD = { pass: 230, again: 1.6, rest: 0.09, finger: 210, wave: 620 };
+const pokedAt = new Map();
+let noteRest = 0, stepOf = 0, walkNote = 0;
+function pokeThing(q, k, after = 0) {
+    const now = performance.now();
+    if (now - (pokedAt.get(q.id) ?? -1e9) < LOUD.again * 1000) return false;
+    pokedAt.set(q.id, now); if (pokedAt.size > 400) pokedAt.clear();
+    world.poke(q.id, k, after);
+    const go = () => {
+        if (gone) return;
+        if (!still) sparks.burst(q.x, q.d, q.h * 0.6, Math.round(3 + 8 * k), 300 + 200 * k);
+        if (noteRest <= 0) { noteRest = LOUD.rest; play('tine', { step: Math.max(0.05, Math.min(1, 1.1 - q.h / 420)), level: 0.35 + 0.5 * k }); }
+    };
+    if (after) setTimeout(go, after * 1000); else go();
+    return true;
+}
+function makeNoise(dt) {
+    sparks.update(dt); noteRest -= dt;
+    const L = loud();
+    if (L < 0.15 || ui.sitting || playingSamas() || state.speed < 40) return;
+    for (const q of world.thingsNear(state.x, state.d, LOUD.pass * L)) pokeThing(q, 0.7 * L);
+    // (each footfall)
+    const foot = Math.floor(state.phase * 2);
+    if (foot === stepOf) return;
+    stepOf = foot;
+    if (!still) sparks.burst(state.x, state.d, 4, Math.round(5 * L), 190);
+    // (walking plays a little tune up and down the chord)
+    if (L > 0.55 && noteRest <= 0) { walkNote = (walkNote + 1) % 8; noteRest = LOUD.rest; play('tine', { step: 0.25 + 0.09 * (walkNote < 4 ? walkNote : 8 - walkNote), level: 0.28 * L }); }
+}
+// a finger on the ground at (x, d): the nearest thing bounces, and those round it after it, as a wave
+function touchGround(x, d) {
+    const L = loud();
+    if (L < 0.15) return;
+    const near = world.thingsNear(x, d, LOUD.wave * L), first = near[0]?.dist < LOUD.finger ? near[0] : null;
+    if (first) pokeThing(first, 1);
+    else { if (!still) sparks.burst(x, d, 6, Math.round(9 * L), 260); play('tap'); }
+    near.slice(first ? 1 : 0, 9).forEach((q) => pokeThing(q, 0.75 * L, 0.05 + q.dist / 1500));
+    vibrate(8);
+}
+// The arrow at where to do what the guide says: over it, bobbing; off the screen, at its edge, pointing the way
+function drawArrow(c) {
+    if (!guide.on || guide.cheer || !guideAt) return;
+    const w = guideAt(), p = toScreen(w.x, w.d, w.up), t = performance.now() / 1000, m = 46, top = 210, low = view.h - 190;
+    const x = Math.max(m, Math.min(view.w - m, p.x)), y = Math.max(top, Math.min(low, p.y));
+    const off = Math.abs(p.x - x) > 4 || Math.abs(p.y - y) > 60, a = off ? Math.atan2(p.y - y, p.x - x) : Math.PI / 2, bob = 9 * Math.abs(Math.sin(t * 4.2));
+    c.save();
+    c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    c.translate(x - Math.cos(a) * bob, y - Math.sin(a) * bob); c.rotate(a);
+    c.beginPath(); c.moveTo(20, 0); c.lineTo(-4, -21); c.lineTo(-4, -8); c.lineTo(-26, -8); c.lineTo(-26, 8); c.lineTo(-4, 8); c.lineTo(-4, 21); c.closePath();
+    c.lineJoin = 'round'; c.strokeStyle = '#F7F8F1'; c.lineWidth = 9; c.stroke(); c.fillStyle = '#FF6F61'; c.strokeStyle = '#143246'; c.lineWidth = 3; c.fill(); c.stroke();
+    c.restore();
+}
 function calmStep(k) {
     const zone = world.zoneCard();
     memory.calm[zone] = Math.min(1, (memory.calm[zone] ?? 0) + k);
@@ -1013,8 +1168,7 @@ function addSeed(card, from, light) {
     memory.seeds.push(card); saveMemory(memory); play('gather');
     fly(from, buttonMiddle(), light ?? world.seedLight(card), () => {
         ui.seeds = memory.seeds.length; ui.seedPop += 1;
-        if (seedWaiting) visit?.firstSeed('picked');
-        seedWaiting = false;
+        if (firstVisit && !firstSeedCalled) visit?.firstSeed('picked');
         if (!firstSeedCalled && !memory.learned.planted) { firstSeedCalled = true; callButton(); tell('seed', 300); }
     });
 }
@@ -1209,25 +1363,37 @@ function octaveDone() {
 const HideSeek = defineAsyncComponent(() => import('./house/HideSeek.vue'));
 // Hogar's little mushroom (house/shroom.js; a trial, docs/plan-sid-progresivo.md): the being that plays hide and seek
 // there. It lives on the way to Hogar's place (`dx`, `dd` from it), hopping about near its spot (`roam`); as Sid comes
-// (`near`) it stops, looks at him, greets him with its cap and asks him to play, in words; a touch on it opens the game
-// in Hogar's clearing. Not on the first visit, until its seed is planted
-const HOPPER = { card: 25, dx: -1150, dd: -190, roam: [230, 90], near: 800, wait: 700 };
+// (`near`) it stops, looks at him and greets him with its cap; a touch on it opens the game in Hogar's clearing. Until
+// they have played it comes to him and asks (the guide's 'play')
+const HOPPER = { card: HOGAR, dx: -1150, dd: -190, roam: [230, 90], near: 800, wait: 650, comes: 380, far: 620 };
 const hopper = createShroom({ pace: 0.6 });
 let hopperHome = null, hopperRest = 2, hopperMet = false;
-const hopperHere = () => hopperHome != null && !firstVisit && !house.open;
+const hopperHere = () => hopperHome != null && !house.open;
 const hopperNear = () => hopperHere() && Math.hypot(hopper.state.x - state.x, (hopper.state.d - state.d) * 1.6) < HOPPER.near;
 function moveHopper(dt, now) {
-    const place = world.placeNear(state.x, state.d, 3200), home = place?.id === HOPPER.card ? { x: place.x + HOPPER.dx, d: place.d + HOPPER.dd } : null;
-    if (home && (home.x !== hopperHome?.x || home.d !== hopperHome?.d)) { hopper.place(home.x, home.d); hopperMet = false; }
+    const place = world.placeNear(state.x, state.d, 6000), inHogar = world.zoneCard() === HOPPER.card;
+    const home = inHogar && place?.id === HOPPER.card ? { x: place.x + HOPPER.dx, d: place.d + HOPPER.dd } : null;
+    // (until they have played, it is the first thing one sees: it comes hopping to Sid, and after him wherever he goes; after,
+    // it lives on the way to the place)
+    const seeks = guide.step === 'play' || guide.step === 'calm' || guide.step === 'plant';
+    if (home && !hopperHome) { hopper.place(seeks ? state.x + 900 : home.x, seeks ? state.d + 40 : home.d); hopperMet = false; }
     hopperHome = home;
     if (!hopperHere()) return;
-    const near = hopperNear();
+    const h = hopper.state, near = hopperNear();
     hopper.lookAt(near ? { x: state.x, y: -400 } : null);
-    if (near && !hopperMet) { hopperMet = true; hopper.stop(); hopper.hop(0.8); setTimeout(() => { if (!gone) hopper.wave(); }, 1000); }
-    if (!near) {
+    hopperRest -= dt;
+    if (seeks) {
+        const side = h.x >= state.x ? 1 : -1, dist = Math.hypot(h.x - state.x, (h.d - state.d) * 1.6);
+        if (dist > HOPPER.far && !h.target) hopper.walkTo(state.x + side * HOPPER.comes, state.d + 30);
+        else if (dist <= HOPPER.far && !h.target && !h.action && hopperRest <= 0 && guide.step === 'play') {
+            // (it asks: a hop, its cap up, again and again)
+            hopperRest = 2.2; if (hopperMet) hopper.wave(); else hopper.hop(1);
+            hopperMet = !hopperMet; play('giggle');
+        }
+    } else if (near && !hopperMet) { hopperMet = true; hopper.stop(); hopper.hop(0.8); setTimeout(() => { if (!gone) hopper.wave(); }, 1000); }
+    else if (!near) {
         hopperMet = false;
-        hopperRest -= dt;
-        if (hopperRest <= 0 && !hopper.state.target) {
+        if (hopperRest <= 0 && !h.target) {
             hopperRest = 2 + Math.random() * 4;
             hopper.walkTo(home.x + (Math.random() - 0.5) * 2 * HOPPER.roam[0], home.d + (Math.random() - 0.5) * 2 * HOPPER.roam[1]);
         }
@@ -1267,6 +1433,7 @@ function enterHouse(direct = false, where = null) {
 function closeHouse() {
     clearTimeout(houseTimer);
     if (!house.open && !zoom.on) return;
+    if (house.open && house.world === 'hogar') learn('played');
     house.open = false; paused = false; last = 0; zoom.on = false;
     // (he comes out at its door, facing us, a step in front of it: not straight back in)
     const door = world.doorNear(state.x, state.d, 2000);
@@ -1348,6 +1515,8 @@ memory.heard ??= memory.chords.filter((c) => OCTAVE_WORLDS.includes(c));
 if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('octava')) memory.heard = [...OCTAVE_WORLDS];
 // (`/sid?inquieto`: Sid restless again in every world, to try breathing with him, RESTLESS)
 if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('inquieto')) memory.calm = {};
+// (`/sid?desde0`: everything from the start, as a first visit without its overture, to try the guide)
+if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('desde0')) Object.assign(memory, { visits: 1, seeds: [], planted: [], learned: { overture: true }, calm: {}, heard: [], blooms: [], chords: [], octave: 0, where: null });
 // The overture (Overture.vue): once ever, before the world (it asks a question the words that open the first visit
 // answer, written once it is over); `/sid?obertura` shows it again, to try it
 const overture = reactive({ on: !memory.learned.overture || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('obertura')) });
@@ -1363,20 +1532,17 @@ function overtureDone({ skipped, sound, seconds }) {
 saveMemory(memory);
 refreshStory();
 ui.seeds = memory.seeds.length;
-// The very first visit teaches the world's one thing, in order: the words that open it, then a seed lying near him that
-// calls (rings of light on the ground; the button does not call meanwhile), then, picked up, the words of the seed and
-// the button calling (sitting plants it). Until it is planted the places do not think aloud and the marks of the story
-// stay hidden, so nothing comes before (`firstVisit`; the seed: firstSeed in sidWorld.js)
+// The first visit is led by the guide (`guideStep`): until its seed is planted the places do not think aloud and the marks
+// of the story stay hidden (`firstVisit`)
 let firstVisit = memory.visits === 1 && !memory.learned.planted && !memory.seeds.length && !memory.planted.length;
-let seedWaiting = firstVisit;
 const START_X = 0;                           // (where he starts across: some 2000 px before the place of the first zone, so it is
                                              // reached after a short walk to the side, not sat at from the start)
-const FIRST_SEED = { x: START_X + 420, d: -40 };     // (a little ahead of him, nearer the front)
 const FIRST_MARK = { x: START_X + 300, d: 850 };     // (the first mark of the story: ahead of him, straight up the screen, in sight;
                                                      // not nearer: Paciencia's boat stands there when it comes first)
 // (after a few of his breaths, not at once: calm comes first and the planting comes of staying; meanwhile the seed shows in
 // the button, its glow growing in its own light with his breath (`--ready`), and getting up before it leaves keeps it)
-const PLANT_AFTER = 9;
+const PLANT_AFTER = 9, PLANT_SOON = 5;
+const plantAfter = () => (guide.step === 'plant' ? PLANT_SOON : PLANT_AFTER);      // (sooner while it is being learnt)
 const SOW = { fly: 0.9, through: 1.3, under: 0.8 };    // (seconds of each part of its way)
 const world = createWorld({
     clouds: picture('/assets/ciclos/clouds.webp'), moon: picture('/assets/ciclos/moon.webp'),
@@ -1384,8 +1550,7 @@ const world = createWorld({
     onSeed: (seed) => { visit?.seedPicked(); seedFound(seed); },
     // the marks of the story (story.js), out once the first seed is planted, and still out once the eighteen are found:
     // found, the next one is written. The first is near where he starts, in sight (FIRST_MARK), until one is found
-    marks: { found: memory.marks, open: () => !firstVisit, first: memory.fragments.length ? null : FIRST_MARK },
-    firstSeed: firstVisit ? { ...FIRST_SEED } : null,
+    marks: { found: memory.marks, open: () => !firstVisit && !guideStep(), first: memory.fragments.length ? null : FIRST_MARK },
     // (each mark gives a fragment still hidden, at random: the story is found out of order)
     onMark: () => {
         // (with the eighteen found, a mark gives one of them again, at random, for now)
@@ -1458,9 +1623,9 @@ const state = {
     breath: 0, blink: 0, nextBlink: 2, ready: 0, split: null,
     onSid: null,                   // a finger down on him ({ id, t }): let go soon, he waves; held, he breathes with it
     together: null,                // breathing with that finger ({ id, t, breaths }), and the ring round him (0..1)
-    togetherRing: 0, fidget: 6, holdCall: 0,
+    togetherRing: 0, fidget: 6,
     touchedAt: 0, still: 0,
-    ask: 0, asking: null,          // the being's bubble (0..1), and who asks what ({ x, d, up, what })        // when the screen was last touched, and how far stillness has spread round him (0..1)
+    heldSit: false,                // sat by the finger breathing with him: nothing is planted this time
     pointer: null, pointerAt: 0,   // the pointer on the screen (px / k)
     glance: null, nextGlance: 3,
     feet: [null, null],            // his feet on the floor: { x, d, y } (y: lifted), each at its own depth
@@ -1855,7 +2020,12 @@ function guideTo(screen) {
 }
 function onMove(e) {
     state.pointer = pointerTo(e); state.pointerAt = performance.now();
-    if (state.guide && e.pointerId === state.guide.id) state.guide.screen = state.pointer;
+    if (state.guide && e.pointerId === state.guide.id) {
+        state.guide.screen = state.pointer;
+        // (a finger sliding over the ground: what it passes over answers)
+        const p = placeOf(state.pointer), L = loud();
+        if (L > 0.15) for (const q of world.thingsNear(p.x, p.d, 110).slice(0, 2)) pokeThing(q, 0.8 * L);
+    }
 }
 // (a quick touch on him greets us; a finger that was breathing with him lets him be, as calm as he got: wherever it is
 // let go, as something may have come over the world meanwhile)
@@ -1898,7 +2068,8 @@ function onDown(e) {
         const p = toSid(screen), head = map(frame(), PIVOT.x, 260);
         if (Math.abs(p.x - state.x) < 170 && p.y < head.y) { if (ui.sitting) sit(false); state.target = null; reachFor(p); return; }
     }
-    // Anywhere else he walks there, and on while the finger is held (it guides him)
+    // Anywhere else he walks there, and on while the finger is held (it guides him); the ground answers (loud.js)
+    touchGround(placeOf(screen).x, placeOf(screen).d);
     state.guide = { id: e.pointerId, screen, t: 0 };
     walkTo(placeOf(screen).x, placeOf(screen).d);
     state.mark = { ...state.target, t: 0 };
@@ -2066,7 +2237,7 @@ function update(dt, now) {
     const untouched = performance.now() - state.touchedAt > STILL.after * 1000 || !!state.together;
     const note = OCTAVE_WORLDS.indexOf(world.zoneCard()), grow = untouched ? 1 - STILL.slowest * Math.max(0, note) / 6 : 0;
     state.still = meditating ? Math.min(1, state.still + dt * grow / STILL.full) : 0;
-    world.update(dt, playingSamas() ? { x: samas.x, d: samas.d, sitting: false, pace: state.pace, visitor: true } : { x: state.x, d: state.d, sitting: meditating, pace: state.pace, grow });
+    world.update(dt, playingSamas() ? { x: samas.x, d: samas.d, sitting: false, pace: state.pace, visitor: true } : { x: state.x, d: state.d, sitting: meditating, pace: state.pace, grow, loud: loud() });
     // (how far he walked this frame, for the analytics)
     if (wasAt) visit?.moved(Math.hypot(state.x - wasAt.x, state.d - wasAt.d), lastInput);
     wasAt = { x: state.x, d: state.d };
@@ -2082,12 +2253,14 @@ function update(dt, now) {
     // (the seed leaves the button SOW.fly s before PLANT_AFTER and flies to his heart; then, as a light, through him and
     // under the ground to where it is born)
     if (!ui.sitting) {
+        state.heldSit = false;
         if (state.sowing && !state.planted) ui.seeds = memory.seeds.length;   // (he got up before it was born: it stays his)
         state.plantT = 0; state.planted = false; state.sowing = null; state.portalDone = false; state.tending = null;
         bloom.card = null; bloom.done = false;
         if (octave.on) zoom.on = false;
         octave.on = false; octave.t = 0; octave.done = false;
-    } else if (ui.guide || byTree) {
+    } else if (ui.guide || byTree || state.heldSit || state.onSid || guide.step === 'play' || guide.step === 'calm') {
+        // (nor while he is being calmed, or before it is its turn: calming him and planting are two moments)
         // (a meditation, or under Sporá's tree: nothing is planted and nothing grows)
     } else if (seated && !card && !state.planted && (state.tending ??= world.plantBy(state.x, state.d))) {
         // by a plant of his he plants nothing: after the same moment it grows a step, or, grown since he came, it dances
@@ -2106,7 +2279,7 @@ function update(dt, now) {
         }
     } else if (seated && !card && !state.planted && memory.seeds.length) {
         state.plantT += dt;
-        if (!state.sowing && state.plantT >= PLANT_AFTER - SOW.fly) {
+        if (!state.sowing && state.plantT >= plantAfter() - SOW.fly) {
             const light = world.seedLight(memory.seeds[0]), id = world.cardIdOf(memory.seeds[0]);
             // (the chord of the seed's own card; a seed of light, of no card, takes the world's)
             const own = id == null ? null : chordFor(id);
@@ -2183,10 +2356,10 @@ function update(dt, now) {
     state.ring += ((at != null ? 1 : 0) - state.ring) * Math.min(1, dt * (at != null ? 2.5 : 4));
     if (at != null) {
         state.ringCard = at;
-        if (!memory.learned.place) { state.placeCall -= dt; if (state.placeCall <= 0) { callButton(); state.placeCall = HINT_AT_PLACE; } }
+        if (!memory.learned.place && !guide.step) { state.placeCall -= dt; if (state.placeCall <= 0) { callButton(); state.placeCall = HINT_AT_PLACE; } }
     } else state.placeCall = 0.5;
     // at a door to a card, the card's scene instead of the rulito here
-    const door = card != null && PORTALS.has(card) && webgl && !ui.guide;
+    const door = card != null && PORTALS.has(card) && webgl && !ui.guide && (!guide.step || guide.step === 'place');
     if (door && !state.portalDone && portal.card == null && state.underTree >= PORTAL_AFTER) {
         // (at the places on trial its chord forms over him first, ChordBloom.vue, and the card opens once it has)
         if (CHORD_BLOOM.has(card) && !still && !bloom.done && bloomDue(card)) { if (bloom.card == null) bloom.card = card; }
@@ -2232,7 +2405,7 @@ function update(dt, now) {
         if (g.t >= g.total) endGuide(true);
     }
     // (sitting a while without one, the three lights are offered once, for a moment)
-    if (meditating && !ui.guide && !peeked && !memory.learned.guided && state.sitT > GUIDE_PEEK && samas.phase === 'off' && !state.together) {
+    if (meditating && !ui.guide && !peeked && !memory.learned.guided && state.sitT > GUIDE_PEEK && samas.phase === 'off' && !state.together && !guide.step) {
         peeked = true; ui.choose = true; ui.peek = true;      // (offered, the world is not dimmed)
         peekTimer = setTimeout(() => { if (ui.peek) ui.choose = false; }, 4500);
     }
@@ -2261,8 +2434,8 @@ function update(dt, now) {
 
     // the seed about to be planted shows in the button: its glow grows in its own light, breathing with him, until it
     // leaves for his heart (set on the button itself, not through Vue, as it changes every frame)
-    const readying = ui.sitting && !ui.guide && !state.planted && !state.sowing && !state.tending && memory.seeds.length > 0 && !world.placeCard(state.x, state.d);
-    const ready = readying ? Math.min(1, state.plantT / (PLANT_AFTER - SOW.fly)) : 0;
+    const readying = ui.sitting && !ui.guide && !state.planted && !state.sowing && !state.tending && memory.seeds.length > 0 && !world.placeCard(state.x, state.d) && !state.heldSit && guide.step !== 'play' && guide.step !== 'calm';
+    const ready = readying ? Math.min(1, state.plantT / (plantAfter() - SOW.fly)) : 0;
     const shown = state.ready + (ready - state.ready) * Math.min(1, dt * (ready > state.ready ? 4 : 8));
     if (Math.abs(shown - state.ready) > 0.002 || (shown === 0 && state.ready !== 0)) {
         state.ready = shown < 0.004 ? 0 : shown;
@@ -2280,16 +2453,18 @@ function update(dt, now) {
     if (state.onSid) {
         state.onSid.t += dt;
         if (!state.together && state.onSid.t >= RESTLESS.hold && samas.phase === 'off' && !ui.guide) {
-            state.together = { t: 0, breaths: 0 };
             if (!ui.sitting) sit(true);
-            state.holdCall = 0;
+            state.together = { t: 0, breaths: 0 };
+            state.heldSit = true;
         }
     }
     if (state.together) {
         const g = state.together;
         if (g.t >= g.breaths * (BREATH_IN + BREATH_OUT)) {
-            if (g.breaths > 0 && restless() > 0) calmStep(1 / RESTLESS.breaths);
-            g.breaths += 1; play('guideBreath');
+            if (g.breaths > 0 && guideStep() === 'calm') calmStep(1 / RESTLESS.breaths);
+            // (calm: he gets up, glad, and the finger can go)
+            if (guide.step === 'calm' && guideStep() !== 'calm') { state.onSid = null; sit(false); setTimeout(() => { if (!gone && !ui.sitting) jump(); }, 1300); }
+            else { g.breaths += 1; play('guideBreath'); }
         }
         g.t += dt;
     }
@@ -2298,21 +2473,15 @@ function update(dt, now) {
     // hold him a moment); standing still, now and then a little hop for nothing
     const r = restless();
     const busy = samas.phase !== 'off' || portal.card != null || bloom.card != null || house.open || zoom.on || state.sowing;
-    if (r > 0.05 && ui.sitting && !state.together && !state.onSid && !busy
-        && state.sitT > RESTLESS.sit[0] + (RESTLESS.sit[1] - RESTLESS.sit[0]) * (1 - r)) { sit(false); state.holdCall = 4; }
+    if (guide.step === 'calm' && r > 0.05 && ui.sitting && !state.together && !state.onSid && !busy
+        && state.sitT > RESTLESS.sit[0] + (RESTLESS.sit[1] - RESTLESS.sit[0]) * (1 - r)) sit(false);
     if (r > 0.3 && !ui.sitting && !state.target && !state.action && !state.air && !state.guide && !state.onSid && !busy) {
         state.fidget -= dt * r;
         if (state.fidget <= 0) { state.jumped = false; act('jump', 1.4); state.fidget = RESTLESS.hop[0] + Math.random() * (RESTLESS.hop[1] - RESTLESS.hop[0]); }
     }
-    if (state.holdCall > 0) state.holdCall = Math.max(0, state.holdCall - dt);
     moveHopper(dt, now);
-    // (the being's request: who asks, looked for now and then, and its bubble coming and going)
-    // (over the being nearest him; with none near, over its place to sit at it, or over Sid himself)
-    const asked = askFor(), being = asked === 'play' ? { x: hopper.state.x, d: hopper.state.d, up: Math.max(SHROOM_TALL, TALL + STAND + 130) } : asked ? world.speakerNear(state.x, state.d, ASK.range) : null;
-    const spot = asked === 'sit' ? world.placeNear(state.x, state.d, ASK.range) : null;
-    const asker = being ? { x: being.x, d: being.d, up: being.up ?? 380 } : spot ? { x: spot.x, d: spot.d, up: 420 } : asked ? { x: state.x, d: state.d, up: 900 } : null;
-    if (asker) state.asking = { ...asker, what: asked };
-    state.ask += ((asker ? 1 : 0) - state.ask) * Math.min(1, dt * 2.5);
+    updateGuide(dt);
+    makeNoise(dt);
 
     // Breathing (slower and deeper sitting; faster, restless), blinking, looking
     const rate = (ui.sitting ? 0.16 : 0.26) + 0.18 * r;
@@ -2608,8 +2777,9 @@ function draw() {
         c.restore();
     }
     // Breathing with him (RESTLESS): a ring of light round him that opens as he breathes in and closes as he breathes
-    // out; and, having got up restless, a soft ring that calls a finger to hold him (twice, going out from him)
-    if (state.togetherRing > 0.01 || state.holdCall > 0) {
+    // out; and, while that is what to do, rings that call a finger to hold him, going out from him
+    const calling = guide.on && guide.step === 'calm' && !state.together && !guide.cheer;
+    if (state.togetherRing > 0.01 || calling) {
         const cx = f.root.x, cy = state.ground - TALL * 0.42;
         c.save();
         if (state.togetherRing > 0.01) {
@@ -2620,9 +2790,9 @@ function draw() {
             c.strokeStyle = `rgba(255,248,226,${0.95 * a})`; c.lineWidth = 10;
             c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.stroke();
         }
-        if (state.holdCall > 0) {
+        if (calling) {
             for (let i = 0; i < 2; i++) {
-                const u = ((4 - state.holdCall) / 2 + i * 0.5) % 1, a = Math.min(1, state.holdCall) * Math.sin(Math.PI * u);
+                const u = (performance.now() / 2000 + i * 0.5) % 1, a = Math.sin(Math.PI * u);
                 c.strokeStyle = `rgba(255,248,226,${0.7 * a})`; c.lineWidth = 6;
                 c.beginPath(); c.arc(cx, cy, 120 + 200 * u, 0, Math.PI * 2); c.stroke();
             }
@@ -2827,62 +2997,11 @@ function draw() {
     drawWisdom(c);
     if (state.sowing && state.sowing.t >= SOW.fly && !still) drawSowing(c, state.sowing, toScreen(state.sowing.x, state.sowing.d));
     drawButterfly(c);
-    drawAsk(c);
+    sparks.draw(c, (x, d, up) => ({ x: view.w / view.k / 2 + (x - state.cam) * scaleAt(d), y: groundAt(d) - up * scaleAt(d), s: scaleAt(d) }));
+    drawArrow(c);
     splitWorld(el);
 }
 
-// The being's request (ASK): a cream bubble over it, with two little ones below it pointing at it; in it a little
-// drawing in ink (Sid with a finger's light on him in a breathing ring: hold him; Sid in the ring of dots of a place:
-// sit there) and what to do, written by hand, in the chosen language. It breathes a little, so it is seen
-const ASK_WORDS = {
-    play: { es: '¿Jugamos a las escondidas? ¡Tocame!', en: 'Hide and seek? Touch me!' },
-    hold: { es: 'Mantené el dedo sobre Sid y respiren juntos', en: 'Hold your finger on Sid and breathe together' },
-    sit: { es: 'Llevá a Sid al lugar y sentalo ahí', en: 'Take Sid to the place and sit him there' },
-};
-function drawAsk(c) {
-    const w = state.asking, a = state.ask;
-    if (!w || a < 0.02) return;
-    const words = ASK_WORDS[w.what][document.documentElement.lang === 'en' ? 'en' : 'es'];
-    const t = performance.now() / 1000, p = toScreen(w.x, w.d, w.up + ASK.lift), k = 1 + 0.03 * Math.sin(t * 2.4);
-    c.save();
-    c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-    c.font = '600 24px Caveat, cursive';
-    const tw = Math.min(view.w - 120, c.measureText(words).width), W = (tw + 96) * k, H = 64 * k;
-    const x = Math.max(W / 2 + 10, Math.min(view.w - W / 2 - 10, p.x)), y = Math.max(H / 2 + 80, Math.min(view.h - 200, p.y));
-    c.globalAlpha = a;
-    c.fillStyle = 'rgba(247,248,241,0.95)'; c.shadowColor = 'rgba(20,50,70,0.25)'; c.shadowBlur = 12;
-    c.beginPath(); c.roundRect(x - W / 2, y - H / 2, W, H, H / 2); c.fill();
-    c.beginPath(); c.arc(x - 6, y + H / 2 + 11, 8, 0, Math.PI * 2); c.fill();
-    c.beginPath(); c.arc(x - 12, y + H / 2 + 27, 4.5, 0, Math.PI * 2); c.fill();
-    c.shadowBlur = 0;
-    // the little drawing, at the bubble's left
-    const ix = x - W / 2 + 36, iy = y;
-    const sid = (cx, cy, s) => {
-        c.fillStyle = '#F7F8F1'; c.strokeStyle = '#143246'; c.lineWidth = 2;
-        c.beginPath(); c.ellipse(cx, cy - 7 * s, 5.5 * s, 6.5 * s, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-        c.beginPath(); c.ellipse(cx, cy + 5 * s, 7 * s, 8 * s, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-    };
-    if (w.what === 'play') {
-        c.save(); c.translate(ix, iy + 19); c.scale(0.115, 0.115);
-        drawShroom(c, { eyes: { open: [1, 1], x: 0, y: 0, show: 1 }, cap: { rot: 0.12 * Math.sin(t * 5), dy: 0, sq: 1 } });
-        c.restore();
-    } else if (w.what === 'hold') {
-        const b = 0.5 - 0.5 * Math.cos(t * Math.PI * 2 / (BREATH_IN + BREATH_OUT) * 2);
-        c.strokeStyle = 'rgba(20,50,70,0.45)'; c.lineWidth = 1.8;
-        c.beginPath(); c.arc(ix, iy, 17 + 5 * b, 0, Math.PI * 2); c.stroke();
-        sid(ix, iy, 1);
-        c.fillStyle = 'rgba(255,111,97,0.95)'; c.beginPath(); c.arc(ix + 1, iy - 2, 3.8, 0, Math.PI * 2); c.fill();
-    } else {
-        for (let i = 0; i < 9; i++) {
-            const q = i / 9 * Math.PI * 2 + t * 0.4;
-            c.fillStyle = 'rgba(255,111,97,0.9)'; c.beginPath(); c.arc(ix + Math.cos(q) * 20, iy + 12 + Math.sin(q) * 5, 2.2, 0, Math.PI * 2); c.fill();
-        }
-        sid(ix, iy - 2, 0.9);
-    }
-    c.fillStyle = '#143246'; c.textBaseline = 'middle'; c.textAlign = 'left';
-    c.fillText(words, ix + 26, y + 1, tw);
-    c.restore();
-}
 
 // Sitting down and getting up, the world's colours slip apart for an instant and come into focus over his first breaths:
 // the mind settling (docs/mundo.md: colours apart, out of tune; in focus, in tune). Only then, a few seconds, as it draws
@@ -3085,6 +3204,10 @@ onBeforeUnmount(() => {
                 {{ $i18n.locale === 'en' ? thought.en : thought.es }}
             </p>
         </Transition>
+        <!-- what to do now, one thing at a time (guideStep) -->
+        <Transition name="thought">
+            <GuideBubble v-if="guide.on" :key="guide.cheer ? 'cheer' : 'say'" :icon="guide.icon" :words="$i18n.locale === 'en' ? guide.en : guide.es" :dots="guide.dots" :done="guide.done" :cheer="guide.cheer" />
+        </Transition>
         <!-- the affirmation of the card of the place where he meditates, written by hand in the sky -->
         <Transition name="teaching">
             <p v-if="teaching.on" ref="teachingEl" class="teaching glass" :class="{ light: teaching.light }" :style="{ color: teaching.light ? null : teaching.ink }">
@@ -3221,6 +3344,8 @@ onBeforeUnmount(() => {
     <Transition name="portal">
         <div v-if="portal.card != null" class="portal content cardPage">
             <CardTemplate :id="String(portal.card)" entry="lab" play @rulito="portalWon" />
+            <!-- how its game is played, until it is won -->
+            <GuideBubble v-if="PLAY_WORDS[portal.card]" class="how" :words="(portal.won ? HOME_WORDS : PLAY_WORDS[portal.card])[$i18n.locale === 'en' ? 1 : 0]" />
         </div>
     </Transition>
     </div>

@@ -135,12 +135,13 @@
             <h1 class="title" v-if="String(card['name_' + $i18n.locale] ?? '').trim()">{{ String(card['name_' + $i18n.locale] ?? '').trim() }}</h1>
 
 
-            <div class="cue" ref="cue" aria-hidden="true">
+            <!-- (in Sid's world a card is only its scene and its game: nothing to scroll to) -->
+            <div v-if="entry !== 'lab'" class="cue" ref="cue" aria-hidden="true">
                 <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><path d="M6 10.5L14 18.5L22 10.5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </div>
         </section>
 
-        <section class="reading">
+        <section v-if="entry !== 'lab'" class="reading">
             <p v-for="(text, i) in paragraphs(card['description_' + $i18n.locale])" :key="i" class="description" :class="{ onlyDescription: !hasAffirmation }">{{ text }}</p>
 
             <div class="quote" v-if="hasAffirmation">
