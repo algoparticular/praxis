@@ -31,6 +31,8 @@ const CORE = 7;         // the soft light of the tip
 
 // Seconds left alone before the hand shows the gesture, in every scene (and again after a game is won)
 export const HINT_AFTER = 7;
+// ... but the first time in each visit to a scene, sooner: whoever has just come in does not know there is a game
+export const HINT_FIRST = 3;
 
 const hex = (v) => [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((c) => c / 255);
 
@@ -106,6 +108,7 @@ export function createGhostHand(stage, { color = 0xf7f8f1, shade = 0x143246, ord
     let rippleAt = -9, flingAt = -9, flingDir = [0, 0];
     let lastT = null, now = 0;
     let idle = 0;                     // seconds since the person last touched anything (not counting while it plays)
+    let seen = false, playedAt = 0;   // whether the gesture has been seen in this scene (a whole one, or most of it)
     let field = null, gone = false;
 
     const size = () => {
@@ -133,6 +136,7 @@ export function createGhostHand(stage, { color = 0xf7f8f1, shade = 0x143246, ord
     const next = () => {
         stepAt += 1;
         if (stepAt >= script.length) {
+            seen = true;
             if (loopsLeft > 1) { loopsLeft -= 1; stepAt = 0; }
             else { script = null; want = 0; pressed = false; return; }
         }
@@ -267,7 +271,7 @@ export function createGhostHand(stage, { color = 0xf7f8f1, shade = 0x143246, ord
     canvasEl = stage.canvas;
 
     // Any touch or key sends it away
-    const away = () => { idle = 0; if (script || want) { script = null; want = 0; pressed = false; } };
+    const away = () => { idle = 0; if (script && now - playedAt > 1.5) seen = true; if (script || want) { script = null; want = 0; pressed = false; } };
     window.addEventListener('pointerdown', away, true);
     window.addEventListener('keydown', away, true);
 
@@ -285,14 +289,15 @@ export function createGhostHand(stage, { color = 0xf7f8f1, shade = 0x143246, ord
             if (show < 0.1) pos = [target[0] + 26, target[1] + 34];
             want = 1;
             idle = 0;
+            playedAt = now;
             startStep();
         },
-        // Whether it is time to show the gesture: left alone `after` seconds (7 in every scene) and not already showing
-        // it. `wanted` says whether the game wants showing now (not while it is played, nor while a rulito lives): while
+        // Whether it is time to show the gesture: left alone `after` seconds (7 in every scene; HINT_FIRST until
+        // it has been seen once) and not already showing it. `wanted` says whether the game wants showing now (not while it is played, nor while a rulito lives): while
         // it does not, the count starts again, so after a game is won it also waits the whole 7 s
         due(after = HINT_AFTER, wanted = true) {
             if (!wanted) { idle = 0; return false; }
-            return !reduced && !script && idle > after;
+            return !reduced && !script && idle > (seen ? after : Math.min(after, HINT_FIRST));
         },
         // Counts as a touch (for touches the scene takes by keyboard, or to wait again)
         wait() { idle = 0; },

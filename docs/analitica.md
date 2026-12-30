@@ -38,7 +38,7 @@ Todos llevan `lang` (`es`/`en`) e `installed` (la app corre como PWA instalada).
 | `world_seed_planted` | planta una semilla | `seed` (la carta de la semilla, por su nombre: `metta`), `zone` (id de la carta de la zona donde la planta), `kind` (qué planta brotó, su id en `src/lab/herbarium.js`) |
 | `world_first_seed` | la primera visita enseña la semilla: la recoge y después la planta | `step`: `picked` / `planted`; `seconds` (desde que entró) |
 | `world_fragment` | encuentra un fragmento de la historia (cada marca da uno, al azar entre los que faltan) | `found` (cuántos de los 12 tiene ahora), `seconds` |
-| `world_overture` | termina la obertura de la primera visita (`src/lab/Overture.vue`) | `skipped` (la salteó con un toque), `sound` (eligió escuchar), `seconds` |
+| `world_overture` | termina la obertura de la primera visita (`src/lab/Overture.vue`) | `skipped` (la salteó con "Saltar" o Escape), `sound` (eligió escuchar), `seconds` |
 | `world_being_met` | le habla por primera vez uno de los personajes (entra a la Partitura de la libreta) | `being` (`samas`, `katus`, `vulpes`, `aura`), `beings` (cuántos lleva) |
 | `world_octave` | cierra la octava bajo el árbol de Sporá, con el acorde de los siete mundos escuchado (`mundo.md`, "La octava") | `octave` (cuál cerró: 1 la primera) |
 | `world_plant_discovered` | siembra por primera vez un tipo de planta (entra al herbario) | `kind` (su id en `src/lab/herbarium.js`), `kinds` (cuántos tipos lleva) |

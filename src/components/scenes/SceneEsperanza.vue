@@ -28,7 +28,7 @@
     import { createLayerStage } from '../../composables/useLayerStage.js';
     import { startStardust } from '../../composables/useStardust.js';
     import { createThreads, rgbOf, smooth } from '../../composables/useThreads.js';
-    import { createGhostHand, gesture, HINT_AFTER } from '../../composables/useGhostHand.js';
+    import { createGhostHand, gesture, HINT_AFTER, HINT_FIRST } from '../../composables/useGhostHand.js';
     import { play } from '../../composables/useSound.js';
     import { sceneMilestone } from '../../analytics.js';
     import Rulito from '../Rulito.vue';
@@ -158,6 +158,7 @@
     let idle = 0;
     let ghost = null;                       // { age }: the figure drawing itself, faint, after a while without touching
     let ghostIn = 0;
+    let hinted = false;                             // (the first hint comes sooner, HINT_FIRST)
     const GHOST_LEN = 3.6;
     let guidesIn = 0;                       // 0..1: the bright stars of the figure to see, coming out
     let together = null;                    // { age, opened }: the three ancestors' threads shine together
@@ -354,7 +355,8 @@
         if (!playing() || drag) return;
         idle += dt;
         ghostIn -= dt;
-        if (!ghost && idle > HINT_AFTER && ghostIn <= 0) {
+        if (!ghost && idle > (hinted ? HINT_AFTER : HINT_FIRST) && ghostIn <= 0) {
+            hinted = true;
             ghost = { age: 0 };
             ghostIn = GHOST_LEN + 7;
             // and the ghost hand drags from one bright star to the other along the first thread still missing (the

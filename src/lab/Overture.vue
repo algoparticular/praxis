@@ -1,5 +1,5 @@
 <script setup>
-// The overture of Sid's world: on the first visit (memory.learned.overture, LabSid.vue), before the world, some 20 s.
+// The overture of Sid's world: on the first visit (memory.learned.overture, LabSid.vue), before the world, some 29 s.
 // It begins as the landing's way in does (LandingIntro.vue): the dark, one particle of light breathing, rings of its
 // light calling a touch, and "¿Dónde terminas tú y empieza el mundo?". No buttons: a touch on it (anywhere) is also what lets
 // the browser sound, so the sound comes on with it (it can be turned off in the header). Then, all in particles
@@ -16,7 +16,9 @@
 //   figure() in score.js; Particular is Sid whole, sid/figure.js; Huit as Juan drew him, 5/12/2026): "Cada nota, un ser.";
 // - the beings of the chord of the zone he starts in flare and the chord sounds, the others dim: "Juntas, un mundo.";
 //   and every mote rains down into the world as the veil lifts.
-// Once it has burst, a touch (or Escape) skips the rest. Without WebGL, or with reduced motion, the lights fly out of
+// Once it has burst, a touch shows "Saltar" for a while and only that (or Escape) skips the rest: any touch did, and
+// people cut it without meaning to (tried with a person, 29/12/2026, who also found it too fast: each line now stays at
+// least some 5 s). Without WebGL, or with reduced motion, the lights fly out of
 // the middle and the beings are their lines in CSS.
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { animate, stagger } from 'motion';
@@ -47,9 +49,9 @@ let finished = false, field = null, callTimer = 0;
 
 // The timeline, ms from the burst: the universe opens, the atoms gather and wander to their notes, arriving as a scale
 const OPEN = 2600, GATHER = 1500, WORDS1 = 4300;
-const NOTE = (n) => 5400 + n * 650;
+const NOTE = (n) => 5400 + n * 800;
 const HOLD_SPLIT = NOTE(6) + 500;     // (the colours apart until the scale stands, a moment after its last note)
-const BEINGS_AT = NOTE(6) + 1300, CHORD_AT = BEINGS_AT + 4400, VIBRATION_AT = CHORD_AT + 2600, OUT_AT = VIBRATION_AT + 3400, END = OUT_AT + 1900;
+const BEINGS_AT = NOTE(6) + 1300, CHORD_AT = BEINGS_AT + 5600, VIBRATION_AT = CHORD_AT + 5000, OUT_AT = VIBRATION_AT + 4800, END = OUT_AT + 1900;
 const T = { begun: null, from: { x: 0, y: 0 }, chord: new Set(), split: false };
 
 // where each light stands: a scale rising from left to right (fractions of the screen)
@@ -274,13 +276,26 @@ function open() {
 function finish(skipped) {
     if (finished) return;
     finished = true;
-    timers.forEach(clearTimeout); clearTimeout(callTimer);
+    timers.forEach(clearTimeout); clearTimeout(callTimer); clearTimeout(skipTimer);
     emit('done', { skipped, sound: soundOn.value, seconds: Math.round((performance.now() - startedAt) / 100) / 10 });
 }
-// before it bursts a touch opens it; after, a touch skips the rest
-function touch() { if (phase.value === 'wait') open(); else if (phase.value !== 'bang' || T.begun) finish(true); }
+// before it bursts a touch opens it; after, a touch only shows the way to skip the rest, for SKIP_SHOW ms
+const SKIP_SHOW = 4000;
+const skip = ref(false);
+let skipTimer = 0, skipAt = 0;
+function offerSkip() {
+    if (phase.value === 'out' || !T.begun) return;
+    if (!skip.value) skipAt = performance.now();
+    skip.value = true;
+    clearTimeout(skipTimer);
+    skipTimer = setTimeout(() => { skip.value = false; }, SKIP_SHOW);
+}
+// (not with the very touch that showed it, if it was where the button comes up)
+function skipRest() { if (performance.now() - skipAt > 350) finish(true); }
+function touch() { if (phase.value === 'wait') open(); else offerSkip(); }
 function onKey(e) {
     if (phase.value === 'wait' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); }
+    else if ((e.key === 'Enter' || e.key === ' ') && !skip.value) { e.preventDefault(); offerSkip(); }
     else if (e.key === 'Escape') { if (phase.value === 'wait') open(); finish(true); }
 }
 onMounted(() => {
@@ -289,7 +304,7 @@ onMounted(() => {
     callTimer = setTimeout(() => { if (phase.value === 'wait') calling.value = true; }, 3200);
     if (gl) { loadShapes(); startMotes(); }
 });
-onBeforeUnmount(() => { timers.forEach(clearTimeout); clearTimeout(callTimer); field?.destroy(); window.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); });
+onBeforeUnmount(() => { timers.forEach(clearTimeout); clearTimeout(callTimer); clearTimeout(skipTimer); field?.destroy(); window.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); });
 </script>
 
 <template>
@@ -310,6 +325,9 @@ onBeforeUnmount(() => { timers.forEach(clearTimeout); clearTimeout(callTimer); f
             <span class="ov-dot"></span>
             <span class="ov-note">{{ $i18n.locale === 'en' ? b.en.note : b.es.note }}</span>
         </div>
+        <Transition name="ov-skip">
+            <button v-if="skip && phase !== 'out'" class="ov-skip" @pointerdown.stop @click.stop="skipRest">{{ $i18n.locale === 'en' ? 'Skip' : 'Saltar' }}</button>
+        </Transition>
     </div>
 </template>
 
@@ -407,6 +425,29 @@ onBeforeUnmount(() => { timers.forEach(clearTimeout); clearTimeout(callTimer); f
     40% { transform: scale(3.2); opacity: 1; }
     100% { transform: scale(0.4); opacity: 0; }
 }
+
+/* the way to skip the rest, shown a while by a touch */
+.ov-skip, .ov-skip:hover, .ov-skip:focus {
+    position: absolute;
+    left: 50%;
+    bottom: calc(36px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    width: auto;
+    height: 46px;
+    margin: 0;
+    padding: 0 26px;
+    border: 1px solid rgba(247, 248, 241, 0.35);
+    border-radius: 23px;
+    background: rgba(247, 248, 241, 0.12);
+    box-shadow: none;
+    color: #F7F8F1;
+    font-family: Nunito, helvetica, sans-serif;
+    font-size: 16px;
+    cursor: pointer;
+}
+.ov-skip:focus-visible { outline: 2px solid #E6E973; outline-offset: 4px; }
+.ov-skip-enter-active, .ov-skip-leave-active { transition: opacity 0.35s ease-out; }
+.ov-skip-enter-from, .ov-skip-leave-to { opacity: 0; }
 
 /* the seven lights, each where its stream lands (with WebGL they appear as it lands; without, they fly from the middle) */
 .ov-light {
