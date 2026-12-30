@@ -16,7 +16,7 @@ import { THOUGHTS, SPEAKS } from './thoughts.js';
 import { FRAGMENTS, PARAGRAPHS } from './story.js';
 import { HERBARIUM, kindOf } from './herbarium.js';
 import { CONSTELLATIONS, CLOUD_FIGURES } from './constellations.js';
-import { BEINGS, beingOfCritter, chordBeings, chordInfo, figure } from './score.js';
+import { BEINGS, beingOfCritter, chordInfo, figure } from './score.js';
 import { loadShape } from './beingShapes.js';
 import Overture from './Overture.vue';
 import Rulito from '../components/Rulito.vue';
@@ -1066,7 +1066,7 @@ function portalWon() { portal.won = true; }
 
 // The chord of the place, formed over him as he sits there before its card opens (ChordBloom.vue, its own chunk): at
 // each of the seven places of the scale (first tried at Hogar, Sacca, Khanti and Pañña, December 2026); once formed it
-// goes into the score (heardChord). Once at each place, until he meets another of its beings
+// goes into the score (heardChord). Once at each place
 // (`memory.blooms`, kept once it has formed whole): getting up before takes it away, and it forms again next time.
 const ChordBloom = defineAsyncComponent(() => import('./ChordBloom.vue'));
 // The octave closed under Sporá's tree (OctaveBloom.vue, its own chunk)
@@ -1074,23 +1074,18 @@ const OctaveBloom = defineAsyncComponent(() => import('./OctaveBloom.vue'));
 const CHORD_BLOOM = new Set([25, 5, 4, 8, 6, 3, 31]);
 const bloom = reactive({ card: null, done: false });
 const bloomAt = () => ({ heart: sowAt.heart, crown: sidCrown });
-// It forms again at a place once he has met a being of its chord he had not met when it last formed there, so the
-// atoms he saw become the beings he knows now (`memory.bloomSaw`; kept before it was, it forms once more).
 // `/sid?acorde` forms it every time he sits at a place, to try it
 const BLOOM_ALWAYS = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('acorde');
 function bloomDue(card) {
     if (BLOOM_ALWAYS || !memory.blooms.includes(card)) return true;
     // (an octave on, each place's chord forms again the first time he sits there in this one: its note)
-    if (memory.octave > 0 && !memory.heard.includes(card)) return true;
-    const saw = memory.bloomSaw[card] ?? [], known = knownBeings();
-    return chordBeings(chordFor(card)).some((b) => known.has(b) && !saw.includes(b));
+    return memory.octave > 0 && !memory.heard.includes(card);
 }
 function bloomDone() {
     const card = bloom.card;
     bloom.card = null; bloom.done = true;
     if (card != null) {
         if (!memory.blooms.includes(card)) memory.blooms.push(card);
-        memory.bloomSaw[card] = chordBeings(chordFor(card)).filter((b) => knownBeings().has(b));
         saveMemory(memory);
     }
     if (card != null && ui.sitting && world.placeCard(state.x, state.d) === card && portal.card == null) openPortal(card);
@@ -2851,7 +2846,7 @@ onBeforeUnmount(() => {
         <!-- a being met, as the overture told it: its atom over it, opening into the being in dots -->
         <BeingBloom v-if="met.being" :being="met.being" :at="met.at" @done="beingFormed" />
         <!-- the chord of the place where he sits, forming over him before its card opens (on trial at two places) -->
-        <ChordBloom v-if="bloom.card != null" :card="bloom.card" :at="bloomAt" :known="knownBeings()" @done="bloomDone" />
+        <ChordBloom v-if="bloom.card != null" :card="bloom.card" :at="bloomAt" @done="bloomDone" />
         <OctaveBloom v-if="octave.on" :at="octaveAt" @born="octaveBorn" @done="octaveDone" />
         <!-- what a place thinks as he comes near (thoughts.js), over it in the sky -->
         <Transition name="thought" :duration="{ enter: 2200, leave: 1400 }">
