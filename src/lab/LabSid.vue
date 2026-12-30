@@ -985,7 +985,7 @@ function addSeed(card, from, light) {
         if (!firstSeedCalled && !memory.learned.planted) { firstSeedCalled = true; callButton(); tell('seed', 300); }
     });
 }
-// The seeds he carries, drawn round the button's rim (each in its card's light), so they are seen as seeds: a number on
+// The seeds he carries, drawn under the button, along its rim, the next to be planted on the left (each in its card's light), so they are seen as seeds: a number on
 // it was taken for a coin's (tried with a person, 29/12/2026). `leaving`: without the first, on its way to the ground
 const SEEDS_SHOWN = 7;
 function showSeeds(leaving = false) {
@@ -993,7 +993,7 @@ function showSeeds(leaving = false) {
     ui.seeds = carried.length;
     ui.row = carried.slice(0, SEEDS_SHOWN).map((card, i, all) => ({
         svg: seedSvg({ germ: `rgb(${world.seedLight(card).map(Math.round).join(',')})` }),
-        turn: `${(i - (all.length - 1) / 2) * 24}deg`,
+        turn: `${180 - (i - (all.length - 1) / 2) * 24}deg`,
     }));
 }
 const seedFound = ({ card, x, d, light, up = 90 }) => addSeed(card, toScreen(x, d, up), light);
