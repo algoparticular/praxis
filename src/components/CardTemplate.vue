@@ -15,7 +15,7 @@
         entry: String,
         // the card has its game (from the world or /deck, or ?jugar); otherwise it is alive but has no game to win
         play: { type: Boolean, default: false },
-        // only its scene, one screen that does not scroll: no reading below (at its place in Sid's world, where the
+        // only its scene, one screen that does not scroll: no name over it and no reading below (at its place in Sid's world, where the
         // text took the place of the game)
         sceneOnly: { type: Boolean, default: false }
     });
@@ -130,12 +130,12 @@
 
 <template>
 	<main class="cardWrapper" :class="{ entering, sceneOnly }" ref="root">
-        <section class="stage" ref="stage" @contextmenu.prevent @selectstart.prevent @pointerdown.capture="onStageDown" @click.capture="onStageClick">
+        <section class="stage" ref="stage" :aria-label="sceneOnly ? String(card['name_' + $i18n.locale] ?? '').trim() : null" @contextmenu.prevent @selectstart.prevent @pointerdown.capture="onStageDown" @click.capture="onStageClick">
             <div class="sceneHost" :class="{ ready }">
                 <component :is="scene" :card="card" :active="ready" @rulito="emit('rulito')" />
             </div>
 
-            <h1 class="title" v-if="String(card['name_' + $i18n.locale] ?? '').trim()">{{ String(card['name_' + $i18n.locale] ?? '').trim() }}</h1>
+            <h1 class="title" v-if="!sceneOnly && String(card['name_' + $i18n.locale] ?? '').trim()">{{ String(card['name_' + $i18n.locale] ?? '').trim() }}</h1>
 
 
             <div v-if="!sceneOnly" class="cue" ref="cue" aria-hidden="true">
