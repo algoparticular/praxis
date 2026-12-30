@@ -35,14 +35,14 @@ import { seedSvg } from './seedShape.js';
 import { startWorldVisit } from '../analytics.js';
 import { assetUrl } from '../assetUrl.js';
 
-const ui = reactive({ bones: false, sitting: false, touch: false, hint: false, seeds: 0, seedPop: 0, choose: false, peek: false, guide: null, press: false, pop: 0, hover: null });
+const ui = reactive({ bones: false, sitting: false, touch: false, hint: false, seeds: 0, row: [], choose: false, peek: false, guide: null, press: false, pop: 0, hover: null });
 
 // The hints, with no words (as the ghost hand in the scenes): the seed button calls (it swells and glows and rings of
 // light go out of it, twice), and what the person has done once (memory.learned) is never hinted again:
 // - left a while without being pressed (HINT_FIRST on the first visit, when everything is new; HINT_AFTER later), until
 //   he has sat once in this visit;
 // - when the first seed he finds has flown into it (the seeds are kept in it, and sitting plants them), until one has
-//   been planted;
+//   been planted, and again every SEED_CALL s while he carries seeds and has never planted one;
 // - standing at a place, where a ring of light under his feet says where to sit (always), every HINT_AT_PLACE s,
 //   until he has sat at a place once.
 // The first visit also opens with a few words written by hand, and the first seed with a few more (STORY)
@@ -76,7 +76,8 @@ function learn(what) {
 // we think, docs/mundo.md); with the first seed in the button, what to do with it
 const STORY = {
     intro: { es: 'Tus bordes no están donde crees.', en: 'Your edges are not where you think.' },
-    seed: { es: 'Lo que se siembra en calma, florece.', en: 'What is sown in calm, blooms.' },
+    // (said plainly: "Lo que se siembra en calma, florece." was not understood as something to do, 29/12/2026)
+    seed: { es: 'Encontraste una semilla. Siéntate y espera: va a brotar.', en: 'You found a seed. Sit down and wait: it will sprout.' },
 };
 const STORY_SHOW = 6500;
 let storyTimer = 0, gone = false;
@@ -978,11 +979,22 @@ function buttonMiddle() {
 function addSeed(card, from, light) {
     memory.seeds.push(card); saveMemory(memory); play('gather');
     fly(from, buttonMiddle(), light ?? world.seedLight(card), () => {
-        ui.seeds = memory.seeds.length; ui.seedPop += 1;
+        showSeeds();
         if (seedWaiting) visit?.firstSeed('picked');
         seedWaiting = false;
         if (!firstSeedCalled && !memory.learned.planted) { firstSeedCalled = true; callButton(); tell('seed', 300); }
     });
+}
+// The seeds he carries, drawn round the button's rim (each in its card's light), so they are seen as seeds: a number on
+// it was taken for a coin's (tried with a person, 29/12/2026). `leaving`: without the first, on its way to the ground
+const SEEDS_SHOWN = 7;
+function showSeeds(leaving = false) {
+    const carried = leaving ? memory.seeds.slice(1) : memory.seeds;
+    ui.seeds = carried.length;
+    ui.row = carried.slice(0, SEEDS_SHOWN).map((card, i, all) => ({
+        svg: seedSvg({ germ: `rgb(${world.seedLight(card).map(Math.round).join(',')})` }),
+        turn: `${(i - (all.length - 1) / 2) * 24}deg`,
+    }));
 }
 const seedFound = ({ card, x, d, light, up = 90 }) => addSeed(card, toScreen(x, d, up), light);
 // the card's name in the world (sidWorld.js PLACES) of each place's card id
@@ -1281,7 +1293,6 @@ function overtureDone({ skipped, sound, seconds }) {
 }
 saveMemory(memory);
 refreshStory();
-ui.seeds = memory.seeds.length;
 // The very first visit teaches the world's one thing, in order: the words that open it, then a seed lying near him that
 // calls (rings of light on the ground; the button does not call meanwhile), then, picked up, the words of the seed and
 // the button calling (sitting plants it). Until it is planted the places do not think aloud and the marks of the story
@@ -1295,7 +1306,20 @@ const FIRST_MARK = { x: START_X + 300, d: 850 };     // (the first mark of the s
                                                      // not nearer: Paciencia's boat stands there when it comes first)
 // (after a few of his breaths, not at once: calm comes first and the planting comes of staying; meanwhile the seed shows in
 // the button, its glow growing in its own light with his breath (`--ready`), and getting up before it leaves keeps it)
-const PLANT_AFTER = 9;
+// (the very first is born some 4 s after sitting, so whoever does not know what a seed is for sees it: PLANT_FIRST)
+const PLANT_AFTER = 9, PLANT_FIRST = 1.9;
+const plantAfter = () => (memory.learned.planted ? PLANT_AFTER : PLANT_FIRST);
+// Carrying seeds and never having planted one, the button calls again every SEED_CALL s while he is up, away from the places
+const SEED_CALL = 20;
+let seedCallT = 0;
+function callSeed(dt) {
+    const waiting = memory.seeds.length > 0 && !memory.learned.planted && !ui.sitting && !world.placeCard(state.x, state.d)
+        && portal.card == null && !teaching.on && !thought.on && !overture.on && !story.open && !house.open;
+    seedCallT = waiting ? seedCallT + dt : 0;
+    if (seedCallT < SEED_CALL) return;
+    seedCallT = 0;
+    callButton();
+}
 const SOW = { fly: 0.9, through: 1.3, under: 0.8 };    // (seconds of each part of its way)
 const world = createWorld({
     clouds: picture('/assets/ciclos/clouds.webp'), moon: picture('/assets/ciclos/moon.webp'),
@@ -1315,6 +1339,7 @@ const world = createWorld({
     // the octave's seven notes heard: her tree calls with a column in their colours (until the octave closes there)
     octaveCall: () => (octaveDue() && !octave.done ? OCTAVE_COLOURS : null),
 });
+showSeeds();
 // The garden sings (as in Proteus): each plant his note, of its own card's chord, moved to the nearest that fits if it
 // clashes with the world where it grows (gardenNote in synth.js); it sings as he passes near it (sidWorld.js) and, while
 // he meditates among his plants (GARDEN.reach), they sing in turn from left to right, slowly, each swaying as it sings;
@@ -1982,7 +2007,7 @@ function update(dt, now) {
     // (the seed leaves the button SOW.fly s before PLANT_AFTER and flies to his heart; then, as a light, through him and
     // under the ground to where it is born)
     if (!ui.sitting) {
-        if (state.sowing && !state.planted) ui.seeds = memory.seeds.length;   // (he got up before it was born: it stays his)
+        if (state.sowing && !state.planted) showSeeds();   // (he got up before it was born: it stays his)
         state.plantT = 0; state.planted = false; state.sowing = null; state.portalDone = false; state.tending = null;
         bloom.card = null; bloom.done = false;
         if (octave.on) zoom.on = false;
@@ -2006,12 +2031,12 @@ function update(dt, now) {
         }
     } else if (seated && !card && !state.planted && memory.seeds.length) {
         state.plantT += dt;
-        if (!state.sowing && state.plantT >= PLANT_AFTER - SOW.fly) {
+        if (!state.sowing && state.plantT >= plantAfter() - SOW.fly) {
             const light = world.seedLight(memory.seeds[0]), id = world.cardIdOf(memory.seeds[0]);
             // (the chord of the seed's own card; a seed of light, of no card, takes the world's)
             const own = id == null ? null : chordFor(id);
             state.sowing = { t: 0, x: state.x, d: state.d - 110, light, own };
-            ui.seeds = memory.seeds.length - 1;
+            showSeeds(true);
             fly(buttonMiddle(), { ...sowAt.heart }, light, null, SOW.fly * 1000);
             // (the chord climbs all along its way, and leaps to the octave as it is born: the law of octaves)
             play('sow', { span: SOW.fly + SOW.through + SOW.under, own });
@@ -2033,7 +2058,7 @@ function update(dt, now) {
                 if (first) holdNotebook();
                 setTimeout(() => { if (!gone) intoNotebook(at, light, 14, () => firstOpen('herbarium')); }, 900);
             }
-            ui.seeds = memory.seeds.length;
+            showSeeds();
             learn('planted');
             firstVisit = false;
             refreshStory();
@@ -2121,6 +2146,7 @@ function update(dt, now) {
     daySecrets(dt, seated && samas.phase === 'off');
     nightSecrets(dt, seated && samas.phase === 'off');
     callNotebook(dt);
+    callSeed(dt);
     lookAt();
     // the meditation chosen (meditate): it starts as he has settled in lotus, and goes by in real time
     if (ui.guide && meditating) {
@@ -2162,7 +2188,7 @@ function update(dt, now) {
     // the seed about to be planted shows in the button: its glow grows in its own light, breathing with him, until it
     // leaves for his heart (set on the button itself, not through Vue, as it changes every frame)
     const readying = ui.sitting && !ui.guide && !state.planted && !state.sowing && !state.tending && memory.seeds.length > 0 && !world.placeCard(state.x, state.d);
-    const ready = readying ? Math.min(1, state.plantT / (PLANT_AFTER - SOW.fly)) : 0;
+    const ready = readying ? Math.min(1, state.plantT / (plantAfter() - SOW.fly)) : 0;
     const shown = state.ready + (ready - state.ready) * Math.min(1, dt * (ready > state.ready ? 4 : 8));
     if (Math.abs(shown - state.ready) > 0.002 || (shown === 0 && state.ready !== 0)) {
         state.ready = shown < 0.004 ? 0 : shown;
@@ -2650,6 +2676,7 @@ function draw() {
     world.draw(c, place, (d) => d <= state.d, playingSamas() ? { x: samas.x, d: samas.d } : { x: state.x, d: state.d });   // and what is in front of him (faint close to him, or to the Samas)
     drawSamasLight(c);
     drawWisdom(c);
+    drawBed(c);
     if (state.sowing && state.sowing.t >= SOW.fly && !still) drawSowing(c, state.sowing, toScreen(state.sowing.x, state.sowing.d));
     drawButterfly(c);
     splitWorld(el);
@@ -2742,6 +2769,32 @@ function drawWisdom(c) {
 // The seed he plants, once it is in him (in px of the screen): only its light, going down through him from his heart
 // to the ground (his body lit softly round it), and under the ground a glow running to where it is born
 const sowAt = { heart: { x: 0, y: 0 }, base: { x: 0, y: 0 }, size: 1 };
+// Where the seed is going to be born, in front of him: from the moment he sits a ring of dots on the ground fills one by
+// one, over a light that grows, in the seed's own colour, so whoever sits sees that something is coming and stays
+const BED = 26;
+function drawBed(c) {
+    const s = state.sowing, grown = s ? 1 : state.ready;
+    if (grown <= 0.01 || !(s || memory.seeds.length)) return;
+    const at = toScreen(s?.x ?? state.x, s?.d ?? state.d - 110), rgb = (s?.light ?? world.seedLight(memory.seeds[0])).map(Math.round).join(',');
+    const r = 104 * sowAt.size, going = s ? Math.max(0, Math.min(1, (SOW.fly + SOW.through + SOW.under - s.t) / 0.4)) : 1;
+    c.save();
+    c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    c.translate(at.x, at.y); c.scale(1, 0.34);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
+    g.addColorStop(0, `rgba(255,250,228,${0.75 * grown * going})`); g.addColorStop(0.45, `rgba(${rgb},${0.45 * grown * going})`); g.addColorStop(1, `rgba(${rgb},0)`);
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill();
+    c.restore();
+    c.save();
+    c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    for (let n = 0; n < BED; n++) {
+        const a = -Math.PI / 2 + (n / BED) * Math.PI * 2, lit = n / BED < grown;
+        c.globalAlpha = going * (lit ? 1 : 0.35) * Math.min(1, grown * 8);
+        c.fillStyle = '#FFFBEA'; c.strokeStyle = INK; c.lineWidth = 1;
+        c.beginPath(); c.arc(at.x + Math.cos(a) * r, at.y + Math.sin(a) * r * 0.34, (lit ? 3.4 : 2) * Math.max(0.75, sowAt.size), 0, Math.PI * 2);
+        c.fill(); if (lit) c.stroke();
+    }
+    c.restore();
+}
 function drawSowing(c, w, to) {
     const ease = (u) => u * u * (3 - 2 * u), lerp = (a, b, u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });
     const rgb = w.light.map(Math.round).join(','), size = sowAt.size, t = w.t - SOW.fly;
@@ -2977,13 +3030,13 @@ onBeforeUnmount(() => {
                 </div>
             </div>
         </Transition>
-        <button ref="lotusEl" class="lotus glass" :class="{ on: ui.sitting, hint: ui.hint, press: ui.press, popped: ui.pop && ui.choose }" :aria-pressed="ui.sitting" :aria-label="$i18n.locale === 'en' ? 'Lotus' : 'Loto'" :title="$i18n.locale === 'en' ? 'Lotus' : 'Loto'"
+        <button ref="lotusEl" class="lotus glass" :class="{ on: ui.sitting, hint: ui.hint, press: ui.press, popped: ui.pop && ui.choose }" :aria-pressed="ui.sitting" :aria-label="($i18n.locale === 'en' ? 'Lotus' : 'Loto') + (ui.seeds ? `, ${ui.seeds} ${$i18n.locale === 'en' ? (ui.seeds === 1 ? 'seed' : 'seeds') : (ui.seeds === 1 ? 'semilla' : 'semillas')}` : '')" :title="$i18n.locale === 'en' ? 'Lotus' : 'Loto'"
             @pointerdown="seedDown" @pointermove="seedMove" @pointerup="seedUp" @pointercancel="seedUp" @click="seedClick">
             <span class="seed" aria-hidden="true"></span>
             <!-- a meditation's time going by: a line of light round the seed that closes -->
             <svg v-if="ui.guide" class="time" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" pathLength="1" :style="{ strokeDashoffset: (1 - guideLeft).toFixed(4) }" /></svg>
             <!-- the seeds he carries (picked up walking, planted sitting in lotus away from the places) -->
-            <span v-if="ui.seeds" :key="ui.seedPop" class="count">{{ ui.seeds }}</span>
+            <span v-for="(s, i) in ui.row" :key="i" class="carried" :style="{ '--turn': s.turn }" aria-hidden="true" v-html="s.svg"></span>
         </button>
     </div>
     <!-- the card of the place where he meditates (openPortal): only its scene, with its game -->
@@ -3295,34 +3348,26 @@ canvas {
     transform: scale(calc(1 + 0.12 * var(--ready, 0)));
     filter: drop-shadow(0 0 6px rgba(255, 244, 214, 0.95)) drop-shadow(0 0 calc(14px * var(--ready, 0)) rgba(var(--ready-light, 255, 244, 214), var(--ready, 0)));
 }
-/* the seeds he carries, on the button's rim; it pops when one is picked up */
-.lotus .count {
+/* the seeds he carries, coming out from behind the button's rim, as seeds; one pops as it comes in */
+.lotus .carried {
     position: absolute;
-    top: -4px;
-    right: -4px;
-    min-width: 28px;
-    height: 28px;
-    padding: 0 7px;
-    border-radius: 14px;
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #F7F8F1;
-    color: #143246;
-    font-family: Nunito, sans-serif;
-    font-weight: 700;
-    font-size: 15px;
-    line-height: 1;
-    box-shadow: 0 2px 8px rgba(20, 50, 70, 0.3);
-    animation: count-pop 600ms ease-out;
+    left: 50%;
+    top: 50%;
+    width: 20px;
+    height: 25px;
+    margin: -12.5px 0 0 -10px;
+    transform: rotate(var(--turn)) translateY(-49px);
+    pointer-events: none;
+    filter: drop-shadow(0 0 5px rgba(255, 244, 214, 0.9));
+    animation: carried-pop 600ms ease-out;
 }
-@keyframes count-pop {
-    0% { transform: scale(0.4); }
-    45% { transform: scale(1.35); box-shadow: 0 0 18px 6px rgba(255, 240, 200, 0.85); }
-    100% { transform: scale(1); }
+.lotus .carried :deep(svg) { display: block; width: 100%; height: 100%; }
+@keyframes carried-pop {
+    0% { transform: rotate(var(--turn)) translateY(-30px) scale(0.3); }
+    45% { transform: rotate(var(--turn)) translateY(-54px) scale(1.4); }
+    100% { transform: rotate(var(--turn)) translateY(-49px) scale(1); }
 }
-@media (prefers-reduced-motion: reduce) { .lotus .count { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .lotus .carried { animation: none; } }
 /* the hint (callButton): left a while without being pressed, when the first seed comes in, at a place, the seed calls (swells, glows, and a ring of light goes out of it), twice */
 .lotus::before {
     content: '';

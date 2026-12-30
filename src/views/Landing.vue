@@ -15,7 +15,7 @@
     import MAZE_RUN from '../data/mazeRun.json';
 
     // The landing is one night: the first time, a particle of light opens into it (LandingIntro); then the sky with its
-    // stars, Sid on his rug in the middle of it, and under him the two ways into the oracle (the full deck and The Nine),
+    // stars, Sid on his rug in the middle of it, and under him the ways into the oracle (a card out of the full deck or, smaller, of The Nine),
     // each drawn in the sky as a constellation when looked at. Under the night, the dawn, with
     // the way into Sid's world (Algo Particular's truth went down to the footer, December 2026).
 
@@ -80,6 +80,12 @@
         const oracle = document.getElementById('oracle');
         const size = Math.min(oracle.clientWidth * 0.74, 340);
         starField?.constellation(shown ? iconConstellation(shown.icon, oracle, { size }) : null, { color: shown?.color });
+    };
+
+    // Sid's deck, touched: the same way in as the button
+    const drawFromDeck = () => {
+        play('tap');
+        handleNavigate('/oracle');
     };
 
     const stops = [];
@@ -165,7 +171,7 @@
             <h1>{{ $t("landing.oracleTitle") }}</h1>
 
             <div class="gfx">
-                <OracleScene :wait="sidWaits" />
+                <OracleScene :wait="sidWaits" @deck="drawFromDeck" />
                 <!-- the frame's four corners, round Sid and his rug -->
                 <div class="corner topLeft"></div>
                 <div class="corner topRight"></div>
@@ -179,8 +185,8 @@
         <div id="colorMe">
             <section id="uno">
                 <h2><span class="line">{{ $t('landing.worldTitle') }}</span></h2>
-                <!-- the labyrinth of the menu: the way into Sid's world, drawn as its middle line (mazeRun.json) with the line of
-                     the oracle's two icons, at their size. Touched, a light runs along its line from its
+                <!-- the labyrinth of the menu: the way into Sid's world, drawn as its middle line (mazeRun.json) with a line
+                     of its own size. Touched, a light runs along its line from its
                      entrance to its ends and its middle, and it rises and goes, as the little labyrinths of the world do when found -->
                 <a class="world" :class="{ going, away }" href="/sid" :aria-label="$t('landing.worldEnter')" :title="$t('landing.worldEnter')" @click.prevent="enterWorld">
                     <svg viewBox="0 0 40 40" aria-hidden="true">
@@ -322,8 +328,7 @@
 
 <!-- The dawn: the way into Sid's world -->
 <style scoped>
-    /* The three icons of the landing (the spiral and the chakana of ModeSelector, and the labyrinth into the world):
-       one size and one line */
+    /* The labyrinth into the world: its size and its line */
     .landing {
         --icon-size: 72px;
         --icon-line: 2.5px;
@@ -392,7 +397,7 @@
         overflow: visible;
     }
 
-    /* Its middle line, as the spiral and the chakana are drawn (ModeSelector: same size, same line) */
+    /* Its middle line */
     #uno .world .maze path {
         fill: none;
         stroke: #F7F8F1;
