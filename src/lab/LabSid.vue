@@ -876,7 +876,7 @@ function daySecrets(dt, seated) {
         if (!b.landed && b.t >= BUTTERFLY_IN && b.stay > 0) { b.landed = true; play('tap'); }
         if (b.gives && b.t >= BUTTERFLY_IN + b.stay) {
             b.gives = false;
-            state.planted = true;          // (it is not planted where it fell: it is kept, as the shooting star's)
+            if (!memory.seeds.length) state.planted = true;      // (it is not planted where it fell: it is kept, as the shooting star's; one he was already waiting for is still born)
             visit?.secret('butterfly_seed');
             learn('butterflySeed');
             const from = { x: sidCrown.x, y: sidCrown.y }, feet = toScreen(state.x, state.d - 60);
@@ -905,7 +905,7 @@ function skyGift(kind, from) {
     if (!ui.sitting || ui.guide || portal.card != null || gone || giftedThisSitting()) return;
     state.skyGiven = state.starGiven = state.dayGiven = true;
     if (Math.random() < 0.5 && giveFragment()) { visit?.secret(`${kind}_fragment`); return; }
-    state.planted = true;          // (it is not planted where it fell: it is kept, as the shooting star's)
+    if (!memory.seeds.length) state.planted = true;      // (it is not planted where it fell: it is kept, as the shooting star's; one he was already waiting for is still born)
     visit?.secret(`${kind}_seed`);
     const feet = toScreen(state.x, state.d - 60);
     fly(from, feet, STAR_LIGHT, () => { burstAt(feet, `rgb(${STAR_LIGHT.join(',')})`); addSeed(STAR_SEED, feet, STAR_LIGHT); }, 1500);
@@ -914,7 +914,7 @@ function skyGift(kind, from) {
 function starFell() {
     if (!ui.sitting || ui.guide || state.starGiven || state.lookUp || state.skyGiven || world.night() < 0.5 || portal.card != null) return;
     state.starGiven = true;
-    state.planted = true;          // (it is not planted where it fell: it is kept, to be planted wherever he chooses)
+    if (!memory.seeds.length) state.planted = true;      // (it is not planted where it fell: it is kept, to be planted wherever he chooses; one he was already waiting for is still born)
     visit?.secret('star_seed');
     learn('starSeed');
     setTimeout(() => {
@@ -979,7 +979,7 @@ function buttonMiddle() {
 function addSeed(card, from, light) {
     memory.seeds.push(card); saveMemory(memory); play('gather');
     fly(from, buttonMiddle(), light ?? world.seedLight(card), () => {
-        showSeeds();
+        showSeeds(!!state.sowing);
         if (seedWaiting) visit?.firstSeed('picked');
         seedWaiting = false;
         if (!firstSeedCalled && !memory.learned.planted) { firstSeedCalled = true; callButton(); tell('seed', 300); }
