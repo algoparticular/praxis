@@ -645,7 +645,7 @@ function nightSecrets(dt, seated) {
     const dark = world.night();
     const starry = seated && dark > 0.6 && portal.card == null && !ui.guide;
     const before = state.starT ?? 0;
-    state.starT = starry ? before + dt : 0;
+    state.starT = !starry ? 0 : seedPending() ? Math.min(before + dt, CONSTELLATION_AFTER - FIGURE_REST) : before + dt;
     // (once a sitting, a while into it: whether the sky shows its figure this time)
     if (starry && before <= CONSTELLATION_AFTER && state.starT > CONSTELLATION_AFTER && !figureShown && !state.lookUp && !giftedThisSitting() && inHours(CONSTELLATION_HOURS) && Math.random() < CONSTELLATION_ODDS) {
         figureShown = true; state.lookUp = true; state.lookBy = 'stars';
@@ -827,7 +827,7 @@ function daySecrets(dt, seated) {
     const bright = 1 - world.night();
     const sunny = seated && bright > 0.6 && portal.card == null && !ui.guide;
     const before = state.dayT ?? 0;
-    state.dayT = sunny ? before + dt : 0;
+    state.dayT = !sunny ? 0 : seedPending() ? Math.min(before + dt, CONSTELLATION_AFTER - FIGURE_REST) : before + dt;
     // the clouds' figure: once a visit, a while into a sitting
     if (sunny && before <= CONSTELLATION_AFTER && state.dayT > CONSTELLATION_AFTER && !cloudShown && !state.lookUp && !giftedThisSitting() && inHours(CLOUD_HOURS) && Math.random() < CONSTELLATION_ODDS) {
         cloudShown = true; state.lookUp = true; state.lookBy = 'clouds';
@@ -1269,7 +1269,7 @@ const STILLNESS = 0.05;                       // the world's pace while he medit
 const picture = (src) => (typeof Image !== 'undefined' ? Object.assign(new Image(), { src: assetUrl(src) }) : null);
 // What the world remembers on this phone (worldMemory.js): the visits, the seeds he carries and what he has planted.
 // A seed he walks over is picked up (counted on the seed button); sitting in lotus away from the places, after a moment
-// (PLANT_AFTER, a few breaths) he plants the first he found in front of him, one each time he sits: it does not go straight there. It
+// (plantAfter, a breath more in each world) he plants the first he found in front of him, one each time he sits: it does not go straight there. It
 // flies out of the button to his heart (fly(), SOW.fly), goes down through him as a light only (SOW.through), on under
 // the ground to where it is planted, a glow under the earth (SOW.under; drawSowing), and is born out of the ground
 // there with its burst (burstAt, world.plant). What he planted grows a step each time he comes back to it (onGrow)
@@ -1306,9 +1306,17 @@ const FIRST_MARK = { x: START_X + 300, d: 850 };     // (the first mark of the s
                                                      // not nearer: Paciencia's boat stands there when it comes first)
 // (after a few of his breaths, not at once: calm comes first and the planting comes of staying; meanwhile the seed shows in
 // the button, its glow growing in its own light with his breath (`--ready`), and getting up before it leaves keeps it)
-// (the very first is born some 4 s after sitting, so whoever does not know what a seed is for sees it: PLANT_FIRST)
-const PLANT_AFTER = 9, PLANT_FIRST = 1.9;
-const plantAfter = () => (memory.learned.planted ? PLANT_AFTER : PLANT_FIRST);
+// How long depends on the world, a breath of his (six beats, 6 s) more in each going up the scale: in Do (Hogar) it is born
+// almost at once, some 5 s after sitting, and in Si (Vipassana) after some 41 s, so the worlds teach to stay a little
+// longer each. The very first is born as in Do wherever it is planted, so whoever does not know what a seed is for sees it.
+// PLANT_AFTER is the moment by a plant of his (tending it), the same in every world
+const PLANT_AFTER = 9, PLANT_FIRST = 1.9, PLANT_BREATH = 6;
+const plantAfter = () => PLANT_FIRST + (memory.learned.planted ? PLANT_BREATH * Math.max(0, OCTAVE_WORLDS.indexOf(world.zoneCard())) : 0);
+// (sitting, a seed still to be born: the sky's figures and the three lights wait for it, so the camera does not look up
+// and miss it)
+const seedPending = () => ui.sitting && !ui.guide && !state.planted && !state.tending && memory.seeds.length > 0
+    && !world.placeCard(state.x, state.d) && world.speakerNear(state.x, state.d, TREE_SIT)?.who !== 'spora';
+const FIGURE_REST = 3;                     // (s between the seed being born and the sky's figure)
 // Carrying seeds and never having planted one, the button calls again every SEED_CALL s while he is up, away from the places
 const SEED_CALL = 20;
 let seedCallT = 0;
@@ -2004,7 +2012,7 @@ function update(dt, now) {
     const byTree = seated && card == null && world.speakerNear(state.x, state.d, TREE_SIT)?.who === 'spora';
     const atTree = byTree && !ui.guide && octaveDue() && underSpora();
     // away from the places, with seeds, he plants one in front of him (once each time he sits)
-    // (the seed leaves the button SOW.fly s before PLANT_AFTER and flies to his heart; then, as a light, through him and
+    // (the seed leaves the button SOW.fly s before plantAfter() and flies to his heart; then, as a light, through him and
     // under the ground to where it is born)
     if (!ui.sitting) {
         if (state.sowing && !state.planted) showSeeds();   // (he got up before it was born: it stays his)
@@ -2158,7 +2166,7 @@ function update(dt, now) {
         if (g.t >= g.total) endGuide(true);
     }
     // (sitting a while without one, the three lights are offered once, for a moment)
-    if (meditating && !ui.guide && !peeked && !memory.learned.guided && state.sitT > GUIDE_PEEK && samas.phase === 'off') {
+    if (meditating && !ui.guide && !peeked && !memory.learned.guided && state.sitT > GUIDE_PEEK && !seedPending() && samas.phase === 'off') {
         peeked = true; ui.choose = true; ui.peek = true;      // (offered, the world is not dimmed)
         peekTimer = setTimeout(() => { if (ui.peek) ui.choose = false; }, 4500);
     }

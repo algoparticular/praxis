@@ -15,7 +15,7 @@
     import MAZE_RUN from '../data/mazeRun.json';
 
     // The landing is one night: the first time, a particle of light opens into it (LandingIntro); then the sky with its
-    // stars, Sid on his rug in the middle of it, and under him the ways into the oracle (a card out of the full deck or, smaller, of The Nine),
+    // stars, Sid on his rug in the middle of it, and under him the ways into the oracle (the spiral, a card out of the full deck; or, smaller, The Nine),
     // each drawn in the sky as a constellation when looked at. Under the night, the dawn, with
     // the way into Sid's world (Algo Particular's truth went down to the footer, December 2026).
 
@@ -27,14 +27,12 @@
     };
 
     // Into Sid's world: a light runs along the labyrinth's line from its entrance (scripts/make-maze-run.mjs,
-    // mazeRun.json: its first stroke to the T, then its three branches, which reach their ends together), a particle of
-    // light gathers at its middle as they arrive, then it rises and goes, and the world opens
+    // mazeRun.json: its first stroke to the T, then its three branches, which reach their ends together; only
+    // the light, no dots at its tips), then it rises and goes, and the world opens
     const going = ref(false);
     const away = ref(false);
     const runs = ref([]);
-    const heads = ref([]);
-    const core = ref(null);
-    const TO_T = 800, BRANCHES = 480, GATHER = 260, RISE = 700;
+    const TO_T = 800, BRANCHES = 480, REST = 200, RISE = 700;
     const enterWorld = () => {
         if (going.value) return;
         if (reducedMotion) return handleNavigate('/sid');
@@ -52,19 +50,12 @@
                 runs.value[i]?.setAttribute('stroke-dasharray', `${lit.toFixed(2)} ${(lengths[i] + 1).toFixed(2)}`);
                 // (hidden until it starts: a dash of no length with a round cap is still a dot)
                 runs.value[i]?.setAttribute('visibility', lit > 0.05 ? 'visible' : 'hidden');
-                const head = heads.value[i];
-                if (!head) return;
-                const on = t > 0 && t < 1;
-                head.setAttribute('opacity', on ? '1' : '0');
-                if (on) { const p = runs.value[i].getPointAtLength(lit); head.setAttribute('cx', p.x.toFixed(2)); head.setAttribute('cy', p.y.toFixed(2)); }
             });
-            const g = Math.max(0, Math.min(1, (ms - TO_T - BRANCHES * 0.6) / GATHER));
-            core.value?.setAttribute('r', (1.8 * Math.sin(Math.PI * 0.5 * g)).toFixed(2));
-            if (ms < TO_T + BRANCHES + GATHER) requestAnimationFrame(step);
+            if (ms < TO_T + BRANCHES + REST) requestAnimationFrame(step);
             else away.value = true;
         };
         requestAnimationFrame(step);
-        setTimeout(() => handleNavigate('/sid'), TO_T + BRANCHES + GATHER + RISE);
+        setTimeout(() => handleNavigate('/sid'), TO_T + BRANCHES + REST + RISE);
     };
 
     // The way in, the first time (or with ?intro); Sid's entrance waits for the sky to be born
@@ -196,8 +187,6 @@
                         <g class="run">
                             <path v-for="(run, i) in MAZE_RUN" :key="i" :ref="(el) => (runs[i] = el)" :d="run.d" stroke-dasharray="0 999" visibility="hidden" />
                         </g>
-                        <circle v-for="(run, i) in MAZE_RUN" :key="'h' + i" :ref="(el) => (heads[i] = el)" class="head" r="1.3" opacity="0" />
-                        <circle ref="core" class="core" cx="20" cy="20.75" r="0" />
                     </svg>
                     <span class="ring"></span><span class="ring two"></span>
                 </a>
@@ -332,11 +321,15 @@
     .landing {
         --icon-size: 72px;
         --icon-line: 2.5px;
+        /* The labyrinth's line, the same 2.5 px, in the units of its drawing (40 across). Not with vector-effect: with it
+           the dashes are measured in px of the screen and the light, drawn on as a dash, ran in loose pieces */
+        --maze-line: 1.39;
     }
 
     @media screen and (min-width: 769px) {
         .landing {
             --icon-size: 92px;
+            --maze-line: 1.09;
         }
     }
 
@@ -401,37 +394,24 @@
     #uno .world .maze path {
         fill: none;
         stroke: #F7F8F1;
-        stroke-width: var(--icon-line);
+        stroke-width: var(--maze-line);
         stroke-linecap: round;
         stroke-linejoin: round;
-        vector-effect: non-scaling-stroke;
     }
 
-    #uno .world .core {
-        fill: #FFF6C0;
-        filter: drop-shadow(0 0 3px #FFF6C0);
-    }
-
-    /* The light that runs along its line (the script draws it on, `enterWorld`), with a brighter head where it is */
+    /* The light that runs along its line (the script draws it on, `enterWorld`) */
     #uno .world .run path {
         fill: none;
         stroke: #FFF6C0;
-        stroke-width: var(--icon-line);
+        stroke-width: var(--maze-line);
         stroke-linecap: round;
         stroke-linejoin: round;
-        vector-effect: non-scaling-stroke;
-        filter: drop-shadow(0 0 1.2px #FFF6C0);
-    }
-
-    #uno .world .head {
-        fill: #FFFFFF;
-        filter: drop-shadow(0 0 2px #FFF6C0) drop-shadow(0 0 4px rgba(255, 246, 192, 0.8));
     }
 
     /* Touched, it glows while the light runs; then it rises away */
     #uno .world.going {
         pointer-events: none;
-        filter: drop-shadow(0 0 8px rgba(255, 246, 192, 0.55));
+        filter: drop-shadow(0 0 7px rgba(255, 246, 192, 0.85));
         transform: scale(1.12);
     }
 
