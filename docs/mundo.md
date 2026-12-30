@@ -38,7 +38,7 @@ Siete zonas, una por carta. Cada una cambia todo: la tinta, el cielo de día y d
 En el medio de cada zona hay un lugar armado con las capas de su carta y sus personajes, que están quietos en tinta y, cuando llega Sid, se colorean y se animan cada uno a su manera, lo miran y saltan. Al alejarse vuelven a la tinta.
 
 ### Las cartas en los lugares
-Sentado en loto en un lugar, la cámara se acerca a Sid y se abre la carta de esa zona, con su escena y su lectura, como en su página. El laberinto (o Escape) vuelve al mundo. Si se completó el juego, Sid vuelve con el rulito y la afirmación escrita a mano, y gana una semilla de esa carta (una por lugar por visita; el rulito y la afirmación, siempre). Sin WebGL, meditar ahí hace nacer el rulito.
+Sentado en loto en un lugar, la cámara se acerca a Sid y se abre la escena de la carta de esa zona, sola, con su juego: una pantalla que no se desliza, sin la lectura debajo (desde el 30/12/2026: en la prueba del 29 con una persona, leyó todo el texto y se fue sin ver que había un juego). La lectura sigue en la página de la carta, desde el oráculo y "Las cartas". El laberinto (o Escape) vuelve al mundo. Si se completó el juego, Sid vuelve con el rulito y la afirmación escrita a mano, y gana una semilla de esa carta (una por lugar por visita; el rulito y la afirmación, siempre). Sin WebGL, meditar ahí hace nacer el rulito.
 
 ### El jardín y el Herbario
 - **De dónde salen:** la mayoría se ganan en los lugares; unas pocas están en el suelo; de vez en cuando pasa con el viento una espora de luz que se atrapa caminando debajo; y sentado de noche, una estrella fugaz cercana deja una semilla de luz, de ninguna carta.

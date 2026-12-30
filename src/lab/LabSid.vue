@@ -1024,9 +1024,9 @@ const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).
 // A door to the card, at every place (her tree, Metta's nest, Upekkha's pond, Celebración's fire, Paciencia's boat,
 // Gratitud's house, Transformación's seed): sitting in lotus at its place, after PORTAL_AFTER s (230 ms, once his
 // legs are crossed) the world zooms in on him at his place (`zoom`, the world's canvases scaled about him) while it
-// gives way to the card itself, as its page shows it (CardTemplate.vue: its scene and, below, its reading), over the world (the
-// lab stays where it was, paused, under it). Its game is played there as on the card's page; nothing takes him back by
-// itself (the reading is there to be read): the labyrinth in the header's corner (`hasWorld`, where a card's page has
+// gives way to the card's scene, alone (CardTemplate.vue with `sceneOnly`: one screen that does not scroll, without the
+// reading of its page, which took the place of the game: tried with a person, 29/12/2026), over the world (the lab stays
+// where it was, paused, under it). Its game is played there as on the card's page; nothing takes him back by itself: the labyrinth in the header's corner (`hasWorld`, where a card's page has
 // the deck) or Escape goes back into the world, where he is still sitting, and if its rulito was born (the scene's
 // `rulito` event) it comes back with him, whole, over his head, with the card's affirmation. Without WebGL the scene
 // would be flat (no game), so there the place keeps its own rulito.
@@ -2991,10 +2991,10 @@ onBeforeUnmount(() => {
             <span v-if="ui.seeds" :key="ui.seedPop" class="count">{{ ui.seeds }}</span>
         </button>
     </div>
-    <!-- the card of the place where he meditates (openPortal), as its own page shows it -->
+    <!-- the card of the place where he meditates (openPortal): only its scene, with its game -->
     <Transition name="portal">
         <div v-if="portal.card != null" class="portal content cardPage">
-            <CardTemplate :id="String(portal.card)" entry="lab" play @rulito="portalWon" />
+            <CardTemplate :id="String(portal.card)" entry="lab" play sceneOnly @rulito="portalWon" />
         </div>
     </Transition>
     </div>
@@ -3218,10 +3218,12 @@ canvas {
     filter: drop-shadow(0 0 3px rgba(255, 240, 200, 0.9));
 }
 .portal {
-    position: relative;
+    position: fixed;
+    inset: 0;
     z-index: 10;                  /* (over the world, under the app's header: z-index 11) */
     height: auto;
-    min-height: 100vh;
+    min-height: 0;
+    overflow: hidden;
 }
 .portal-enter-active { transition: opacity 0.9s ease-in-out; }
 .portal-leave-active { transition: opacity 1.4s ease-in-out; }
