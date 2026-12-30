@@ -1306,11 +1306,11 @@ const FIRST_MARK = { x: START_X + 300, d: 850 };     // (the first mark of the s
                                                      // not nearer: Paciencia's boat stands there when it comes first)
 // (after a few of his breaths, not at once: calm comes first and the planting comes of staying; meanwhile the seed shows in
 // the button, its glow growing in its own light with his breath (`--ready`), and getting up before it leaves keeps it)
-// How long depends on the world, a breath of his (six beats, 6 s) more in each going up the scale: in Do (Hogar) it is born
-// almost at once, some 5 s after sitting, and in Si (Vipassana) after some 41 s, so the worlds teach to stay a little
+// How long depends on the world, in whole breaths of his (six beats, 6 s): one in Do (Hogar), 6 s from sitting to its
+// birth (PLANT_FIRST and the 3.3 s of sitting down and of its way under the ground), up to seven in Si (Vipassana), 42 s, so the worlds teach to stay a little
 // longer each. The very first is born as in Do wherever it is planted, so whoever does not know what a seed is for sees it.
 // PLANT_AFTER is the moment by a plant of his (tending it), the same in every world
-const PLANT_AFTER = 9, PLANT_FIRST = 1.9, PLANT_BREATH = 6;
+const PLANT_AFTER = 9, PLANT_FIRST = 2.7, PLANT_BREATH = 6;
 const plantAfter = () => PLANT_FIRST + (memory.learned.planted ? PLANT_BREATH * Math.max(0, OCTAVE_WORLDS.indexOf(world.zoneCard())) : 0);
 // (sitting, a seed still to be born: the sky's figures and the three lights wait for it, so the camera does not look up
 // and miss it)
