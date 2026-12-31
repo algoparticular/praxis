@@ -1002,7 +1002,7 @@ function addSeed(card, from, light) {
         if (!firstSeedCalled && !memory.learned.planted) { firstSeedCalled = true; callButton(); tell('seed', 300); }
     });
 }
-// The seeds he carries, drawn under the button, along its rim, the next to be planted on the left (each in its card's light), so they are seen as seeds: a number on
+// The seeds he carries, drawn round the button's rim, over it, the next to be planted on the left (each in its card's light), so they are seen as seeds: a number on
 // it was taken for a coin's (tried with a person, 29/12/2026). `leaving`: without the first, on its way to the ground
 const SEEDS_SHOWN = 7;
 function showSeeds(leaving = false) {
@@ -1010,7 +1010,7 @@ function showSeeds(leaving = false) {
     ui.seeds = carried.length;
     ui.row = carried.slice(0, SEEDS_SHOWN).map((card, i, all) => ({
         svg: seedSvg({ germ: `rgb(${world.seedLight(card).map(Math.round).join(',')})` }),
-        turn: `${180 - (i - (all.length - 1) / 2) * 24}deg`,
+        turn: `${(i - (all.length - 1) / 2) * 24}deg`,
     }));
 }
 const seedFound = ({ card, x, d, light, up = 90 }) => addSeed(card, toScreen(x, d, up), light);
@@ -2791,29 +2791,38 @@ function drawWisdom(c) {
 // The seed he plants, once it is in him (in px of the screen): only its light, going down through him from his heart
 // to the ground (his body lit softly round it), and under the ground a glow running to where it is born
 const sowAt = { heart: { x: 0, y: 0 }, base: { x: 0, y: 0 }, size: 1 };
-// Where the seed is going to be born, in front of him: from the moment he sits a ring of dots on the ground fills one by
-// one, over a light that grows, in the seed's own colour, so whoever sits sees that something is coming and stays
-const BED = 26;
+// Where the seed is going to be born, on the ground in front of him: from the moment he sits something is seen happening
+// there, a light that grows and a little galaxy of particles gathering over it (SeedBed.vue; `bed`, followed here each
+// frame), fuller and brighter with the seconds, so whoever sits sees that something is coming and stays. Without WebGL
+// or with reduced motion, a plain ring that closes instead of the particles
+const SeedBed = defineAsyncComponent(() => import('./SeedBed.vue'));
+const bed = reactive({ on: false }), BED_BURST = 1.4;
+const bedNow = { x: 0, y: 0, size: 1, ready: 0, close: 0, born: false, breath: 0, light: [255, 244, 214], place: null, until: 0 };
+const bedAt = () => bedNow;
 function drawBed(c) {
-    const s = state.sowing, grown = s ? 1 : state.ready;
-    if (grown <= 0.01 || !(s || memory.seeds.length)) return;
-    const at = toScreen(s?.x ?? state.x, s?.d ?? state.d - 110), rgb = (s?.light ?? world.seedLight(memory.seeds[0])).map(Math.round).join(',');
-    const r = 104 * sowAt.size, going = s ? Math.max(0, Math.min(1, (SOW.fly + SOW.through + SOW.under - s.t) / 0.4)) : 1;
+    const s = state.sowing, ready = s ? 1 : state.ready, now = performance.now() / 1000, B = bedNow;
+    const waiting = ready > 0.01 && !!(s || (ui.sitting && memory.seeds.length));
+    if (waiting && !B.born) {
+        const under = s ? SOW.fly + SOW.through + SOW.under - s.t : 9;
+        Object.assign(B, { ready, close: Math.max(0, Math.min(1, 1 - under / SOW.under)), place: { x: s?.x ?? state.x, d: s?.d ?? state.d - 110 }, light: s?.light ?? world.seedLight(memory.seeds[0]) });
+        B.sown = !!s;
+    } else if (B.born) { if (now > B.until) { B.born = false; B.place = null; } }
+    else if (B.sown && state.planted) Object.assign(B, { born: true, sown: false, until: now + BED_BURST });      // (it has just come up)
+    else { B.ready = state.ready; B.sown = false; if (ready <= 0.01) B.place = null; }
+    if (bed.on !== !!B.place) bed.on = !!B.place;
+    if (!B.place) return;
+    const at = toScreen(B.place.x, B.place.d), turn = turnOf(pulse.beats, 6), full = Math.PI * 2, r = 175 * sowAt.size;
+    B.x = at.x; B.y = at.y; B.size = sowAt.size; B.breath = turn;
+    const a = (B.born ? Math.max(0, (B.until - now) / BED_BURST) : 0.2 + 0.8 * B.ready) * Math.min(1, B.ready * 8) * (0.85 + 0.15 * Math.sin(turn)), rgb = B.light.map(Math.round).join(',');
     c.save();
     c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-    c.translate(at.x, at.y); c.scale(1, 0.34);
-    const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
-    g.addColorStop(0, `rgba(255,250,228,${0.75 * grown * going})`); g.addColorStop(0.45, `rgba(${rgb},${0.45 * grown * going})`); g.addColorStop(1, `rgba(${rgb},0)`);
-    c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill();
-    c.restore();
-    c.save();
-    c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-    for (let n = 0; n < BED; n++) {
-        const a = -Math.PI / 2 + (n / BED) * Math.PI * 2, lit = n / BED < grown;
-        c.globalAlpha = going * (lit ? 1 : 0.35) * Math.min(1, grown * 8);
-        c.fillStyle = '#FFFBEA'; c.strokeStyle = INK; c.lineWidth = 1;
-        c.beginPath(); c.arc(at.x + Math.cos(a) * r, at.y + Math.sin(a) * r * 0.34, (lit ? 3.4 : 2) * Math.max(0.75, sowAt.size), 0, Math.PI * 2);
-        c.fill(); if (lit) c.stroke();
+    c.translate(at.x, at.y); c.scale(1, 0.36);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, r * 1.5);
+    g.addColorStop(0, `rgba(255,250,228,${0.8 * a})`); g.addColorStop(0.4, `rgba(${rgb},${0.5 * a})`); g.addColorStop(1, `rgba(${rgb},0)`);
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, r * 1.5, 0, full); c.fill();
+    if ((still || !webgl) && !B.born) {
+        c.lineWidth = 5; c.lineCap = 'round';
+        for (const [to, colour] of [[1, 'rgba(255,251,234,0.35)'], [B.ready, '#FFFBEA']]) { c.strokeStyle = colour; c.beginPath(); c.arc(0, 0, r, -Math.PI / 2, -Math.PI / 2 + to * full); c.stroke(); }
     }
     c.restore();
 }
@@ -2919,6 +2928,7 @@ onBeforeUnmount(() => {
         <!-- the rulito draws itself on its own canvas, which this scene lays over his head -->
         <Rulito ref="rulito" class="offstage" :color="rulitoColour" :colors="rulitoColours" />
         <canvas ref="canvas" :style="zoomStyle" @pointermove="onMove" @pointerdown="onDown" @pointerup="onUp" @pointercancel="onUp"></canvas>
+        <SeedBed v-if="bed.on && webgl && !still" :at="bedAt" />
         <!-- a being met, as the overture told it: its atom over it, opening into the being in dots -->
         <BeingBloom v-if="met.being" :being="met.being" :at="met.at" @done="beingFormed" />
         <!-- the chord of the place where he sits, forming over him before its card opens (on trial at two places) -->
@@ -2956,7 +2966,7 @@ onBeforeUnmount(() => {
             <div v-if="ui.choose && !ui.peek" class="veil" @pointerdown.stop="ui.choose = false"></div>
         </Transition>
         <Transition name="choose">
-            <div v-if="ui.choose" class="choose" :class="{ light: teaching.light, offered: ui.peek }" role="menu">
+            <div v-if="ui.choose" class="choose" :class="{ light: teaching.light, offered: ui.peek, above: ui.seeds }" role="menu">
                 <button v-for="m in GUIDE_MINUTES" :key="m" class="minutes" :class="{ hover: ui.hover === m }" role="menuitem" :data-minutes="m" @click="meditate(m)">
                     <span class="dot" aria-hidden="true"></span>{{ m }} min
                 </button>
@@ -3211,6 +3221,8 @@ canvas {
     /* (it grows out of the seed: from the middle of the button, under it) */
     transform-origin: 50% calc(100% + 58px);
 }
+/* (clear of the seeds he carries, over the button's rim) */
+.choose.above { bottom: calc(154px + env(safe-area-inset-bottom, 0px)); }
 .choose.light { background-color: rgba(28, 44, 66, 0.4); }
 .minutes {
     /* the light above, the minutes under it */
