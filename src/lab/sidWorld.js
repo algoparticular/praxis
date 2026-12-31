@@ -1346,7 +1346,11 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     }
     let sidAt = { x: 0, d: 0 };             // (where Sid is, for whoever looks at him)
     let dayCheck = 60;                      // (s to the next count of the days the garden has grown by)
+    // (`sid.air`: his breath in a meditation, how much of it is on and how open what is `dist` away from him is, 0..1)
+    let air = null;
+    const airAt = { x: 0, d: 0 };
     function update(dt, sid) {
+        air = sid.air ?? null; airAt.x = sid.x; airAt.d = sid.d;
         sidAt = sid;
         // (sid.pace: how fast the world's time goes; while he meditates it all but stops: the wind, the clouds; only the
         // colour keeps spreading out of him. The sun and the day go on as the person's own: `clockNow`)
@@ -1835,6 +1839,12 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             }
             // (what floats over the ground at its own depth, as Sacca's little clouds: high up, drifting slowly to and fro)
             if (item.high) c.translate(60 * Math.sin(time * 0.05 + item.x * 0.001), -item.high + 10 * Math.sin(time * 0.4 + item.x * 0.003));
+            // (a meditation: it opens with his breath in and closes with his breath out, a little later the farther it is)
+            if (item.sway && air?.on > 0.01) {
+                const dx = item.x - airAt.x, open = (air.of(Math.hypot(dx, (item.d - airAt.d) * 1.6)) * 2 - 1) * air.on;
+                lean += Math.sign(dx) * 0.05 * open;
+                c.scale(1 + 0.09 * open, 1 + 0.07 * open);
+            }
             c.rotate(lean); c.scale(item.flip * (item.squash ?? 1), 1);
             // what grows out of it (the big fern's sprouts), behind its fronds, from where she drew it, bending a little more
             // (each round the foot of its stem, the second the other way and a little out of step)
@@ -2815,7 +2825,15 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         dancing.set(key, { at: performance.now(), long: true });
         return 'dance';
     }
+    // A step grown, if it has any left to grow (what a meditation stayed to its end gives, guideGives)
+    function growStep(key) {
+        const g = garden.find((q) => q.key === key);
+        if (!g || grownOf(g, g.steps + 1) <= grownOf(g)) { singPlant(key); return false; }
+        growing.set(key, { from: grownOf(g), at: performance.now() });
+        g.steps += 1;
+        return true;
+    }
     // (seedLight: the light of a card's seeds, for the page to fly one from the button to where it is planted)
     const seedLight = (card) => { if (card === STAR_SEED) return STAR_LIGHT; const z = ZONES.find((q) => q.card === card); return z ? colourOf([{ z, w: 1 }], 'bead', 0.5).light : [255, 244, 214]; };
-    return { order: () => zoneOrder.map((z) => z.card), update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, samasNear, speakerNear, sadNear, wakeSad, drive, hopSamas, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, skyLight: () => skyLight, hour: () => { const n = new Date(Date.now() + HOUR_OFFSET); return n.getHours() + n.getMinutes() / 60; }, setClock: (v) => { held = v == null ? null : ((v % 1) + 1) % 1; clock = clockNow(); } };
+    return { order: () => zoneOrder.map((z) => z.card), update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, samasNear, speakerNear, sadNear, wakeSad, drive, hopSamas, growStep, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, skyLight: () => skyLight, hour: () => { const n = new Date(Date.now() + HOUR_OFFSET); return n.getHours() + n.getMinutes() / 60; }, setClock: (v) => { held = v == null ? null : ((v % 1) + 1) % 1; clock = clockNow(); } };
 }

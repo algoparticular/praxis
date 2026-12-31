@@ -585,7 +585,7 @@ function seedClick() {
     seedPressed();
 }
 function meditate(minutes) {
-    ui.choose = false; clearTimeout(peekTimer);
+    ui.choose = false; peeked = true; clearTimeout(peekTimer);      // (not offered again in this visit)
     if (teaching.story) teaching.on = false;      // (the words that offered it go: it is silence now)
     learn('guided');
     if (!ui.sitting) sit(true, minutes);
@@ -600,6 +600,48 @@ function endGuide(done) {
     if (done) play('bowl');
     ui.guide = null;
     setHush(false);
+    if (done && ui.sitting) { hold(1900); onStage(guideGives, 5200, () => ui.sitting); }
+}
+// While it lasts the world breathes with him (31 December 2026: nothing changed on the screen but the line of the time, a
+// clock to look at instead of a breath to follow): the camera comes slowly nearer (`near` in zoomStyle), he breathes
+// deeper, with the breath in it all grows light and the plants open, and with the breath out it grows dark round him and
+// they close, those farther from him a little later (`air` in sidWorld.js; drawAir). `state.inward`: how much of it is on
+const GUIDE_NEAR = 1.3, GUIDE_NEAR_MS = 12000, GUIDE_AIR_SPEED = 900;
+const air = { on: 0, of: (dist) => breathAt(Math.max(0, state.guideT - dist / GUIDE_AIR_SPEED)) };
+function drawAir(c) {
+    const on = state.inward;
+    if (on < 0.01) return;
+    const b = breathAt(state.guideT), { x, y } = sowAt.heart, far = Math.hypot(view.w, view.h) * 0.75, dark = (0.14 + 0.5 * (1 - b)) * on;
+    c.save();
+    c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    const g = c.createRadialGradient(x, y, view.w * 0.16, x, y, far);
+    g.addColorStop(0, 'rgba(14,30,48,0)'); g.addColorStop(0.45, `rgba(14,30,48,${dark * 0.6})`); g.addColorStop(1, `rgba(14,30,48,${dark})`);
+    c.fillStyle = g; c.fillRect(0, 0, view.w, view.h);
+    // (his light, soft and with no edge)
+    const r = view.w * (0.35 + 0.35 * b), a = (0.06 + 0.3 * b) * on, l = c.createRadialGradient(x, y, 0, x, y, r);
+    l.addColorStop(0, `rgba(255,240,200,${a})`); l.addColorStop(0.5, `rgba(255,236,190,${a * 0.4})`); l.addColorStop(1, 'rgba(255,236,190,0)');
+    c.fillStyle = l; c.fillRect(0, 0, view.w, view.h);
+    c.restore();
+}
+// Stayed to the end, it leaves something: what he planted round him grows a step (up to all it grows) and a light goes up
+// to the sky from each plant and from his heart; with no plants, only his
+const GUIDE_LIGHTS = 6;
+function guideGives() {
+    const seen = new Set(), round = world.plantsNear(state.x, state.d, GARDEN.reach)
+        .filter((p) => Math.hypot(p.x - state.x, (p.d - state.d) * 1.6) < GARDEN.reach && !seen.has(p.key) && seen.add(p.key));
+    round.forEach((p) => world.growStep(p.key));
+    if (round.length) saveMemory(memory);
+    play('star');
+    const up = (from, light, wait) => setTimeout(() => {
+        if (gone) return;
+        const to = { x: Math.max(24, Math.min(view.w - 24, from.x + (Math.random() - 0.5) * 60)), y: 84 + Math.random() * 50 };
+        fly(from, to, light, () => burstAt(to, `rgb(${light.map(Math.round).join(',')})`), 2600, false, 'light');
+    }, wait);
+    up({ ...sowAt.heart }, STAR_LIGHT, 0);
+    round.slice(0, GUIDE_LIGHTS).forEach((p, i) => {
+        const from = toScreen(p.x, p.d, p.h);
+        if (from.x > 0 && from.x < view.w && from.y < view.h) up(from, world.seedLight(p.card), 350 + i * 220);
+    });
 }
 const breathAt = (t) => {
     const u = t % (BREATH_IN + BREATH_OUT), e = (k) => 0.5 - 0.5 * Math.cos(Math.PI * k);
@@ -990,7 +1032,7 @@ function fly(from, to, rgb, done, ms = 900, burst = false, how = '') {
     const falls = how === 'falls' || how === 'light';
     let trailAt = 0;
     el.style.setProperty('--seed', colour);
-    el.innerHTML = seedSvg({ fill: FILL, germ: colour, line: INK });
+    if (how !== 'light') el.innerHTML = seedSvg({ fill: FILL, germ: colour, line: INK });
     root.appendChild(el);
     const lift = how ? 0 : Math.min(180, 60 + Math.hypot(to.x - from.x, to.y - from.y) * 0.3);
     const mid = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - lift };
@@ -1115,10 +1157,12 @@ const thirdEye = { x: 0, y: 0 }, THIRD_EYE = 150;
 // and brings him to the middle: `k`, `dx`, `dy`, `ms`, `curve`)
 const ZOOM_IN = 'cubic-bezier(0.55, 0, 0.75, 0.2)';
 const zoom = reactive({ on: false, x: 0, y: 0, k: PORTAL_ZOOM, dx: 0, dy: 0, ms: PORTAL_FADE, curve: ZOOM_IN });
+// (in a meditation the camera comes nearer to him, about where he is on the screen; zoom.x and zoom.y, set as it starts)
+const near = computed(() => !!ui.guide?.started && !still);
 const zoomStyle = computed(() => ({
     transformOrigin: `${zoom.x}px ${zoom.y}px`,
-    transform: zoom.on ? `translate(${zoom.dx}px, ${zoom.dy}px) scale(${zoom.k})` : 'none',
-    transition: `transform ${zoom.on ? zoom.ms : 1400}ms ${zoom.on ? zoom.curve : 'ease-out'}`,
+    transform: zoom.on ? `translate(${zoom.dx}px, ${zoom.dy}px) scale(${zoom.k})` : near.value ? `scale(${GUIDE_NEAR})` : 'none',
+    transition: `transform ${zoom.on ? zoom.ms : near.value ? GUIDE_NEAR_MS : 1400}ms ${zoom.on ? zoom.curve : near.value ? 'cubic-bezier(0.4, 0, 0.3, 1)' : 'ease-out'}`,
 }));
 const zoomInto = (more = {}) => Object.assign(zoom, { on: true, x: sidOnScreen.x, y: sidOnScreen.y, k: PORTAL_ZOOM, dx: 0, dy: 0, ms: PORTAL_FADE, curve: ZOOM_IN }, more);
 const webgl = hasWebGL();
@@ -1474,7 +1518,7 @@ const state = {
     guide: null,                   // a finger held down, guiding him ({ id, screen, t })
     mark: null,                    // where he was sent, on the floor ({ x, d, t }): a ring of dots there, fading
     action: null,                  // { name, t, dur, ... }
-    breath: 0, blink: 0, nextBlink: 2, ready: 0, split: null,
+    breath: 0, inward: 0, guideT: 0, blink: 0, nextBlink: 2, ready: 0, split: null,
     pointer: null, pointerAt: 0,   // the pointer on the screen (px / k)
     glance: null, nextGlance: 3,
     feet: [null, null],            // his feet on the floor: { x, d, y } (y: lifted), each at its own depth
@@ -1850,7 +1894,8 @@ function lookAt() {
 
 function pointerTo(e) {
     const r = canvas.value.getBoundingClientRect();
-    return { x: (e.clientX - r.left) / view.k, y: (e.clientY - r.top) / view.k };
+    const near = r.width / (canvas.value.offsetWidth || r.width);           // (the camera nearer, in a meditation)
+    return { x: (e.clientX - r.left) / near / view.k, y: (e.clientY - r.top) / near / view.k };
 }
 // Where a touch sends him: on the floor, to that place (in depth too); in the air, that way, where he is in depth
 function placeOf(screen) {
@@ -2062,7 +2107,7 @@ function update(dt, now) {
     const meditating = ui.sitting && springs.drop.x > (STAND - SIT) * 0.8;
     const pulseWas = pulse.step(dt);
     state.pace += ((meditating && !playingSamas() ? STILLNESS : 1) - state.pace) * Math.min(1, dt * (meditating ? 0.9 : 1.6));
-    world.update(dt, playingSamas() ? { x: samas.x, d: samas.d, sitting: false, pace: state.pace, visitor: true } : { x: state.x, d: state.d, sitting: meditating, pace: state.pace });
+    world.update(dt, playingSamas() ? { x: samas.x, d: samas.d, sitting: false, pace: state.pace, visitor: true } : { x: state.x, d: state.d, sitting: meditating, pace: state.pace, air });
     // (how far he walked this frame, for the analytics)
     if (wasAt) visit?.moved(Math.hypot(state.x - wasAt.x, state.d - wasAt.d), lastInput);
     wasAt = { x: state.x, d: state.d };
@@ -2225,12 +2270,14 @@ function update(dt, now) {
     // the meditation chosen (meditate): it starts as he has settled in lotus, and goes by in real time
     if (ui.guide && meditating) {
         const g = ui.guide;
-        if (!g.started) { g.started = true; play('bowl'); }
+        if (!g.started) { zoom.x = sidOnScreen.x; zoom.y = sidOnScreen.y; g.started = true; play('bowl'); }
         // (a soft breath to follow, at the start of each one, with him: breathAt)
         if (g.t >= g.breaths * (BREATH_IN + BREATH_OUT)) { g.breaths += 1; play('guideBreath'); }
-        g.t += dt;
+        g.t += dt; state.guideT = g.t;
         if (g.t >= g.total) endGuide(true);
     }
+    state.inward += ((ui.guide?.started ? 1 : 0) - state.inward) * Math.min(1, dt * (ui.guide?.started ? 0.6 : 1.6));
+    air.on = still ? 0 : state.inward;
     // (sitting a while without one, the three lights are offered once, for a moment)
     offerGuide(dt, meditating);
     if (state.rul) {
@@ -2274,7 +2321,7 @@ function update(dt, now) {
 
     // Breathing (slower and deeper sitting), blinking, looking
     // (six beats a breath sitting, four up)
-    state.breath = ui.guide?.started ? (breathAt(ui.guide.t) * 2 - 1) * 1.5 : Math.sin(turnOf(pulse.beats, ui.sitting ? 6 : 4)) * (ui.sitting ? 1.3 : 1);
+    state.breath = ui.guide?.started ? (breathAt(ui.guide.t) * 2 - 1) * (1.5 + 1.5 * state.inward) : Math.sin(turnOf(pulse.beats, ui.sitting ? 6 : 4)) * (ui.sitting ? 1.3 : 1);
     state.nextBlink -= dt;
     if (state.nextBlink <= 0) { state.blink = 0.16; state.nextBlink = 2 + Math.random() * 3.5; }
     state.blink = Math.max(0, state.blink - dt);
@@ -2746,6 +2793,7 @@ function draw() {
     c.restore();
     world.draw(c, place, (d) => d <= state.d, playingSamas() ? { x: samas.x, d: samas.d } : { x: state.x, d: state.d });   // and what is in front of him (faint close to him, or to the Samas)
     drawSamasLight(c);
+    drawAir(c);
     drawWisdom(c);
     drawBed(c);
     if (state.sowing && state.sowing.t >= SOW.fly && !still) drawSowing(c, state.sowing, toScreen(state.sowing.x, state.sowing.d));
@@ -3015,7 +3063,10 @@ onBeforeUnmount(() => {
             <div v-if="ui.choose && !ui.peek" class="veil" @pointerdown.stop="ui.choose = false"></div>
         </Transition>
         <Transition name="choose">
-            <div v-if="ui.choose" class="choose" :class="{ light: teaching.light, offered: ui.peek, above: ui.seeds }" role="menu">
+            <p v-if="ui.choose" class="choose-title" :class="{ above: ui.seeds }">{{ $i18n.locale === 'en' ? 'Breathe with Sid' : 'Respirar con Sid' }}</p>
+        </Transition>
+        <Transition name="choose">
+            <div v-if="ui.choose" class="choose" :aria-label="$i18n.locale === 'en' ? 'Breathe with Sid' : 'Respirar con Sid'" :class="{ light: teaching.light, offered: ui.peek, above: ui.seeds }" role="menu">
                 <button v-for="m in GUIDE_MINUTES" :key="m" class="minutes" :class="{ hover: ui.hover === m }" role="menuitem" :data-minutes="m" @click="meditate(m)">
                     <span class="dot" aria-hidden="true"></span>{{ m }} min
                 </button>
@@ -3273,6 +3324,22 @@ canvas {
 /* (clear of the seeds he carries, over the button's rim) */
 .choose.above { bottom: calc(154px + env(safe-area-inset-bottom, 0px)); }
 .choose.light { background-color: rgba(28, 44, 66, 0.4); }
+/* what the minutes are for, written by hand over them */
+.choose-title {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(222px + env(safe-area-inset-bottom, 0px));
+    margin: 0;
+    text-align: center;
+    font-family: Caveat, cursive;
+    font-size: 30px;
+    line-height: 1.1;
+    color: #F7F8F1;
+    text-shadow: 0 0 14px rgba(20, 50, 70, 0.75), 0 0 4px rgba(20, 50, 70, 0.6);
+    pointer-events: none;
+}
+.choose-title.above { bottom: calc(232px + env(safe-area-inset-bottom, 0px)); }
 .minutes {
     /* the light above, the minutes under it */
     display: flex;
@@ -3348,11 +3415,11 @@ canvas {
 }
 .lotus .time circle {
     fill: none;
-    stroke: rgba(255, 248, 226, 0.95);
-    stroke-width: 3;
+    /* (faint: what is followed is the breath, not the clock) */
+    stroke: rgba(255, 248, 226, 0.4);
+    stroke-width: 2;
     stroke-linecap: round;
     stroke-dasharray: 1;
-    filter: drop-shadow(0 0 3px rgba(255, 240, 200, 0.9));
 }
 .portal {
     position: fixed;
@@ -3503,6 +3570,19 @@ canvas {
     pointer-events: none;
     filter: drop-shadow(0 0 8px var(--seed, #FFF4D6)) drop-shadow(0 0 3px rgba(255, 244, 214, 1));
     will-change: transform;
+}
+/* (a light with no seed: a fragment of the story falling, what a meditation leaves going up) */
+.lab .flyer.light::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 13px;
+    height: 13px;
+    margin: -6.5px;
+    border-radius: 50%;
+    background: #FFFDF4;
+    box-shadow: 0 0 10px 4px var(--seed, #FFF4D6), 0 0 26px 10px var(--seed, #FFF4D6);
 }
 .lab .flyer svg { display: block; width: 100%; height: 100%; }
 /* the little burst of particles of a seed planted, as it lands */
