@@ -229,13 +229,14 @@
         transition: color 250ms ease-out, text-shadow 250ms ease-out;
     }
 
-    .nine .name { font-size: 22px; }
+    /* (the shorter way, quieter: the text's own font, not the handwriting) */
+    .nine .name { font-family: 'Nunito', helvetica, sans-serif; font-size: 14px; letter-spacing: 0.01em; }
 
     .active .name { color: var(--accent); text-shadow: 0 0 6px var(--accent); }
 
     @media screen and (min-width: 769px) {
         .name { font-size: 34px; }
-        .nine .name { font-size: 24px; }
+        .nine .name { font-size: 15px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
