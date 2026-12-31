@@ -1882,8 +1882,10 @@ const LOOK_HORIZON = { touch: 0.6, wide: 0.52 };
 function skyHeight() {
     if (starBox.value) starBox.value.style.height = `${Math.ceil(view.top + (view.h - view.top) * (ui.touch ? LOOK_HORIZON.touch : LOOK_HORIZON.wide)) + 2}px`;
 }
+// (how far the camera has gone up, 0..1, softly)
+const lookUpBy = () => { const e = state.look ?? 0; return e * e * (3 - 2 * e); };
 function lookAt() {
-    const e = state.look ?? 0, k = e * e * (3 - 2 * e);
+    const k = lookUpBy();
     const at = view.horizon0 + ((ui.touch ? LOOK_HORIZON.touch : LOOK_HORIZON.wide) - view.horizon0) * k;
     view.floor = (state.ground * view.k - (view.top + (view.h - view.top) * at)) / view.k;
 }
@@ -2548,7 +2550,7 @@ function draw() {
     const W = view.w / view.k;
 
     // The floor, back to the horizon, and him on it at his depth (smaller and nearer the middle the farther back)
-    world.drawSky(c, { width: W, cam: state.cam, d: playingSamas() ? samas.d : state.d }, Math.max(view.top, SKY_CLEAR) / view.k, horizon());   // (the sun's way and the clouds in the sky below the strip under the clock; the sky's colour up to the top)
+    world.drawSky(c, { width: W, cam: state.cam, d: playingSamas() ? samas.d : state.d, look: lookUpBy() }, Math.max(view.top, SKY_CLEAR) / view.k, horizon());   // (the sun's way and the clouds in the sky below the strip under the clock; the sky's colour up to the top)
     drawCloudFigure(c);                                       // (the day's secret: the clouds that come together into a figure)
     // the zone's colours: his line and body, the colour under the starry night, and the header's icons cream by night
     INK = world.ink(); FILL = world.white();

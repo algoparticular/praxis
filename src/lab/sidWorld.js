@@ -185,6 +185,13 @@ const SEED_GREW = 1.6;                          // (seconds a step of growing ta
 const SEED_DAY = 24 * 3600 * 1000;
 // The sun of the world comes up and sets at these hours of the person's own day (fixed all year; see `clock` in createWorld)
 const SUN = { rise: 6.5, set: 19.5 };
+// The moon and the sun are seen bigger near the horizon, as they are to the eye, and smallest at the top of their way:
+// so many times more as they rise and set (LOW). MOON: how much bigger the moon is than its drawing in Ciclos's sky
+// (the strip of sky is low, and it got lost in it)
+const LOW = 0.45, MOON = 1.8;
+// (look, 0..1: the camera looking up. The sky is much taller then, and they with it, so this goes away as it looks up:
+// a moon that big would take the constellation's place)
+const sizeAt = (t, look, most = 1) => 1 + (most * (1 + LOW * (1 - Math.sin(Math.PI * t))) - 1) * (1 - look);
 // (`/sid?hora=22` opens the world at that hour of the day instead of the phone's, to try the night by day; it goes on from there)
 const HOUR_OFFSET = (() => {
     const h = typeof window !== 'undefined' ? Number.parseFloat(new URLSearchParams(window.location.search).get('hora')) : NaN;
@@ -2577,6 +2584,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         const along = (t, r) => ({ x: view.width * (0.06 + 0.88 * t), y: bottom + r - (bottom + r - (top + H * 0.4)) * Math.sin(Math.PI * t) });   // (high, but under the buttons)
         const sunT = clock < 0.5 ? clock / 0.5 : null, moonT = clock >= 0.5 ? (clock - 0.5) / 0.5 : null;
         const drawMoon = (t, alpha) => {
+            const scale = H / 1300 * 0.55 * sizeAt(t, view.look ?? 0, MOON);
             if (!moon?.complete || !moon.naturalWidth || alpha <= 0.01) return;
             const m = ciclos.moon, [bx, by, bw, bh] = ciclos.boxes.moon, p = along(t, m.r * scale * 1.1);
             c.globalAlpha = alpha;
@@ -2591,7 +2599,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         };
         // (where it is always night, a zone with `dark`, the moon takes the sun's way across the sky too)
         if (sunT != null) {
-            if (screen.dark < 0.99) { const p = along(sunT, ciclos.sun.r * scale * 1.6); c.globalAlpha = 1 - screen.dark; drawSun(c, p, scale); c.globalAlpha = 1; skyLight = { x: p.x, y: p.y }; }
+            if (screen.dark < 0.99) { const big = scale * sizeAt(sunT, view.look ?? 0), p = along(sunT, ciclos.sun.r * big * 1.6); c.globalAlpha = 1 - screen.dark; drawSun(c, p, big); c.globalAlpha = 1; skyLight = { x: p.x, y: p.y }; }
             drawMoon(sunT, screen.dark);
         }
         if (moonT != null) drawMoon(moonT, 1);
