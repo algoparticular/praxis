@@ -14,7 +14,10 @@
         // where the visit came from, when it is not the oracle nor a link (the lab, where Sid meditated at its place)
         entry: String,
         // the card has its game (from the world or /deck, or ?jugar); otherwise it is alive but has no game to win
-        play: { type: Boolean, default: false }
+        play: { type: Boolean, default: false },
+        // only its scene, one screen that does not scroll: no name over it and no reading below (at its place in Sid's world, where the
+        // text took the place of the game)
+        sceneOnly: { type: Boolean, default: false }
     });
     cardGame.value = props.play;
     // (the scene's rulito is whole: told to whoever holds the card, the lab's world)
@@ -126,21 +129,21 @@
 </script>
 
 <template>
-	<main class="cardWrapper" :class="{ entering }" ref="root">
-        <section class="stage" ref="stage" @contextmenu.prevent @selectstart.prevent @pointerdown.capture="onStageDown" @click.capture="onStageClick">
+	<main class="cardWrapper" :class="{ entering, sceneOnly }" ref="root">
+        <section class="stage" ref="stage" :aria-label="sceneOnly ? String(card['name_' + $i18n.locale] ?? '').trim() : null" @contextmenu.prevent @selectstart.prevent @pointerdown.capture="onStageDown" @click.capture="onStageClick">
             <div class="sceneHost" :class="{ ready }">
                 <component :is="scene" :card="card" :active="ready" @rulito="emit('rulito')" />
             </div>
 
-            <h1 class="title" v-if="String(card['name_' + $i18n.locale] ?? '').trim()">{{ String(card['name_' + $i18n.locale] ?? '').trim() }}</h1>
+            <h1 class="title" v-if="!sceneOnly && String(card['name_' + $i18n.locale] ?? '').trim()">{{ String(card['name_' + $i18n.locale] ?? '').trim() }}</h1>
 
 
-            <div class="cue" ref="cue" aria-hidden="true">
+            <div v-if="!sceneOnly" class="cue" ref="cue" aria-hidden="true">
                 <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><path d="M6 10.5L14 18.5L22 10.5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </div>
         </section>
 
-        <section class="reading">
+        <section v-if="!sceneOnly" class="reading">
             <p v-for="(text, i) in paragraphs(card['description_' + $i18n.locale])" :key="i" class="description" :class="{ onlyDescription: !hasAffirmation }">{{ text }}</p>
 
             <div class="quote" v-if="hasAffirmation">
@@ -186,6 +189,17 @@
         user-select: none;
         -webkit-touch-callout: none;
         -webkit-tap-highlight-color: transparent;
+    }
+
+    /* only the scene: exactly the screen, and a finger on it never drags the page */
+    .sceneOnly,
+    .sceneOnly .stage {
+        height: 100%;
+        min-height: 0;
+    }
+
+    .sceneOnly .stage {
+        touch-action: none;
     }
 
     .sceneHost {

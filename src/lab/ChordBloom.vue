@@ -8,7 +8,8 @@
 //   (`garden`), the root first, and a ring of its light goes out of it. They stand as a chord is written: stacked, the
 //   higher notes higher, every other one to the other side, so each has room to be big on a phone; each in a halo of
 //   its colour, breathing;
-// - the atoms of beings he has met (`known`: Particular is Sid, always) become their beings, drawn in dots;
+// - every atom becomes its being, drawn in dots, met or not: the overture has shown the seven already, and three lights
+//   that stood for nobody were not understood (tried with a person, 29/12/2026); only the score keeps them to be met;
 // - and then the chord does what its kind does, with no words:
 //   major (Hogar, C): the beings open outwards and the chord climbs (`converge`): it opens;
 //   dominant seventh (Sacca, G7): they come undone into atoms that tremble, the seventh and the leading note most (the
@@ -41,8 +42,6 @@ const props = defineProps({
     card: { type: Number, required: true },
     // where his heart and his crown are on the screen (CSS px of the world's canvas)
     at: { type: Function, required: true },
-    // the beings he has met (ids in score.js)
-    known: { type: Object, default: () => new Set() },
 });
 const emit = defineEmits(['done']);
 const canvas = ref(null);
@@ -128,7 +127,7 @@ const tintOf = (V) => (V.lean != null ? mix(TINTS[V.n], TINTS[V.lean], 0.35) : T
 // ---- the beings, as points ----
 const BEING_H = 180;              // (their points read at this height; drawn at the layout's `size`)
 const shapes = BEINGS.map(() => null);
-const want = new Set(voices.flatMap((v) => [v.n, v.toN]).filter((n) => n != null && props.known.has(BEINGS[n].id)));
+const want = new Set(voices.flatMap((v) => [v.n, v.toN]).filter((n) => n != null));
 for (const n of want) loadShape(BEINGS[n], BEING_H).then((points) => { shapes[n] = points; });
 
 // ---- where things are, each frame ----
@@ -364,7 +363,7 @@ function startMotes() {
                     size = size + (2.8 + (sh ? 1 : 2.4) * m.r - size) * g;
                     tint = mix(CREAM, C.colour, g * Math.min(1, 0.3 + u));
                     alpha = 1;
-                    // and into its being, drawn in dots (only the beings he has met): the chord's, and, once it has
+                    // and into its being, drawn in dots: the chord's, and, once it has
                     // resolved, the new one's; with the tension they come undone again
                     let shape = null, k2 = 0;
                     if (move < 0.5) {

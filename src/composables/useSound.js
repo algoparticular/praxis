@@ -7,6 +7,7 @@
 // Vibration is not available in iOS browsers, so there it is simply skipped.
 import { ref } from 'vue';
 import * as synth from '../audio/synth.js';
+import { setPulseClock } from '../audio/pulse.js';
 import { track } from '../analytics.js';
 import { cardGame } from './useCardGame.js';
 // the sounds of a game won, never heard on a card with no game
@@ -40,6 +41,8 @@ let silentTrack = null;
 let cardChord = null;
 // On a card that is silence (cardChords.js) the music fades away; the effects (its heartbeat) still sound
 let hushed = false;
+// In Sid's world the music's chimes keep its pulse (audio/pulse.js)
+let pulsed = false;
 
 const readPreference = () => {
     try { return localStorage.getItem(STORAGE_KEY) === 'on'; } catch { return false; }
@@ -94,6 +97,7 @@ const ensureContext = () => {
     const Context = window.AudioContext || window.webkitAudioContext;
     if (!Context) return null;
     ctx = new Context();
+    setPulseClock(ctx);
     master = synth.createMaster(ctx);
     musicBus = ctx.createGain();
     effectsBus = ctx.createGain();
@@ -120,7 +124,7 @@ const enable = () => {
     writePreference(true);
     return resumed.then(() => {
         if (!ambient && soundOn.value) {
-            ambient = synth.createAmbient(ctx, musicBus, cardChord?.name, { hushed });
+            ambient = synth.createAmbient(ctx, musicBus, cardChord?.name, { hushed, pulsed });
             ambients.add(ambient);
             ambient.start();
         }
@@ -175,6 +179,12 @@ export const setCardChord = (name = null) => {
 export const setHush = (on) => {
     hushed = !!on;
     if (ambient && ctx) ambient.hush(hushed);
+};
+
+// Called with true as Sid's world opens and false as it is left
+export const setPulse = (on) => {
+    pulsed = !!on;
+    ambient?.keepPulse(pulsed);
 };
 
 export const vibrate = (pattern) => {

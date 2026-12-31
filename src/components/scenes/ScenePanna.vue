@@ -23,7 +23,7 @@
     import { startStardust } from '../../composables/useStardust.js';
     import { decodeCloud, sampleCloud } from '../../composables/stippleCloud.js';
     import { createThreads, rgbOf, smooth } from '../../composables/useThreads.js';
-    import { createGhostHand, gesture, HINT_AFTER } from '../../composables/useGhostHand.js';
+    import { createGhostHand, gesture, HINT_AFTER, HINT_FIRST } from '../../composables/useGhostHand.js';
     import { play } from '../../composables/useSound.js';
     import { sceneMilestone } from '../../analytics.js';
     import Rulito from '../Rulito.vue';
@@ -429,6 +429,7 @@
     let idle = 0;                                  // seconds since the last touch
     let ghost = null;                              // { age }: the figure drawing itself, faint, when nothing has been touched for a while
     let ghostIn = 0;
+    let hinted = false;                             // (the first hint comes sooner, HINT_FIRST)
 
     // Where each light is on the canvas now
     const lightSpots = () => {
@@ -640,7 +641,8 @@
         idle += dt;
         ghostIn -= dt;
         // After 7 s alone, and again 7 s after it has gone
-        if (!ghost && idle > HINT_AFTER && ghostIn <= 0) {
+        if (!ghost && idle > (hinted ? HINT_AFTER : HINT_FIRST) && ghostIn <= 0) {
+            hinted = true;
             ghost = { age: 0 };
             ghostIn = GHOST_LEN + 7;
             // and the ghost hand drags from one light to the other along the first thread that is missing

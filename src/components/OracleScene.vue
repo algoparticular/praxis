@@ -5,8 +5,9 @@
     // on the rug are planes at their own depths, moved by the pointer or the tilt (useParallax). Sid breathes in a soft
     // light; the bonsai floats and its crown sways; a band of light runs over the cards now and then; the candle's
     // stippled flame is particles that tremble and flicker in a warm glow drawn in code, and the grains rising from the
-    // bowl are particles too, some where the drawing has them and more that keep rising and fading. Two things answer a
-    // touch: the candle is blown out (its flame leans away and goes, a wisp of smoke rises from the wick) and lights again
+    // bowl are particles too, some where the drawing has them and more that keep rising and fading. The deck is a way
+    // into the oracle, as the button under it (`deck`), and calls a touch with rings of light, as the landing's particle
+    // does. Two more things answer a touch: the candle is blown out (its flame leans away and goes, a wisp of smoke rises from the wick) and lights again
     // by itself after RELIGHT, or at once when it is touched again; the incense in the bowl lets out a puff of golden smoke. The sky is not part
     // of it: the block has its own live stars (useStarField.js). From oracleScene.json and public/assets/oracle (made by
     // scripts/convert-oracle.mjs). Without WebGL it is the flat drawing (still.webp); with reduced motion it is still.
@@ -27,6 +28,8 @@
 
     // `wait`: the landing's way in (LandingIntro) is still over it, so his entrance waits for it to go
     const props = defineProps({ wait: { type: Boolean, default: false } });
+
+    const emit = defineEmits(['deck']);
 
     const root = ref(null);
     const canvas = ref(null);
@@ -65,7 +68,8 @@
     // ---- Touch: the candle is blown out and lights again by itself; the incense lets out a puff of smoke
     const RELIGHT = 7;                      // s the candle stays out
     const WICK = [1485, 1162];              // where the flame stands on the wick (art px)
-    const hit = ref({ candle: null, bowl: null });
+    const hit = ref({ candle: null, bowl: null, cards: null });
+    const calling = ref(false);             // (the deck calls once he is in)
     const candle = { out: null, lit: null };    // when it was blown and when it lit again (performance.now, s)
     const clock = () => performance.now() / 1000;
     const ease = (k) => { const c = Math.min(1, Math.max(0, k)); return c * c * (3 - 2 * c); };
@@ -245,6 +249,7 @@
         hit.value = {
             candle: targetOf([B.candle[0], FLAME.y - FLAME.h / 2 - 10, B.candle[2], B.candle[1] + B.candle[3] - (FLAME.y - FLAME.h / 2 - 10)], w, h),
             bowl: targetOf([B.bowl[0], B.bowl[1] - 90, B.bowl[2], B.bowl[3] + 90], w, h),
+            cards: targetOf(B.cards, w, h),
         };
     };
 
@@ -279,7 +284,7 @@
     const begin = () => {
         if (started || !stage) return;
         started = true;
-        stage.ready().then(() => { if (!gone) { stage.start(); dust?.reveal(); } });
+        stage.ready().then(() => { if (!gone) { stage.start(); dust?.reveal(); calling.value = true; } });
     };
 
     onMounted(async () => {
@@ -342,6 +347,9 @@
     <div class="oracleScene" ref="root">
         <img v-if="flat" class="still" :src="assetUrl('/assets/oracle/still.webp')" alt="" loading="lazy" draggable="false">
         <canvas v-else ref="canvas"></canvas>
+        <button v-if="!flat && hit.cards" class="touch deck" :class="{ calling }" :style="hit.cards" :aria-label="$t('landing.deck')" @click="emit('deck')">
+            <span class="ring"></span><span class="ring two"></span>
+        </button>
         <template v-if="!flat && !reduced && hit.candle">
             <button class="touch" :style="hit.candle" :aria-label="$t('landing.candle')" @click="touchCandle"></button>
             <button class="touch" :style="hit.bowl" :aria-label="$t('landing.incense')" @click="burnIncense"></button>
@@ -388,6 +396,36 @@
         outline: 1px dashed rgba(247, 248, 241, 0.5);
         outline-offset: 2px;
         border-radius: 12px;
+    }
+
+    /* The deck's call: two rings, then a rest (as the labyrinth's under the night, Landing.vue) */
+    .deck .ring {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 130px;
+        height: 130px;
+        margin: -65px 0 0 -65px;
+        border-radius: 50%;
+        border: 1.5px solid rgba(255, 246, 192, 0.9);
+        box-shadow: 0 0 14px rgba(255, 246, 192, 0.45);
+        box-sizing: border-box;
+        opacity: 0;
+        transform: scale(0.3);
+        pointer-events: none;
+    }
+
+    .deck.calling .ring { animation: deck-call 6s ease-out 3.5s infinite; }
+    .deck.calling .ring.two { animation-delay: 4s; }
+
+    @keyframes deck-call {
+        0% { opacity: 0; transform: scale(0.3); }
+        8% { opacity: 0.95; }
+        34%, 100% { opacity: 0; transform: scale(1.15); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .deck .ring { display: none; }
     }
 
     .still {

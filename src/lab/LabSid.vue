@@ -11,21 +11,23 @@ import { PIVOT, TALL, LEG, ARM, STAND, HIP, FRONT_HIP, SHOULDER, REST_HAND, spre
     standsOn, lowest, gaitLegs, cycleLength, spring, step, local, map, bend, turnPace, wrap, codeBody, LOTUS, SIT } from './sid/rig.js';
 import { CICLOS, createWorld, STAR_SEED, STAR_LIGHT, FERN_LIGHT, pieceUrl, lineUrl, plantsOf } from './sidWorld.js';
 import { createStarField, CONSTELLATION_TIME } from '../composables/useStarField.js';
+import { FRAME_MIN } from '../composables/frameMin.js';
 import { WORLD_RESUME } from '../composables/worldResume.js';
 import { THOUGHTS, SPEAKS } from './thoughts.js';
 import { FRAGMENTS, PARAGRAPHS } from './story.js';
 import { HERBARIUM, kindOf } from './herbarium.js';
 import { CONSTELLATIONS, CLOUD_FIGURES } from './constellations.js';
-import { BEINGS, beingOfCritter, chordBeings, chordInfo, figure } from './score.js';
+import { BEINGS, beingOfCritter, chordInfo, figure } from './score.js';
 import { loadShape } from './beingShapes.js';
 import Overture from './Overture.vue';
 import Rulito from '../components/Rulito.vue';
 import SidHead from './house/SidHead.vue';
 import SidFigure from './sid/SidFigure.vue';
-import { play, setCardChord, setHush, vibrate } from '../composables/useSound.js';
+import { play, setCardChord, setHush, setPulse, vibrate } from '../composables/useSound.js';
 import { chordFor } from '../data/cardChords.js';
 import { chordColors } from '../data/chordColors.js';
 import { gardenNote } from '../audio/synth.js';
+import { createPulse, turnOf } from '../audio/pulse.js';
 import { getCard } from '../data/cards.js';
 import { loadMemory, saveMemory } from './worldMemory.js';
 import CardTemplate from '../components/CardTemplate.vue';
@@ -34,14 +36,14 @@ import { seedSvg } from './seedShape.js';
 import { startWorldVisit } from '../analytics.js';
 import { assetUrl } from '../assetUrl.js';
 
-const ui = reactive({ bones: false, sitting: false, touch: false, hint: false, seeds: 0, seedPop: 0, choose: false, peek: false, guide: null, press: false, pop: 0, hover: null });
+const ui = reactive({ bones: false, sitting: false, touch: false, hint: false, seeds: 0, row: [], choose: false, peek: false, guide: null, press: false, pop: 0, hover: null });
 
 // The hints, with no words (as the ghost hand in the scenes): the seed button calls (it swells and glows and rings of
 // light go out of it, twice), and what the person has done once (memory.learned) is never hinted again:
 // - left a while without being pressed (HINT_FIRST on the first visit, when everything is new; HINT_AFTER later), until
 //   he has sat once in this visit;
 // - when the first seed he finds has flown into it (the seeds are kept in it, and sitting plants them), until one has
-//   been planted;
+//   been planted, and again every SEED_CALL s while he carries seeds and has never planted one;
 // - standing at a place, where a ring of light under his feet says where to sit (always), every HINT_AT_PLACE s,
 //   until he has sat at a place once.
 // The first visit also opens with a few words written by hand, and the first seed with a few more (STORY)
@@ -60,7 +62,7 @@ function scheduleHint() {
     hintTimer = setTimeout(() => {
         if (satThisVisit) return;
         // (on the first visit the seed near him calls first: the button waits until it is picked up)
-        if (seedWaiting) { hintTimer = setTimeout(scheduleHint, HINT_SHOW); return; }
+        if (seedWaiting || !free()) { hintTimer = setTimeout(scheduleHint, HINT_SHOW); return; }
         callButton();
         hintTimer = setTimeout(scheduleHint, HINT_SHOW);
     }, memory.visits <= 1 ? HINT_FIRST : HINT_AFTER);
@@ -70,12 +72,34 @@ function learn(what) {
     memory.learned[what] = true;
     saveMemory(memory);
 }
+// One thing at a time (31 December 2026: on the first visit words, the plant being born, its spark, the notebook opening by
+// itself, a being met and what the places think all came by their own clocks, one over another, and none was seen whole).
+// Whatever comes by itself waits its turn: `onStage(run, ms, when)` runs it once nothing else is on, and keeps the stage
+// `ms` for it; `hold(ms)` keeps it for something already begun; `free()`: nothing is on and nothing waits (what only comes
+// now and then, a thought, a gift of the sky, a hint, starts only then). What the person does is never made to wait
+const stage = { until: 0, queue: [] };
+const hold = (ms) => { stage.until = Math.max(stage.until, performance.now() + ms); };
+const busy = () => performance.now() < stage.until || !!state.sowing || (teaching.on && teaching.story) || story.open || meeting() || overture.on
+    || portal.card != null || bloom.card != null || house.open || octave.on || !!state.butterfly || (state.lookUp && !state.skyGiven);
+const free = () => !stage.queue.length && !busy();
+function onStage(run, ms = 0, when = null) { stage.queue.push({ run, ms, when }); }
+function runStage() {
+    if (!stage.queue.length || busy()) return;
+    const i = stage.queue.findIndex((q) => !q.when || q.when());
+    if (i < 0) return;
+    const [next] = stage.queue.splice(i, 1);
+    hold(next.ms);
+    next.run();
+}
 // A few words written by hand on the teaching's card, once ever each (memory.learned): the story of the world, which
 // is also how it is played. Opening the first visit, the answer to the overture's question (our limits are not where
 // we think, docs/mundo.md); with the first seed in the button, what to do with it
 const STORY = {
     intro: { es: 'Tus bordes no están donde crees.', en: 'Your edges are not where you think.' },
-    seed: { es: 'Lo que se siembra en calma, florece.', en: 'What is sown in calm, blooms.' },
+    // (said plainly: "Lo que se siembra en calma, florece." was not understood as something to do, 29/12/2026)
+    seed: { es: 'Encontraste una semilla. Siéntate y espera: va a brotar.', en: 'You found a seed. Sit down and wait: it will sprout.' },
+    // (having stayed as long as Si's seed asks, with the minutes to meditate coming out of the button: offerGuide)
+    stay: { es: 'Siete respiraciones. ¿Te quedas un rato más?', en: 'Seven breaths. Will you stay a little longer?' },
 };
 const STORY_SHOW = 6500;
 let storyTimer = 0, gone = false;
@@ -83,16 +107,15 @@ const told = new Set();                     // (said, or waiting to be said, in 
 function tell(what, after = 0) {
     if (memory.learned[`words_${what}`] || told.has(what)) return;
     told.add(what);
-    setTimeout(function say() {
-        if (gone) return;
-        // (never over a card's affirmation or a card opened: it waits for them to go)
-        if (teaching.on || portal.card != null || overture.on) { setTimeout(say, 1500); return; }
-        if (thought.on) { thought.on = false; thinkKey = null; thoughtQuiet = performance.now() + 2500; setTimeout(say, 1500); return; }
+    // (never over a card's affirmation)
+    setTimeout(() => onStage(() => {
+        if (thought.on) { thought.on = false; thinkKey = null; }
         learn(`words_${what}`);
+        if (what === 'seed') callButton();
         Object.assign(teaching, { ...STORY[what], on: true, story: true });
         clearTimeout(storyTimer);
-        storyTimer = setTimeout(() => { if (teaching.story) teaching.on = false; }, STORY_SHOW);
-    }, after);
+        storyTimer = setTimeout(() => { if (teaching.story) { teaching.on = false; hold(1000); } }, STORY_SHOW);
+    }, 0, () => !teaching.on), after);
 }
 
 // The fragments of the story (story.js), each written when a mark of it is found, in order (waiting, as the words
@@ -104,11 +127,9 @@ function readFragment(i) {
     // (the first time, the notebook's button waits for the words to come into it)
     if (!story.shown) holdNotebook();
     refreshStory();
-    setTimeout(function say() {
-        if (gone) return;
-        if ((teaching.on && !teaching.story) || portal.card != null) { setTimeout(say, 1500); return; }
-        // (nor over what a place thinks: it goes first, and is written again another time)
-        if (thought.on) { thought.on = false; thinkKey = null; thoughtQuiet = performance.now() + 2500; setTimeout(say, 1500); return; }
+    hold(900);
+    onStage(() => {
+        if (thought.on) { thought.on = false; thinkKey = null; }
         Object.assign(teaching, { es: f.es, en: f.en, on: true, story: true });
         clearTimeout(storyTimer);
         storyTimer = setTimeout(() => {
@@ -116,12 +137,13 @@ function readFragment(i) {
             // read, its words come undone into motes of light that fly into the notebook, where it is kept
             const r = teachingEl.value?.getBoundingClientRect(), root = labEl.value?.getBoundingClientRect();
             teaching.on = false;
+            hold(INTO_NOTEBOOK);
             // (as light, whatever the colour its words were written in: the world's dark ink by day did not read as
             // something flying anywhere)
             if (r && root) intoNotebook({ x: r.left - root.left, y: r.top - root.top, w: r.width, h: r.height }, '#FFF4D6', 46, () => firstOpen('bitacora'));
             else { releaseNotebook(); firstOpen('bitacora'); }
         }, STORY_SHOW * 1.4);
-    }, 600);
+    }, 0, () => !teaching.on);
 }
 
 // Sid's notebook, written in the sky (its icon, a notebook, on a small round button to the right of the seed's, shows once there is something in it and
@@ -173,12 +195,12 @@ function refreshStory() {
 // And while something new waits in it and it has never been opened, it calls now and then, as the seed's button does
 // (NOTE_CALL s, `note.hint`), until it is opened once (memory.learned.notebook)
 const note = reactive({ got: false, hint: false });
-const NOTE_CALL = 9, NOTE_FLY = 1100;
+const NOTE_CALL = 9, NOTE_FLY = 1100, INTO_NOTEBOOK = 4200;      // (INTO_NOTEBOOK: the motes' way and the button's glow, seen whole)
 let noteHold = 0;
 function holdNotebook() {
     story.hold = true;
     clearTimeout(noteHold);
-    noteHold = setTimeout(releaseNotebook, 20000);          // (never left hidden, whatever covers the words)
+    noteHold = setTimeout(releaseNotebook, 60000);          // (never left hidden, whatever covers the words)
 }
 function releaseNotebook() { clearTimeout(noteHold); story.hold = false; }
 // where the notebook's button is (or will be, when it is still hidden): to the right of the seed's, its middle level with
@@ -231,7 +253,7 @@ function intoNotebook(from, light, count, then = null) {
 let noteCallT = 0, noteCallTimer = 0;
 function callNotebook(dt) {
     const waiting = story.shown && !story.hold && story.fresh && !story.open && !memory.learned.notebook
-        && portal.card == null && !ui.guide && !teaching.on && !overture.on;
+        && !ui.guide && !teaching.on && free();
     noteCallT = waiting ? noteCallT + dt : 0;
     if (noteCallT < NOTE_CALL) return;
     noteCallT = 0;
@@ -305,10 +327,6 @@ const scoreChords = computed(() => story.chords.map((id) => {
 // whose score now has it. The notebook does not open by itself: it glows until it is opened
 const BeingBloom = defineAsyncComponent(() => import('./BeingBloom.vue'));
 const met = reactive({ being: null, at: null });
-// (who has just been met for the first time: Sad does not ask to play then; once Sid has walked away from him
-// (SAD_AWAY) and come back, he does)
-const metThisVisit = new Set();
-const SAD_AWAY = 1600;
 // Met for the first time, one thing after another: its atom gathers and opens into its being, and only then are its
 // words written (`then`); met before, its note sounds with its words. Returns whether its words wait
 function meet(item, then = null) {
@@ -317,7 +335,7 @@ function meet(item, then = null) {
     const first = !memory.met.includes(who);
     // (met before: its note, and its words a moment after it)
     if (!first) { play('garden', { midi: b.midi, level: 0.7 }); if (then) setTimeout(() => { if (!gone) then(); }, 700); return true; }
-    memory.met.push(who); metThisVisit.add(who); saveMemory(memory);
+    memory.met.push(who); saveMemory(memory);
     visit?.beingMet(b.id, memory.met.length);
     if (!story.shown) holdNotebook();
     const into = (at) => { refreshStory(); if (!gone) intoNotebook(at, b.colour, 18); };
@@ -334,7 +352,7 @@ function beingFormed(at) {
     const into = met.into, then = met.then;
     into?.(at);
     // (its words once its motes have gone into the notebook)
-    setTimeout(() => { met.being = null; met.into = null; met.then = null; if (!gone) then?.(); }, 900);
+    setTimeout(() => { met.being = null; met.into = null; met.then = null; if (!gone) then?.(); }, 2200);
 }
 // (a being being met, or its words just written: nothing else starts over it, as the hide and seek or the Samas)
 const meeting = () => met.being != null || speechWaits || (thought.on && /^(samas|cat|fox|aura|huit|spora|particular):/.test(thinkKey ?? '') && performance.now() - thinkAt < 4500);
@@ -358,8 +376,7 @@ function heardChord(zone) {
     flyChord(zone);
 }
 function flyChord(zone) {
-    const at = toScreen(state.x, state.d, 150);
-    setTimeout(() => { if (!gone) intoNotebook(at, chordColors(chordFor(zone)), 18); }, 600);
+    onStage(() => intoNotebook(toScreen(state.x, state.d, 150), chordColors(chordFor(zone)), 18), INTO_NOTEBOOK);
 }
 
 // The first time something goes into each page of the notebook (the first fragment, the first kind of plant, the first
@@ -367,13 +384,11 @@ function flyChord(zone) {
 // notebook keeps and where (memory.learned.opened_<page>); it waits for a card, the house or the words on the card
 function firstOpen(tab) {
     if (memory.learned[`opened_${tab}`]) return;
-    setTimeout(function open() {
-        if (gone || !story.shown) return;
-        if (portal.card != null || house.open || overture.on || teaching.on || ui.choose) { setTimeout(open, 1200); return; }
+    onStage(() => {
+        if (!story.shown || memory.learned[`opened_${tab}`]) return;
         learn(`opened_${tab}`);
-        if (story.open) { story.dir = ''; showTab(tab); return; }
         openStory(tab);
-    }, 700);
+    }, 0, () => !teaching.on && !ui.choose);
 }
 function openStory(tab = null) {
     if (!story.shown) return;
@@ -390,6 +405,7 @@ function openStory(tab = null) {
 function closeStory() {
     // (a swipe that turned the page is not a touch to close it)
     if (swiped) { swiped = false; return; }
+    if (story.open) hold(1500);
     story.open = false; document.body.classList.remove('lab-story');
 }
 // A finger swiped across turns its page, as a book's: to the left, the next (Bitácora, Herbario, Partitura); to the right, back;
@@ -444,7 +460,7 @@ const THOUGHT_NEAR = 700, THOUGHT_KEEP = 1500, THOUGHT_SHOW = 9000, SAMAS_NEAR =
 const said = new Map();
 const thought = reactive({ es: '', en: '', on: false });
 const thoughtEl = ref(null);
-let thinkKey = null, thinkAt = 0, thinkPlace = null, thinkIn = 0.5, thoughtQuiet = 0;     // (thoughtQuiet: till when a thought waits, as words go on the card)
+let thinkKey = null, thinkAt = 0, thinkPlace = null, thinkIn = 0.5;
 function think(dt) {
     thinkIn -= dt;
     if (thinkIn > 0) return;
@@ -462,7 +478,7 @@ function think(dt) {
         thinkPlace = samas;
         if (thought.on && (ui.sitting || teaching.on)) thought.on = false;
         if (performance.now() - thinkAt > THOUGHT_SHOW) thought.on = false;
-        if (samas.key === thinkKey || ui.sitting || teaching.on || performance.now() < thoughtQuiet) return;
+        if (samas.key === thinkKey || ui.sitting || teaching.on || !free()) return;
         thinkKey = samas.key; thinkAt = performance.now();
         const says = SPEAKS[samas.who], before = said.get(samas.key);
         const line = before && thinkAt - before.at < SAID_KEEP ? before.line : says[Math.floor(Math.random() * says.length)];
@@ -493,10 +509,11 @@ function think(dt) {
     }
     if (performance.now() - thinkAt > THOUGHT_SHOW) thought.on = false;
     // (nor over a being being met, or over its words)
-    if (key === thinkKey || !list || ui.sitting || teaching.on || meeting() || performance.now() < thoughtQuiet || near.dist > near.reach + THOUGHT_NEAR) return;
+    if (key === thinkKey || !list || ui.sitting || teaching.on || !free() || near.dist > near.reach + THOUGHT_NEAR) return;
     thinkKey = key; thinkAt = performance.now();
     const n = memory.thoughts[near.id] ?? 0;
     Object.assign(thought, list[n % list.length], { on: true });
+    hold(3500);
     memory.thoughts[near.id] = n + 1; saveMemory(memory);
 }
 // (over its place, in the sky, kept whole on the screen)
@@ -520,11 +537,24 @@ function placeThought() {
 // bowl. While it lasts it is silence and the world lets him be (`ui.guide`): the music fades out (setHush), only a soft
 // breath is heard, in and out with him (guideBreath in synth.js); nothing is planted or grows, the plants do not sing,
 // no place's card opens and no rulito is born, the night keeps its secrets (no constellation, no star sent, no seed of
-// light; a shooting star of the sky passes without a sound). It is offered once, wordless,
-// to whoever sits a while without it (GUIDE_PEEK: the menu comes out of the seed for a moment), until one has been chosen
-const BREATH_IN = 4, BREATH_OUT = 6, GUIDE_MINUTES = [1, 3, 5], GUIDE_PEEK = 25, LONG_PRESS = 450;
-let pressTimer = 0, longPressed = false, peeked = false, peekTimer = 0;
+// light; a shooting star of the sky passes without a sound). It is the step after the seeds, which teach to stay a breath
+// more in each world: once a visit, whoever has stayed the seven breaths of Si's seed (GUIDE_STAY s, in any world), with
+// nothing else going on, sees the minutes come out of the button by themselves, their lights calling one after another, for
+// GUIDE_SHOW s; the first time ever with a few words (STORY.stay)
+const BREATH_IN = 4, BREATH_OUT = 6, GUIDE_MINUTES = [1, 3, 5], GUIDE_STAY = 42, GUIDE_REST = 3, GUIDE_SHOW = 14, LONG_PRESS = 450;
+let pressTimer = 0, longPressed = false, peeked = false, peekTimer = 0, restT = 0;
 const guideLeft = computed(() => (ui.guide ? Math.max(0, 1 - ui.guide.t / ui.guide.total) : 0));
+function offerGuide(dt, meditating) {
+    if (ui.peek && ui.choose && !ui.sitting) ui.choose = false;           // (he got up)
+    const quiet = meditating && !peeked && !ui.guide && !ui.choose && state.sitT > GUIDE_STAY && !seedPending() && !state.sowing && !state.lookUp
+        && !teaching.on && free() && samas.phase === 'off' && !zoom.on && !world.placeCard(state.x, state.d);
+    restT = quiet ? restT + dt : 0;
+    if (restT < GUIDE_REST) return;
+    peeked = true; ui.choose = true; ui.peek = true;                      // (offered, the world is not dimmed)
+    tell('stay');
+    clearTimeout(peekTimer);
+    peekTimer = setTimeout(() => { if (ui.peek) ui.choose = false; }, GUIDE_SHOW * 1000);
+}
 function openChoose() { ui.choose = true; ui.peek = false; ui.hint = false; ui.press = false; ui.pop += 1; vibrate(10); }
 function seedDown() {
     longPressed = false; ui.press = true; ui.hover = null;
@@ -551,7 +581,8 @@ function seedClick() {
     seedPressed();
 }
 function meditate(minutes) {
-    ui.choose = false; clearTimeout(peekTimer);
+    ui.choose = false; peeked = true; clearTimeout(peekTimer);      // (not offered again in this visit)
+    if (teaching.story) teaching.on = false;      // (the words that offered it go: it is silence now)
     learn('guided');
     if (!ui.sitting) sit(true, minutes);
     ui.guide = { minutes, total: minutes * 60, t: 0, started: false, breaths: 0 };
@@ -565,6 +596,48 @@ function endGuide(done) {
     if (done) play('bowl');
     ui.guide = null;
     setHush(false);
+    if (done && ui.sitting) { hold(1900); onStage(guideGives, 5200, () => ui.sitting); }
+}
+// While it lasts the world breathes with him (31 December 2026: nothing changed on the screen but the line of the time, a
+// clock to look at instead of a breath to follow): the camera comes slowly nearer (`near` in zoomStyle), he breathes
+// deeper, with the breath in it all grows light and the plants open, and with the breath out it grows dark round him and
+// they close, those farther from him a little later (`air` in sidWorld.js; drawAir). `state.inward`: how much of it is on
+const GUIDE_NEAR = 1.3, GUIDE_NEAR_MS = 12000, GUIDE_AIR_SPEED = 900;
+const air = { on: 0, of: (dist) => breathAt(Math.max(0, state.guideT - dist / GUIDE_AIR_SPEED)) };
+function drawAir(c) {
+    const on = state.inward;
+    if (on < 0.01) return;
+    const b = breathAt(state.guideT), { x, y } = sowAt.heart, far = Math.hypot(view.w, view.h) * 0.75, dark = (0.14 + 0.5 * (1 - b)) * on;
+    c.save();
+    c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    const g = c.createRadialGradient(x, y, view.w * 0.16, x, y, far);
+    g.addColorStop(0, 'rgba(14,30,48,0)'); g.addColorStop(0.45, `rgba(14,30,48,${dark * 0.6})`); g.addColorStop(1, `rgba(14,30,48,${dark})`);
+    c.fillStyle = g; c.fillRect(0, 0, view.w, view.h);
+    // (his light, soft and with no edge)
+    const r = view.w * (0.35 + 0.35 * b), a = (0.06 + 0.3 * b) * on, l = c.createRadialGradient(x, y, 0, x, y, r);
+    l.addColorStop(0, `rgba(255,240,200,${a})`); l.addColorStop(0.5, `rgba(255,236,190,${a * 0.4})`); l.addColorStop(1, 'rgba(255,236,190,0)');
+    c.fillStyle = l; c.fillRect(0, 0, view.w, view.h);
+    c.restore();
+}
+// Stayed to the end, it leaves something: what he planted round him grows a step (up to all it grows) and a light goes up
+// to the sky from each plant and from his heart; with no plants, only his
+const GUIDE_LIGHTS = 6;
+function guideGives() {
+    const seen = new Set(), round = world.plantsNear(state.x, state.d, GARDEN.reach)
+        .filter((p) => Math.hypot(p.x - state.x, (p.d - state.d) * 1.6) < GARDEN.reach && !seen.has(p.key) && seen.add(p.key));
+    round.forEach((p) => world.growStep(p.key));
+    if (round.length) saveMemory(memory);
+    play('star');
+    const up = (from, light, wait) => setTimeout(() => {
+        if (gone) return;
+        const to = { x: Math.max(24, Math.min(view.w - 24, from.x + (Math.random() - 0.5) * 60)), y: 84 + Math.random() * 50 };
+        fly(from, to, light, () => burstAt(to, `rgb(${light.map(Math.round).join(',')})`), 2600, false, 'light');
+    }, wait);
+    up({ ...sowAt.heart }, STAR_LIGHT, 0);
+    round.slice(0, GUIDE_LIGHTS).forEach((p, i) => {
+        const from = toScreen(p.x, p.d, p.h);
+        if (from.x > 0 && from.x < view.w && from.y < view.h) up(from, world.seedLight(p.card), 350 + i * 220);
+    });
 }
 const breathAt = (t) => {
     const u = t % (BREATH_IN + BREATH_OUT), e = (k) => 0.5 - 0.5 * Math.cos(Math.PI * k);
@@ -643,7 +716,7 @@ function nightSecrets(dt, seated) {
     const dark = world.night();
     const starry = seated && dark > 0.6 && portal.card == null && !ui.guide;
     const before = state.starT ?? 0;
-    state.starT = starry ? before + dt : 0;
+    state.starT = !starry ? 0 : seedPending() || !free() ? Math.min(before + dt, CONSTELLATION_AFTER - FIGURE_REST) : before + dt;
     // (once a sitting, a while into it: whether the sky shows its figure this time)
     if (starry && before <= CONSTELLATION_AFTER && state.starT > CONSTELLATION_AFTER && !figureShown && !state.lookUp && !giftedThisSitting() && inHours(CONSTELLATION_HOURS) && Math.random() < CONSTELLATION_ODDS) {
         figureShown = true; state.lookUp = true; state.lookBy = 'stars';
@@ -659,14 +732,14 @@ function nightSecrets(dt, seated) {
         state.figure = setTimeout(() => {
             if (!state.figure) return;
             play('star');
-            skyGift('constellation', middle);
+            state.figure = setTimeout(() => skyGift('constellation', middle), FIGURE_SEEN);       // (seen whole a moment, then it gives)
         }, CONSTELLATION_TIME * 1000);
         if (!memory.learned.constellation) learn('constellation');
         visit?.secret('constellation', { card_id: card });
     }
     if (state.figure && !state.lookUp) { clearTimeout(state.figure); state.figure = null; stars?.constellation(null); }
     // (the sky answers his stillness with a shooting star near, now and then)
-    if (starry && !state.starGiven && !state.lookUp) {
+    if (starry && !state.starGiven && !state.lookUp && !seedPending() && free()) {
         state.shootT = (state.shootT ?? 0) + dt;
         if (state.shootT > SHOOT_EVERY) { state.shootT = 0; if (Math.random() < SHOOT_ODDS) stars?.shoot(true); }
     } else state.shootT = 0;
@@ -825,7 +898,7 @@ function daySecrets(dt, seated) {
     const bright = 1 - world.night();
     const sunny = seated && bright > 0.6 && portal.card == null && !ui.guide;
     const before = state.dayT ?? 0;
-    state.dayT = sunny ? before + dt : 0;
+    state.dayT = !sunny ? 0 : seedPending() || !free() ? Math.min(before + dt, CONSTELLATION_AFTER - FIGURE_REST) : before + dt;
     // the clouds' figure: once a visit, a while into a sitting
     if (sunny && before <= CONSTELLATION_AFTER && state.dayT > CONSTELLATION_AFTER && !cloudShown && !state.lookUp && !giftedThisSitting() && inHours(CLOUD_HOURS) && Math.random() < CONSTELLATION_ODDS) {
         cloudShown = true; state.lookUp = true; state.lookBy = 'clouds';
@@ -849,13 +922,13 @@ function daySecrets(dt, seated) {
         if (f.part > CLOUD_PART) state.cloud = null;
         else if (!f.rang && !f.part && f.t > CLOUD_GATHER) {
             f.rang = true; play('star');
-            skyGift('clouds', { x: f.cx + Math.min(f.t * 1.5, f.room) * f.way, y: f.cy });
+            setTimeout(() => skyGift('clouds', { x: f.cx + Math.min(f.t * 1.5, f.room) * f.way, y: f.cy }), FIGURE_SEEN);
         }
     }
     // the butterfly: once a sitting
     const b = state.butterfly;
     if (!b) {
-        if (sunny && !state.dayGiven && !state.lookUp) {
+        if (sunny && !state.dayGiven && !state.lookUp && !seedPending() && free()) {
             state.flyT = (state.flyT ?? 0) + dt;
             if (state.flyT > BUTTERFLY_EVERY) {
                 state.flyT = 0;
@@ -872,13 +945,11 @@ function daySecrets(dt, seated) {
             b.side = p.x < view.w / 2 ? 1 : -1;
         }
         if (!b.landed && b.t >= BUTTERFLY_IN && b.stay > 0) { b.landed = true; play('tap'); }
-        if (b.gives && b.t >= BUTTERFLY_IN + b.stay) {
+        if (b.gives && b.t >= BUTTERFLY_IN + b.stay - 1.2) {      // (while it is still on him)
             b.gives = false;
-            state.planted = true;          // (it is not planted where it fell: it is kept, as the shooting star's)
             visit?.secret('butterfly_seed');
             learn('butterflySeed');
-            const from = { x: sidCrown.x, y: sidCrown.y }, feet = toScreen(state.x, state.d - 60);
-            fly(from, feet, STAR_LIGHT, () => { burstAt(feet, `rgb(${STAR_LIGHT.join(',')})`); addSeed(STAR_SEED, feet, STAR_LIGHT); }, 1300);
+            seedFalls(butterflyAt(b, b.t), 1900);
         }
         if (b.t > BUTTERFLY_IN + b.stay + BUTTERFLY_OUT) state.butterfly = null;
     }
@@ -899,27 +970,46 @@ function giveFragment() {
 // The sky's figure whole (the constellation by night, the clouds' by day): it gives him something, drawn by lot, half
 // the times a seed of light falling from it to his feet, half a fragment of the story still hidden (a seed once the
 // eighteen are found). `from`: where on the screen it falls from
+const FIGURE_SEEN = 1600;
 function skyGift(kind, from) {
-    if (!ui.sitting || ui.guide || portal.card != null || gone || giftedThisSitting()) return;
+    if (!ui.sitting || ui.guide || portal.card != null || gone) return;
+    if (giftedThisSitting()) { state.skyGiven = true; return; }
     state.skyGiven = state.starGiven = state.dayGiven = true;
-    if (Math.random() < 0.5 && giveFragment()) { visit?.secret(`${kind}_fragment`); return; }
-    state.planted = true;          // (it is not planted where it fell: it is kept, as the shooting star's)
+    if (Math.random() < 0.5 && memory.fragments.length < FRAGMENTS.length) {
+        // (its light falls to him, and what it says is written)
+        visit?.secret(`${kind}_fragment`);
+        hold(FALL + 900);
+        fly(from, { ...sowAt.heart }, STAR_LIGHT, () => { if (!gone) giveFragment(); }, FALL, false, 'light');
+        return;
+    }
     visit?.secret(`${kind}_seed`);
-    const feet = toScreen(state.x, state.d - 60);
-    fly(from, feet, STAR_LIGHT, () => { burstAt(feet, `rgb(${STAR_LIGHT.join(',')})`); addSeed(STAR_SEED, feet, STAR_LIGHT); }, 1500);
+    seedFalls(from);
 }
-// a near shooting star while he sits by night: a seed of light falls from it to his feet, and from there to the seed
+// A seed of light given by the sky (a shooting star, its figure) or by a butterfly comes out of what gives it, where it is
+// seen, falls slowly to his feet leaving a trail of light, lies there a moment, and only then flies into the button. It is
+// kept, not planted where it fell. (Until 31 December 2026 the star's came out of a place of the sky drawn by lot, a
+// second later: nobody could tell where it came from)
+const FALL = 2400, LIES = 1300;
+function seedFalls(from, ms = FALL) {
+    if (!memory.seeds.length) state.planted = true;
+    const feet = toScreen(state.x, state.d - 110);
+    hold(ms + LIES + 2600);
+    fly(from, feet, STAR_LIGHT, () => {
+        burstAt(feet, `rgb(${STAR_LIGHT.join(',')})`); play('star');
+        fly(feet, feet, STAR_LIGHT, () => addSeed(STAR_SEED, feet, STAR_LIGHT), LIES, false, 'lies');
+    }, ms, false, 'falls');
+}
+// a near shooting star while he sits by night, with nothing else going on: it lets go of a seed of light on its way
+// (what is returned: called with where the star is as it lets go, useStarField.js)
 function starFell() {
-    if (!ui.sitting || ui.guide || state.starGiven || state.lookUp || state.skyGiven || world.night() < 0.5 || portal.card != null) return;
+    if (!ui.sitting || ui.guide || giftedThisSitting() || state.lookUp || seedPending() || !free() || samas.phase !== 'off' || world.night() < 0.5) return null;
     state.starGiven = true;
-    state.planted = true;          // (it is not planted where it fell: it is kept, to be planted wherever he chooses)
-    visit?.secret('star_seed');
-    learn('starSeed');
-    setTimeout(() => {
-        if (gone || portal.card != null) return;
-        const feet = toScreen(state.x, state.d - 60), from = { x: feet.x + (Math.random() - 0.5) * 240, y: Math.max(70, horizon() * view.k * 0.25) };
-        fly(from, feet, STAR_LIGHT, () => { burstAt(feet, `rgb(${STAR_LIGHT.join(',')})`); addSeed(STAR_SEED, feet, STAR_LIGHT); }, 1500);
-    }, 900);
+    hold(4000);
+    return (at) => {
+        if (gone || portal.card != null || !ui.sitting) return;
+        visit?.secret('star_seed'); learn('starSeed');
+        seedFalls(at);
+    };
 }
 
 // A seed flying, over the world, from where it lay into the button (picked up), or from the button to the ground in
@@ -929,25 +1019,37 @@ function starFell() {
 const labEl = ref(null), lotusEl = ref(null);
 let pageTop = '';                                          // (the colour last given to the page's background)
 const still = typeof window !== 'undefined' && (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
-function fly(from, to, rgb, done, ms = 900, burst = false) {
+function fly(from, to, rgb, done, ms = 900, burst = false, how = '') {
     const root = labEl.value;
     if (!root || still) { done?.(); return; }
     const el = document.createElement('span'), colour = `rgb(${rgb.map(Math.round).join(',')})`;
-    el.className = 'flyer';
+    // (`how`: 'falls', straight down with a trail of light, 'light' the same with no seed, 'lies' still where it is, glowing)
+    el.className = `flyer ${how}`;
+    const falls = how === 'falls' || how === 'light';
+    let trailAt = 0;
     el.style.setProperty('--seed', colour);
-    el.innerHTML = seedSvg({ fill: FILL, germ: colour, line: INK });
+    if (how !== 'light') el.innerHTML = seedSvg({ fill: FILL, germ: colour, line: INK });
     root.appendChild(el);
-    const lift = Math.min(180, 60 + Math.hypot(to.x - from.x, to.y - from.y) * 0.3);
+    const lift = how ? 0 : Math.min(180, 60 + Math.hypot(to.x - from.x, to.y - from.y) * 0.3);
     const mid = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - lift };
     const t0 = performance.now();
     const step = (now) => {
         const u = Math.min(1, (now - t0) / ms), e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2, q = 1 - e;
         const x = q * q * from.x + 2 * q * e * mid.x + e * e * to.x, y = q * q * from.y + 2 * q * e * mid.y + e * e * to.y;
-        el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${1 + 0.35 * Math.sin(Math.PI * e) - 0.3 * e}) rotate(${e * 200}deg)`;
+        el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${how === 'lies' ? 1.15 + 0.15 * Math.sin(u * Math.PI * 3) : 1 + 0.35 * Math.sin(Math.PI * e) - (how ? 0 : 0.3 * e)}) rotate(${how ? 14 * Math.sin(u * 9) * (1 - u) : e * 200}deg)`;
+        if (falls && now - trailAt > 28) { trailAt = now; leaveMote(x, y, colour); }
         el.style.opacity = String(Math.min(1, u * 8));
         if (u < 1) requestAnimationFrame(step); else { el.remove(); if (burst) burstAt(to, colour); done?.(); }
     };
     requestAnimationFrame(step);
+}
+// (one mote of the trail of what falls: it hangs where it was left, sinks a little and goes out)
+function leaveMote(x, y, colour) {
+    const dot = document.createElement('span'), size = 3 + Math.random() * 5, dx = (Math.random() - 0.5) * 14;
+    dot.className = 'mote';
+    Object.assign(dot.style, { width: `${size}px`, height: `${size}px`, background: Math.random() < 0.6 ? '#FFF8E2' : colour, left: `${x + dx * 0.5}px`, top: `${y}px`, boxShadow: `0 0 8px 2px ${colour}` });
+    labEl.value?.appendChild(dot);
+    dot.animate([{ transform: 'translate(-50%, -50%) scale(1)', opacity: 0.95 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + 12px)) scale(0.2)`, opacity: 0 }], { duration: 1100 + Math.random() * 700, easing: 'ease-out' }).onfinish = () => dot.remove();
 }
 function burstAt(at, colour) {
     const root = labEl.value;
@@ -975,13 +1077,24 @@ function buttonMiddle() {
 // rulito born at a place (its card's game, or the place's own without WebGL) gives a seed of that card, which he can
 // plant in another world
 function addSeed(card, from, light) {
-    memory.seeds.push(card); saveMemory(memory); play('gather');
+    memory.seeds.push(card); saveMemory(memory); play('gather'); hold(1800);
     fly(from, buttonMiddle(), light ?? world.seedLight(card), () => {
-        ui.seeds = memory.seeds.length; ui.seedPop += 1;
+        showSeeds(!!state.sowing);
         if (seedWaiting) visit?.firstSeed('picked');
         seedWaiting = false;
-        if (!firstSeedCalled && !memory.learned.planted) { firstSeedCalled = true; callButton(); tell('seed', 300); }
+        if (!firstSeedCalled && !memory.learned.planted) { firstSeedCalled = true; tell('seed', 300); }
     });
+}
+// The seeds he carries, drawn round the button's rim, over it, the next to be planted on the left (each in its card's light), so they are seen as seeds: a number on
+// it was taken for a coin's (tried with a person, 29/12/2026). `leaving`: without the first, on its way to the ground
+const SEEDS_SHOWN = 7;
+function showSeeds(leaving = false) {
+    const carried = leaving ? memory.seeds.slice(1) : memory.seeds;
+    ui.seeds = carried.length;
+    ui.row = carried.slice(0, SEEDS_SHOWN).map((card, i, all) => ({
+        svg: seedSvg({ germ: `rgb(${world.seedLight(card).map(Math.round).join(',')})` }),
+        turn: `${(i - (all.length - 1) / 2) * 24}deg`,
+    }));
 }
 const seedFound = ({ card, x, d, light, up = 90 }) => addSeed(card, toScreen(x, d, up), light);
 // the card's name in the world (sidWorld.js PLACES) of each place's card id
@@ -1023,9 +1136,9 @@ const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).
 // A door to the card, at every place (her tree, Metta's nest, Upekkha's pond, Celebración's fire, Paciencia's boat,
 // Gratitud's house, Transformación's seed): sitting in lotus at its place, after PORTAL_AFTER s (230 ms, once his
 // legs are crossed) the world zooms in on him at his place (`zoom`, the world's canvases scaled about him) while it
-// gives way to the card itself, as its page shows it (CardTemplate.vue: its scene and, below, its reading), over the world (the
-// lab stays where it was, paused, under it). Its game is played there as on the card's page; nothing takes him back by
-// itself (the reading is there to be read): the labyrinth in the header's corner (`hasWorld`, where a card's page has
+// gives way to the card's scene, alone (CardTemplate.vue with `sceneOnly`: one screen that does not scroll, without the
+// reading of its page, which took the place of the game: tried with a person, 29/12/2026), over the world (the lab stays
+// where it was, paused, under it). Its game is played there as on the card's page; nothing takes him back by itself: the labyrinth in the header's corner (`hasWorld`, where a card's page has
 // the deck) or Escape goes back into the world, where he is still sitting, and if its rulito was born (the scene's
 // `rulito` event) it comes back with him, whole, over his head, with the card's affirmation. Without WebGL the scene
 // would be flat (no game), so there the place keeps its own rulito.
@@ -1040,10 +1153,12 @@ const thirdEye = { x: 0, y: 0 }, THIRD_EYE = 150;
 // and brings him to the middle: `k`, `dx`, `dy`, `ms`, `curve`)
 const ZOOM_IN = 'cubic-bezier(0.55, 0, 0.75, 0.2)';
 const zoom = reactive({ on: false, x: 0, y: 0, k: PORTAL_ZOOM, dx: 0, dy: 0, ms: PORTAL_FADE, curve: ZOOM_IN });
+// (in a meditation the camera comes nearer to him, about where he is on the screen; zoom.x and zoom.y, set as it starts)
+const near = computed(() => !!ui.guide?.started && !still);
 const zoomStyle = computed(() => ({
     transformOrigin: `${zoom.x}px ${zoom.y}px`,
-    transform: zoom.on ? `translate(${zoom.dx}px, ${zoom.dy}px) scale(${zoom.k})` : 'none',
-    transition: `transform ${zoom.on ? zoom.ms : 1400}ms ${zoom.on ? zoom.curve : 'ease-out'}`,
+    transform: zoom.on ? `translate(${zoom.dx}px, ${zoom.dy}px) scale(${zoom.k})` : near.value ? `scale(${GUIDE_NEAR})` : 'none',
+    transition: `transform ${zoom.on ? zoom.ms : near.value ? GUIDE_NEAR_MS : 1400}ms ${zoom.on ? zoom.curve : near.value ? 'cubic-bezier(0.4, 0, 0.3, 1)' : 'ease-out'}`,
 }));
 const zoomInto = (more = {}) => Object.assign(zoom, { on: true, x: sidOnScreen.x, y: sidOnScreen.y, k: PORTAL_ZOOM, dx: 0, dy: 0, ms: PORTAL_FADE, curve: ZOOM_IN }, more);
 const webgl = hasWebGL();
@@ -1065,7 +1180,7 @@ function portalWon() { portal.won = true; }
 
 // The chord of the place, formed over him as he sits there before its card opens (ChordBloom.vue, its own chunk): at
 // each of the seven places of the scale (first tried at Hogar, Sacca, Khanti and Pañña, December 2026); once formed it
-// goes into the score (heardChord). Once at each place, until he meets another of its beings
+// goes into the score (heardChord). Once at each place
 // (`memory.blooms`, kept once it has formed whole): getting up before takes it away, and it forms again next time.
 const ChordBloom = defineAsyncComponent(() => import('./ChordBloom.vue'));
 // The octave closed under Sporá's tree (OctaveBloom.vue, its own chunk)
@@ -1073,23 +1188,18 @@ const OctaveBloom = defineAsyncComponent(() => import('./OctaveBloom.vue'));
 const CHORD_BLOOM = new Set([25, 5, 4, 8, 6, 3, 31]);
 const bloom = reactive({ card: null, done: false });
 const bloomAt = () => ({ heart: sowAt.heart, crown: sidCrown });
-// It forms again at a place once he has met a being of its chord he had not met when it last formed there, so the
-// atoms he saw become the beings he knows now (`memory.bloomSaw`; kept before it was, it forms once more).
 // `/sid?acorde` forms it every time he sits at a place, to try it
 const BLOOM_ALWAYS = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('acorde');
 function bloomDue(card) {
     if (BLOOM_ALWAYS || !memory.blooms.includes(card)) return true;
     // (an octave on, each place's chord forms again the first time he sits there in this one: its note)
-    if (memory.octave > 0 && !memory.heard.includes(card)) return true;
-    const saw = memory.bloomSaw[card] ?? [], known = knownBeings();
-    return chordBeings(chordFor(card)).some((b) => known.has(b) && !saw.includes(b));
+    return memory.octave > 0 && !memory.heard.includes(card);
 }
 function bloomDone() {
     const card = bloom.card;
     bloom.card = null; bloom.done = true;
     if (card != null) {
         if (!memory.blooms.includes(card)) memory.blooms.push(card);
-        memory.bloomSaw[card] = chordBeings(chordFor(card)).filter((b) => knownBeings().has(b));
         saveMemory(memory);
     }
     if (card != null && ui.sitting && world.placeCard(state.x, state.d) === card && portal.card == null) openPortal(card);
@@ -1221,7 +1331,8 @@ function closePortal() {
     clearTimeout(portalTimer);
     paused = false; last = 0;
     state.portalDone = true;      // (not again until he gets up)
-    if (chordToFly != null) { const z = chordToFly; chordToFly = null; setTimeout(() => { if (!gone) flyChord(z); }, 900); }
+    if (chordToFly != null) { const z = chordToFly; chordToFly = null; flyChord(z); }
+    hold(won ? 5000 : 1500);      // (what he won and the card's words first)
     document.body.classList.remove('lab-portal');
     window.scrollTo(0, 0);
     zoom.on = false;            // (the world comes back out as the card fades)
@@ -1261,7 +1372,7 @@ const STILLNESS = 0.05;                       // the world's pace while he medit
 const picture = (src) => (typeof Image !== 'undefined' ? Object.assign(new Image(), { src: assetUrl(src) }) : null);
 // What the world remembers on this phone (worldMemory.js): the visits, the seeds he carries and what he has planted.
 // A seed he walks over is picked up (counted on the seed button); sitting in lotus away from the places, after a moment
-// (PLANT_AFTER, a few breaths) he plants the first he found in front of him, one each time he sits: it does not go straight there. It
+// (plantAfter, a breath more in each world) he plants the first he found in front of him, one each time he sits: it does not go straight there. It
 // flies out of the button to his heart (fly(), SOW.fly), goes down through him as a light only (SOW.through), on under
 // the ground to where it is planted, a glow under the earth (SOW.under; drawSowing), and is born out of the ground
 // there with its burst (burstAt, world.plant). What he planted grows a step each time he comes back to it (onGrow)
@@ -1285,7 +1396,6 @@ function overtureDone({ skipped, sound, seconds }) {
 }
 saveMemory(memory);
 refreshStory();
-ui.seeds = memory.seeds.length;
 // The very first visit teaches the world's one thing, in order: the words that open it, then a seed lying near him that
 // calls (rings of light on the ground; the button does not call meanwhile), then, picked up, the words of the seed and
 // the button calling (sitting plants it). Until it is planted the places do not think aloud and the marks of the story
@@ -1299,7 +1409,28 @@ const FIRST_MARK = { x: START_X + 300, d: 850 };     // (the first mark of the s
                                                      // not nearer: Paciencia's boat stands there when it comes first)
 // (after a few of his breaths, not at once: calm comes first and the planting comes of staying; meanwhile the seed shows in
 // the button, its glow growing in its own light with his breath (`--ready`), and getting up before it leaves keeps it)
-const PLANT_AFTER = 9;
+// How long depends on the world, in whole breaths of his (six beats, 6 s): one in Do (Hogar), 6 s from sitting to its
+// birth (PLANT_FIRST and the 3.3 s of sitting down and of its way under the ground), up to seven in Si (Vipassana), 42 s, so the worlds teach to stay a little
+// longer each. The very first is born as in Do wherever it is planted, so whoever does not know what a seed is for sees it.
+// PLANT_AFTER is the moment by a plant of his (tending it), the same in every world
+const PLANT_AFTER = 9, PLANT_FIRST = 2.7, PLANT_BREATH = 6;
+const plantAfter = () => PLANT_FIRST + (memory.learned.planted ? PLANT_BREATH * Math.max(0, OCTAVE_WORLDS.indexOf(world.zoneCard())) : 0);
+// (sitting, a seed still to be born: the sky's figures and the three lights wait for it, so the camera does not look up
+// and miss it)
+const seedPending = () => ui.sitting && !ui.guide && !state.planted && !state.tending && memory.seeds.length > 0
+    && !world.placeCard(state.x, state.d) && world.speakerNear(state.x, state.d, TREE_SIT)?.who !== 'spora';
+const FIGURE_REST = 3;                     // (s between the seed being born and the sky's figure)
+// Carrying seeds and never having planted one, the button calls again every SEED_CALL s while he is up, away from the places
+const SEED_CALL = 20;
+let seedCallT = 0;
+function callSeed(dt) {
+    const waiting = memory.seeds.length > 0 && !memory.learned.planted && !ui.sitting && !world.placeCard(state.x, state.d)
+        && !teaching.on && !thought.on && free();
+    seedCallT = waiting ? seedCallT + dt : 0;
+    if (seedCallT < SEED_CALL) return;
+    seedCallT = 0;
+    callButton();
+}
 const SOW = { fly: 0.9, through: 1.3, under: 0.8 };    // (seconds of each part of its way)
 const world = createWorld({
     clouds: picture('/assets/ciclos/clouds.webp'), moon: picture('/assets/ciclos/moon.webp'),
@@ -1319,11 +1450,16 @@ const world = createWorld({
     // the octave's seven notes heard: her tree calls with a column in their colours (until the octave closes there)
     octaveCall: () => (octaveDue() && !octave.done ? OCTAVE_COLOURS : null),
 });
+showSeeds();
 // The garden sings (as in Proteus): each plant his note, of its own card's chord, moved to the nearest that fits if it
 // clashes with the world where it grows (gardenNote in synth.js); it sings as he passes near it (sidWorld.js) and, while
 // he meditates among his plants (GARDEN.reach), they sing in turn from left to right, slowly, each swaying as it sings;
 // then they rest a long while (GARDEN.rest s) before singing again, so a plant does not keep ringing by him
-const GARDEN = { reach: 900, first: 2.6, step: 0.75, rest: 7 };
+// (each on a beat of the world's pulse, one after another: `step` is only less than a beat; asked for GARDEN_LEAD of a
+// beat before, as its note waits for the next quarter, `garden` in synth.js)
+const GARDEN = { reach: 900, first: 2.6, step: 0.5, rest: 7 }, GARDEN_LEAD = 0.2;
+// The pulse, for his breath and for the garden's round (his own: it does not slow as he meditates)
+const pulse = createPulse();
 function sing(p, level = 1) {
     if (ui.guide) return;                           // (a meditation is silence)
     const midi = gardenNote(chordFor(world.cardIdOf(p.card)), chordFor(world.zoneCard()), p.pick, p.grown);
@@ -1378,7 +1514,7 @@ const state = {
     guide: null,                   // a finger held down, guiding him ({ id, screen, t })
     mark: null,                    // where he was sent, on the floor ({ x, d, t }): a ring of dots there, fading
     action: null,                  // { name, t, dur, ... }
-    breath: 0, blink: 0, nextBlink: 2, ready: 0, split: null,
+    breath: 0, inward: 0, guideT: 0, blink: 0, nextBlink: 2, ready: 0, split: null,
     pointer: null, pointerAt: 0,   // the pointer on the screen (px / k)
     glance: null, nextGlance: 3,
     feet: [null, null],            // his feet on the floor: { x, d, y } (y: lifted), each at its own depth
@@ -1746,15 +1882,18 @@ const LOOK_HORIZON = { touch: 0.6, wide: 0.52 };
 function skyHeight() {
     if (starBox.value) starBox.value.style.height = `${Math.ceil(view.top + (view.h - view.top) * (ui.touch ? LOOK_HORIZON.touch : LOOK_HORIZON.wide)) + 2}px`;
 }
+// (how far the camera has gone up, 0..1, softly)
+const lookUpBy = () => { const e = state.look ?? 0; return e * e * (3 - 2 * e); };
 function lookAt() {
-    const e = state.look ?? 0, k = e * e * (3 - 2 * e);
+    const k = lookUpBy();
     const at = view.horizon0 + ((ui.touch ? LOOK_HORIZON.touch : LOOK_HORIZON.wide) - view.horizon0) * k;
     view.floor = (state.ground * view.k - (view.top + (view.h - view.top) * at)) / view.k;
 }
 
 function pointerTo(e) {
     const r = canvas.value.getBoundingClientRect();
-    return { x: (e.clientX - r.left) / view.k, y: (e.clientY - r.top) / view.k };
+    const near = r.width / (canvas.value.offsetWidth || r.width);           // (the camera nearer, in a meditation)
+    return { x: (e.clientX - r.left) / near / view.k, y: (e.clientY - r.top) / near / view.k };
 }
 // Where a touch sends him: on the floor, to that place (in depth too); in the air, that way, where he is in depth
 function placeOf(screen) {
@@ -1964,8 +2103,9 @@ function update(dt, now) {
     // sitting in lotus, the world's time all but stops (softly, as he settles; and comes back as he gets up); not while
     // the Samas walk
     const meditating = ui.sitting && springs.drop.x > (STAND - SIT) * 0.8;
+    const pulseWas = pulse.step(dt);
     state.pace += ((meditating && !playingSamas() ? STILLNESS : 1) - state.pace) * Math.min(1, dt * (meditating ? 0.9 : 1.6));
-    world.update(dt, playingSamas() ? { x: samas.x, d: samas.d, sitting: false, pace: state.pace, visitor: true } : { x: state.x, d: state.d, sitting: meditating, pace: state.pace });
+    world.update(dt, playingSamas() ? { x: samas.x, d: samas.d, sitting: false, pace: state.pace, visitor: true } : { x: state.x, d: state.d, sitting: meditating, pace: state.pace, air });
     // (how far he walked this frame, for the analytics)
     if (wasAt) visit?.moved(Math.hypot(state.x - wasAt.x, state.d - wasAt.d), lastInput);
     wasAt = { x: state.x, d: state.d };
@@ -1978,10 +2118,10 @@ function update(dt, now) {
     const byTree = seated && card == null && world.speakerNear(state.x, state.d, TREE_SIT)?.who === 'spora';
     const atTree = byTree && !ui.guide && octaveDue() && underSpora();
     // away from the places, with seeds, he plants one in front of him (once each time he sits)
-    // (the seed leaves the button SOW.fly s before PLANT_AFTER and flies to his heart; then, as a light, through him and
+    // (the seed leaves the button SOW.fly s before plantAfter() and flies to his heart; then, as a light, through him and
     // under the ground to where it is born)
     if (!ui.sitting) {
-        if (state.sowing && !state.planted) ui.seeds = memory.seeds.length;   // (he got up before it was born: it stays his)
+        if (state.sowing && !state.planted) showSeeds();   // (he got up before it was born: it stays his)
         state.plantT = 0; state.planted = false; state.sowing = null; state.portalDone = false; state.tending = null;
         bloom.card = null; bloom.done = false;
         if (octave.on) zoom.on = false;
@@ -2004,13 +2144,13 @@ function update(dt, now) {
             }
         }
     } else if (seated && !card && !state.planted && memory.seeds.length) {
-        state.plantT += dt;
-        if (!state.sowing && state.plantT >= PLANT_AFTER - SOW.fly) {
+        if (!story.open) state.plantT += dt;           // (never born under the notebook)
+        if (!state.sowing && state.plantT >= plantAfter() - SOW.fly) {
             const light = world.seedLight(memory.seeds[0]), id = world.cardIdOf(memory.seeds[0]);
             // (the chord of the seed's own card; a seed of light, of no card, takes the world's)
             const own = id == null ? null : chordFor(id);
             state.sowing = { t: 0, x: state.x, d: state.d - 110, light, own };
-            ui.seeds = memory.seeds.length - 1;
+            showSeeds(true);
             fly(buttonMiddle(), { ...sowAt.heart }, light, null, SOW.fly * 1000);
             // (the chord climbs all along its way, and leaps to the octave as it is born: the law of octaves)
             play('sow', { span: SOW.fly + SOW.through + SOW.under, own });
@@ -2020,6 +2160,8 @@ function update(dt, now) {
             const w = state.sowing;
             state.sowing = null;
             state.planted = true;
+            if (teaching.story) teaching.on = false;      // (the words that said it would sprout: it has)
+            hold(3400);
             if (!still) burstAt(toScreen(w.x, w.d), `rgb(${w.light.map(Math.round).join(',')})`);
             const seed = memory.seeds.shift(), kinds = herbPlanted(), g = world.plant(seed, w.x, w.d, newPlants(seed, kinds)), kind = kindOf(g.name);
             memory.planted.push(g);
@@ -2028,11 +2170,11 @@ function update(dt, now) {
             if (kind && !kinds.has(kind)) {
                 visit?.plantDiscovered(kind, kinds.size + 1);
                 // (a kind never planted before: a spark of its colour flies into the notebook, where it is kept)
-                const first = !story.shown, at = toScreen(w.x, w.d, 60), light = w.light;
-                if (first) holdNotebook();
-                setTimeout(() => { if (!gone) intoNotebook(at, light, 14, () => firstOpen('herbarium')); }, 900);
+                // (first the plant is seen being born, whole)
+                if (!story.shown) holdNotebook();
+                onStage(() => intoNotebook(toScreen(w.x, w.d, 60), w.light, 14, () => firstOpen('herbarium')), INTO_NOTEBOOK);
             }
-            ui.seeds = memory.seeds.length;
+            showSeeds();
             learn('planted');
             firstVisit = false;
             refreshStory();
@@ -2043,7 +2185,7 @@ function update(dt, now) {
     // meditating among his plants (away from the places), they sing in turn
     if (seated && card == null && portal.card == null && !ui.guide && samas.phase === 'off') {
         state.roundT -= dt;
-        if (state.roundT <= 0) {
+        if (state.roundT <= 0 && pulse.crossed(1 - GARDEN_LEAD, pulseWas)) {
             const seen = new Set(), round = world.plantsNear(state.x, state.d, GARDEN.reach)
                 .filter((p) => Math.hypot(p.x - state.x, (p.d - state.d) * 1.6) < GARDEN.reach && !seen.has(p.key) && seen.add(p.key))
                 .sort((a, b) => a.x - b.x);
@@ -2056,14 +2198,13 @@ function update(dt, now) {
         }
     } else { state.roundT = GARDEN.first; state.roundI = 0; }
     // beside a pair of Samas a few seconds (not while a seed is on its way into the ground), one passes to them
-    if (seated && card == null && portal.card == null && !ui.guide && samas.phase === 'off' && !samas.tried && !state.sowing && state.sitT > SAMAS_JOIN.after && !meeting()) {
+    if (seated && card == null && portal.card == null && !ui.guide && samas.phase === 'off' && !samas.tried && !state.sowing && state.sitT > SAMAS_JOIN.after && free()) {
         const pair = world.samasNear(state.x, state.d, SAMAS_JOIN.near);
         if (pair) joinSamas(pair);
     }
     // beside Sad, once he has spoken to him, a few seconds: Sad opens his eyes and they go to play hide and seek
-    if (metThisVisit.has('particular') && !world.sadNear(state.x, state.d, SAD_AWAY)) metThisVisit.delete('particular');
     if (seated && card == null && portal.card == null && !ui.guide && samas.phase === 'off' && !state.sadTried && !state.sowing
-        && state.sitT > SAD_JOIN.after && memory.met.includes('particular') && !metThisVisit.has('particular') && !meeting()) {
+        && state.sitT > SAD_JOIN.after && memory.met.includes('particular') && free()) {
         const sad = world.sadNear(state.x, state.d, SAD_JOIN.near);
         if (sad) {
             state.sadTried = true; sadItem = sad;
@@ -2082,11 +2223,11 @@ function update(dt, now) {
     state.ring += ((at != null ? 1 : 0) - state.ring) * Math.min(1, dt * (at != null ? 2.5 : 4));
     if (at != null) {
         state.ringCard = at;
-        if (!memory.learned.place) { state.placeCall -= dt; if (state.placeCall <= 0) { callButton(); state.placeCall = HINT_AT_PLACE; } }
+        if (!memory.learned.place) { state.placeCall -= dt; if (state.placeCall <= 0 && free()) { callButton(); state.placeCall = HINT_AT_PLACE; } }
     } else state.placeCall = 0.5;
     // at a door to a card, the card's scene instead of the rulito here
     const door = card != null && PORTALS.has(card) && webgl && !ui.guide;
-    if (door && !state.portalDone && portal.card == null && state.underTree >= PORTAL_AFTER) {
+    if (door && !state.portalDone && portal.card == null && state.underTree >= PORTAL_AFTER && !(teaching.on && teaching.story) && !met.being && !story.open) {
         // (at the places on trial its chord forms over him first, ChordBloom.vue, and the card opens once it has)
         if (CHORD_BLOOM.has(card) && !still && !bloom.done && bloomDue(card)) { if (bloom.card == null) bloom.card = card; }
         else openPortal(card);
@@ -2119,22 +2260,23 @@ function update(dt, now) {
     think(dt);
     daySecrets(dt, seated && samas.phase === 'off');
     nightSecrets(dt, seated && samas.phase === 'off');
+    runStage();
     callNotebook(dt);
+    callSeed(dt);
     lookAt();
     // the meditation chosen (meditate): it starts as he has settled in lotus, and goes by in real time
     if (ui.guide && meditating) {
         const g = ui.guide;
-        if (!g.started) { g.started = true; play('bowl'); }
+        if (!g.started) { zoom.x = sidOnScreen.x; zoom.y = sidOnScreen.y; g.started = true; play('bowl'); }
         // (a soft breath to follow, at the start of each one, with him: breathAt)
         if (g.t >= g.breaths * (BREATH_IN + BREATH_OUT)) { g.breaths += 1; play('guideBreath'); }
-        g.t += dt;
+        g.t += dt; state.guideT = g.t;
         if (g.t >= g.total) endGuide(true);
     }
+    state.inward += ((ui.guide?.started ? 1 : 0) - state.inward) * Math.min(1, dt * (ui.guide?.started ? 0.6 : 1.6));
+    air.on = still ? 0 : state.inward;
     // (sitting a while without one, the three lights are offered once, for a moment)
-    if (meditating && !ui.guide && !peeked && !memory.learned.guided && state.sitT > GUIDE_PEEK && samas.phase === 'off') {
-        peeked = true; ui.choose = true; ui.peek = true;      // (offered, the world is not dimmed)
-        peekTimer = setTimeout(() => { if (ui.peek) ui.choose = false; }, 4500);
-    }
+    offerGuide(dt, meditating);
     if (state.rul) {
         const r = state.rul;
         r.age += dt; r.pop = Math.max(0, r.pop - dt * 2.2);
@@ -2161,22 +2303,22 @@ function update(dt, now) {
     // the seed about to be planted shows in the button: its glow grows in its own light, breathing with him, until it
     // leaves for his heart (set on the button itself, not through Vue, as it changes every frame)
     const readying = ui.sitting && !ui.guide && !state.planted && !state.sowing && !state.tending && memory.seeds.length > 0 && !world.placeCard(state.x, state.d);
-    const ready = readying ? Math.min(1, state.plantT / (PLANT_AFTER - SOW.fly)) : 0;
+    const ready = readying ? Math.min(1, state.plantT / (plantAfter() - SOW.fly)) : 0;
     const shown = state.ready + (ready - state.ready) * Math.min(1, dt * (ready > state.ready ? 4 : 8));
     if (Math.abs(shown - state.ready) > 0.002 || (shown === 0 && state.ready !== 0)) {
         state.ready = shown < 0.004 ? 0 : shown;
         const el = lotusEl.value;
         if (el) {
             if (readying) el.style.setProperty('--ready-light', world.seedLight(memory.seeds[0]).map(Math.round).join(','));
-            el.style.setProperty('--ready', (state.ready * (0.75 + 0.25 * Math.sin(now / 1000 * Math.PI * 2 * 0.16))).toFixed(3));
+            el.style.setProperty('--ready', (state.ready * (0.75 + 0.25 * Math.sin(turnOf(pulse.beats, 6)))).toFixed(3));
         }
     }
     // the instant of split colours as he sits and gets up (splitWorld)
     if (state.split) state.split.t += dt;
 
     // Breathing (slower and deeper sitting), blinking, looking
-    const rate = ui.sitting ? 0.16 : 0.26;
-    state.breath = ui.guide?.started ? (breathAt(ui.guide.t) * 2 - 1) * 1.5 : Math.sin(now / 1000 * Math.PI * 2 * rate) * (ui.sitting ? 1.3 : 1);
+    // (six beats a breath sitting, four up)
+    state.breath = ui.guide?.started ? (breathAt(ui.guide.t) * 2 - 1) * (1.5 + 1.5 * state.inward) : Math.sin(turnOf(pulse.beats, ui.sitting ? 6 : 4)) * (ui.sitting ? 1.3 : 1);
     state.nextBlink -= dt;
     if (state.nextBlink <= 0) { state.blink = 0.16; state.nextBlink = 2 + Math.random() * 3.5; }
     state.blink = Math.max(0, state.blink - dt);
@@ -2408,7 +2550,7 @@ function draw() {
     const W = view.w / view.k;
 
     // The floor, back to the horizon, and him on it at his depth (smaller and nearer the middle the farther back)
-    world.drawSky(c, { width: W, cam: state.cam, d: playingSamas() ? samas.d : state.d }, Math.max(view.top, SKY_CLEAR) / view.k, horizon());   // (the sun's way and the clouds in the sky below the strip under the clock; the sky's colour up to the top)
+    world.drawSky(c, { width: W, cam: state.cam, d: playingSamas() ? samas.d : state.d, look: lookUpBy() }, Math.max(view.top, SKY_CLEAR) / view.k, horizon());   // (the sun's way and the clouds in the sky below the strip under the clock; the sky's colour up to the top)
     drawCloudFigure(c);                                       // (the day's secret: the clouds that come together into a figure)
     // the zone's colours: his line and body, the colour under the starry night, and the header's icons cream by night
     INK = world.ink(); FILL = world.white();
@@ -2648,7 +2790,9 @@ function draw() {
     c.restore();
     world.draw(c, place, (d) => d <= state.d, playingSamas() ? { x: samas.x, d: samas.d } : { x: state.x, d: state.d });   // and what is in front of him (faint close to him, or to the Samas)
     drawSamasLight(c);
+    drawAir(c);
     drawWisdom(c);
+    drawBed(c);
     if (state.sowing && state.sowing.t >= SOW.fly && !still) drawSowing(c, state.sowing, toScreen(state.sowing.x, state.sowing.d));
     drawButterfly(c);
     splitWorld(el);
@@ -2741,6 +2885,41 @@ function drawWisdom(c) {
 // The seed he plants, once it is in him (in px of the screen): only its light, going down through him from his heart
 // to the ground (his body lit softly round it), and under the ground a glow running to where it is born
 const sowAt = { heart: { x: 0, y: 0 }, base: { x: 0, y: 0 }, size: 1 };
+// Where the seed is going to be born, on the ground in front of him: from the moment he sits something is seen happening
+// there, a light that grows and a little galaxy of particles gathering over it (SeedBed.vue; `bed`, followed here each
+// frame), fuller and brighter with the seconds, so whoever sits sees that something is coming and stays. Without WebGL
+// or with reduced motion, a plain ring that closes instead of the particles
+const SeedBed = defineAsyncComponent(() => import('./SeedBed.vue'));
+const bed = reactive({ on: false }), BED_BURST = 1.4;
+const bedNow = { x: 0, y: 0, size: 1, ready: 0, close: 0, born: false, breath: 0, light: [255, 244, 214], place: null, until: 0 };
+const bedAt = () => bedNow;
+function drawBed(c) {
+    const s = state.sowing, ready = s ? 1 : state.ready, now = performance.now() / 1000, B = bedNow;
+    const waiting = ready > 0.01 && !!(s || (ui.sitting && memory.seeds.length));
+    if (waiting && !B.born) {
+        const under = s ? SOW.fly + SOW.through + SOW.under - s.t : 9;
+        Object.assign(B, { ready, close: Math.max(0, Math.min(1, 1 - under / SOW.under)), place: { x: s?.x ?? state.x, d: s?.d ?? state.d - 110 }, light: s?.light ?? world.seedLight(memory.seeds[0]) });
+        B.sown = !!s;
+    } else if (B.born) { if (now > B.until) { B.born = false; B.place = null; } }
+    else if (B.sown && state.planted) Object.assign(B, { born: true, sown: false, until: now + BED_BURST });      // (it has just come up)
+    else { B.ready = state.ready; B.sown = false; if (ready <= 0.01) B.place = null; }
+    if (bed.on !== !!B.place) bed.on = !!B.place;
+    if (!B.place) return;
+    const at = toScreen(B.place.x, B.place.d), turn = turnOf(pulse.beats, 6), full = Math.PI * 2, r = 175 * sowAt.size;
+    B.x = at.x; B.y = at.y; B.size = sowAt.size; B.breath = turn;
+    const a = (B.born ? Math.max(0, (B.until - now) / BED_BURST) : 0.2 + 0.8 * B.ready) * Math.min(1, B.ready * 8) * (0.85 + 0.15 * Math.sin(turn)), rgb = B.light.map(Math.round).join(',');
+    c.save();
+    c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    c.translate(at.x, at.y); c.scale(1, 0.36);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, r * 1.5);
+    g.addColorStop(0, `rgba(255,250,228,${0.8 * a})`); g.addColorStop(0.4, `rgba(${rgb},${0.5 * a})`); g.addColorStop(1, `rgba(${rgb},0)`);
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, r * 1.5, 0, full); c.fill();
+    if ((still || !webgl) && !B.born) {
+        c.lineWidth = 5; c.lineCap = 'round';
+        for (const [to, colour] of [[1, 'rgba(255,251,234,0.35)'], [B.ready, '#FFFBEA']]) { c.strokeStyle = colour; c.beginPath(); c.arc(0, 0, r, -Math.PI / 2, -Math.PI / 2 + to * full); c.stroke(); }
+    }
+    c.restore();
+}
 function drawSowing(c, w, to) {
     const ease = (u) => u * u * (3 - 2 * u), lerp = (a, b, u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });
     const rgb = w.light.map(Math.round).join(','), size = sowAt.size, t = w.t - SOW.fly;
@@ -2768,12 +2947,13 @@ function drawSowing(c, w, to) {
 // While he meditates the world's time all but stops (state.pace), the screen is kept on (keepAwake) and a sitting can
 // last minutes: half the frames are enough then (30 a second), and the phone's battery feels it. Not while something
 // moves at its own speed: a seed going into the ground, a rulito being born, the zoom into a card, the Samas walking
-let halfFrame = false;
 const calm = () => ui.sitting && state.pace < 0.2 && !playingSamas() && !state.sowing && !(state.rul && !state.rul.full) && !zoom.on;
+// (nor more under the overture or the notebook, which hide it or blur it)
+const covered = () => overture.on || story.open;
 function loop(now) {
     raf = requestAnimationFrame(loop);
     if (paused) return;           // (under a card's scene)
-    if (calm()) { halfFrame = !halfFrame; if (halfFrame) return; } else halfFrame = false;
+    if (now - last < (calm() || covered() ? 28 : FRAME_MIN)) return;
     const dt = Math.min(0.05, (now - (last || now)) / 1000);
     last = now;
     update(dt, now);
@@ -2785,6 +2965,7 @@ if (typeof window !== 'undefined') window.__sid = { bloom, octave, closeOctave, 
 
 onMounted(() => {
     document.body.classList.add('lab-page');
+    setPulse(true);
     try { localStorage.setItem(WORLD_RESUME, String(Date.now())); } catch { /* (not kept) */ }
     document.addEventListener('visibilitychange', onVisibility);
     ui.touch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
@@ -2796,7 +2977,7 @@ onMounted(() => {
     for (const ms of [400, 1500]) setTimeout(() => { if (!gone && safeTop() !== Math.round(view.top)) resize(); }, ms);
     window.addEventListener('resize', resize);
     // (a shooting star that passes near sounds, as in the app's other night skies; only when the night is out)
-    stars = createStarField(starCanvas.value, starBox.value, { pace: () => state.pace, shown: () => nightShown, half: calm, onShoot: () => { if (world.night() > 0.5 && !ui.guide) play('star'); starFell(); } });
+    stars = createStarField(starCanvas.value, starBox.value, { pace: () => state.pace, shown: () => nightShown, half: () => calm() || covered(), hush: () => state.lookUp || !free(), onShoot: () => { if (world.night() > 0.5 && !ui.guide) play('star'); return starFell(); } });
     raf = requestAnimationFrame(loop);
     if (!overture.on) { scheduleHint(); tell('intro', 1400); }
     // (where he is, every few seconds)
@@ -2812,6 +2993,7 @@ onBeforeUnmount(() => {
     visit?.finish();
     document.body.classList.remove('lab-page', 'lab-night', 'lab-portal', 'lab-story');
     setHush(false);
+    setPulse(false);
     clearTimeout(portalTimer); clearTimeout(houseTimer);
     setCardChord(null);
     cancelAnimationFrame(raf);
@@ -2840,21 +3022,22 @@ onBeforeUnmount(() => {
         <!-- the rulito draws itself on its own canvas, which this scene lays over his head -->
         <Rulito ref="rulito" class="offstage" :color="rulitoColour" :colors="rulitoColours" />
         <canvas ref="canvas" :style="zoomStyle" @pointermove="onMove" @pointerdown="onDown" @pointerup="onUp" @pointercancel="onUp"></canvas>
+        <SeedBed v-if="bed.on && webgl && !still" :at="bedAt" />
         <!-- a being met, as the overture told it: its atom over it, opening into the being in dots -->
         <BeingBloom v-if="met.being" :being="met.being" :at="met.at" @done="beingFormed" />
         <!-- the chord of the place where he sits, forming over him before its card opens (on trial at two places) -->
-        <ChordBloom v-if="bloom.card != null" :card="bloom.card" :at="bloomAt" :known="knownBeings()" @done="bloomDone" />
+        <ChordBloom v-if="bloom.card != null" :card="bloom.card" :at="bloomAt" @done="bloomDone" />
         <OctaveBloom v-if="octave.on" :at="octaveAt" @born="octaveBorn" @done="octaveDone" />
         <!-- what a place thinks as he comes near (thoughts.js), over it in the sky -->
-        <Transition name="thought">
-            <p v-if="thought.on" ref="thoughtEl" class="thought glass" :class="{ light: teaching.light }" :style="{ color: teaching.light ? null : teaching.ink }">
-                {{ $i18n.locale === 'en' ? thought.en : thought.es }}
+        <Transition name="thought" :duration="{ enter: 2200, leave: 1400 }">
+            <p v-if="thought.on" ref="thoughtEl" class="thought" :class="{ light: teaching.light }" :style="{ color: teaching.light ? null : teaching.ink }">
+                <span class="cloud glass" aria-hidden="true"></span><span class="words">{{ $i18n.locale === 'en' ? thought.en : thought.es }}</span>
             </p>
         </Transition>
         <!-- the affirmation of the card of the place where he meditates, written by hand in the sky -->
-        <Transition name="teaching">
-            <p v-if="teaching.on" ref="teachingEl" class="teaching glass" :class="{ light: teaching.light }" :style="{ color: teaching.light ? null : teaching.ink }">
-                {{ $i18n.locale === 'en' ? teaching.en : teaching.es }}
+        <Transition name="teaching" :duration="{ enter: 1600, leave: 900 }">
+            <p v-if="teaching.on" ref="teachingEl" class="teaching" :class="{ light: teaching.light }" :style="{ color: teaching.light ? null : teaching.ink }">
+                <span class="cloud glass" aria-hidden="true"></span><span class="words">{{ $i18n.locale === 'en' ? teaching.en : teaching.es }}</span>
             </p>
         </Transition>
         <!-- inside Gratitud's house: the hide and seek (enterHouse), over the world and under the header -->
@@ -2877,7 +3060,10 @@ onBeforeUnmount(() => {
             <div v-if="ui.choose && !ui.peek" class="veil" @pointerdown.stop="ui.choose = false"></div>
         </Transition>
         <Transition name="choose">
-            <div v-if="ui.choose" class="choose" :class="{ light: teaching.light }" role="menu">
+            <p v-if="ui.choose" class="choose-title" :class="{ above: ui.seeds }">{{ $i18n.locale === 'en' ? 'Breathe with Sid' : 'Respirar con Sid' }}</p>
+        </Transition>
+        <Transition name="choose">
+            <div v-if="ui.choose" class="choose" :aria-label="$i18n.locale === 'en' ? 'Breathe with Sid' : 'Respirar con Sid'" :class="{ light: teaching.light, offered: ui.peek, above: ui.seeds }" role="menu">
                 <button v-for="m in GUIDE_MINUTES" :key="m" class="minutes" :class="{ hover: ui.hover === m }" role="menuitem" :data-minutes="m" @click="meditate(m)">
                     <span class="dot" aria-hidden="true"></span>{{ m }} min
                 </button>
@@ -2974,19 +3160,19 @@ onBeforeUnmount(() => {
                 </div>
             </div>
         </Transition>
-        <button ref="lotusEl" class="lotus glass" :class="{ on: ui.sitting, hint: ui.hint, press: ui.press, popped: ui.pop && ui.choose }" :aria-pressed="ui.sitting" :aria-label="$i18n.locale === 'en' ? 'Lotus' : 'Loto'" :title="$i18n.locale === 'en' ? 'Lotus' : 'Loto'"
+        <button ref="lotusEl" class="lotus glass" :class="{ on: ui.sitting, hint: ui.hint, press: ui.press, popped: ui.pop && ui.choose }" :aria-pressed="ui.sitting" :aria-label="($i18n.locale === 'en' ? 'Lotus' : 'Loto') + (ui.seeds ? `, ${ui.seeds} ${$i18n.locale === 'en' ? (ui.seeds === 1 ? 'seed' : 'seeds') : (ui.seeds === 1 ? 'semilla' : 'semillas')}` : '')" :title="$i18n.locale === 'en' ? 'Lotus' : 'Loto'"
             @pointerdown="seedDown" @pointermove="seedMove" @pointerup="seedUp" @pointercancel="seedUp" @click="seedClick">
             <span class="seed" aria-hidden="true"></span>
             <!-- a meditation's time going by: a line of light round the seed that closes -->
             <svg v-if="ui.guide" class="time" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" pathLength="1" :style="{ strokeDashoffset: (1 - guideLeft).toFixed(4) }" /></svg>
             <!-- the seeds he carries (picked up walking, planted sitting in lotus away from the places) -->
-            <span v-if="ui.seeds" :key="ui.seedPop" class="count">{{ ui.seeds }}</span>
+            <span v-for="(s, i) in ui.row" :key="i" class="carried" :style="{ '--turn': s.turn }" aria-hidden="true" v-html="s.svg"></span>
         </button>
     </div>
-    <!-- the card of the place where he meditates (openPortal), as its own page shows it -->
+    <!-- the card of the place where he meditates (openPortal): only its scene, with its game -->
     <Transition name="portal">
         <div v-if="portal.card != null" class="portal content cardPage">
-            <CardTemplate :id="String(portal.card)" entry="lab" play @rulito="portalWon" />
+            <CardTemplate :id="String(portal.card)" entry="lab" play sceneOnly @rulito="portalWon" />
         </div>
     </Transition>
     </div>
@@ -3037,29 +3223,48 @@ canvas {
     font-size: clamp(30px, 7.2vw, 44px);
     line-height: 1.15;
     pointer-events: none;
-    /* on the app's frosted glass (its noise and its blur, .glass), as a soft cloud: an uneven round shape that breathes
-       slowly and whose edge fades into the sky, so it reads over anything (a cloud, the sun, the moon) and is not a box */
     width: fit-content;
     max-width: min(520px, calc(100% - 24px));
-    padding: 32px 52px 36px;
+    padding: 22px 52px 20px;
+}
+/* what the words are written on, theirs and a thought's: the app's frosted glass (its noise and its blur, .glass) as a
+   soft cloud, an uneven round shape whose edge fades into the sky, so it reads over anything (a cloud, the sun, the moon)
+   and is not a box. It lies behind the words, a little bigger than them, and only it fades at its edge: round as it is,
+   it cut the ends of the first and last lines when the words were inside its mask */
+.cloud {
+    position: absolute;
+    inset: -14% -8%;
     border: none;
     background-color: rgba(247, 248, 241, 0.62);
     box-shadow: none;
     border-radius: 46% 54% 44% 56% / 56% 46% 54% 44%;
     -webkit-mask-image: radial-gradient(closest-side, #000 80%, transparent 100%);
     mask-image: radial-gradient(closest-side, #000 80%, transparent 100%);
-    animation: teaching-breath 9s ease-in-out infinite alternate;
 }
-.teaching.light { color: #F7F8F1; background-color: rgba(16, 30, 52, 0.5); }
+.teaching .cloud { animation: teaching-breath 9s ease-in-out infinite alternate; }
+.words { position: relative; }
+/* (a low window, or a phone on its side: smaller and wider, clear of the seed's button) */
+@media (max-height: 520px) {
+    .teaching { top: calc(60px + env(safe-area-inset-top, 0px)); font-size: 26px; max-width: min(600px, calc(100% - 24px)); }
+}
+.teaching.light, .thought.light { color: #F7F8F1; }
+.light > .cloud { background-color: rgba(16, 30, 52, 0.5); }
 @keyframes teaching-breath {
     from { border-radius: 46% 54% 44% 56% / 56% 46% 54% 44%; }
     to { border-radius: 54% 46% 56% 44% / 46% 56% 44% 54%; }
 }
-@media (prefers-reduced-motion: reduce) { .teaching { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .teaching .cloud { animation: none; } }
 .teaching-enter-active { transition: opacity 1.6s ease-out, transform 1.6s ease-out; }
 .teaching-leave-active { transition: opacity 0.9s ease-in; }
 .teaching-enter-from { opacity: 0; transform: translateY(8px); }
 .teaching-leave-to { opacity: 0; }
+/* (the words and their cloud come and go each by itself: faded together, the glass loses its blur until they are whole) */
+.teaching.teaching-enter-from, .teaching.teaching-leave-to { opacity: 1; }
+.teaching-enter-active > span { transition: opacity 1.6s ease-out; }
+.teaching-leave-active > span { transition: opacity 0.9s ease-in; }
+.thought-enter-active > span { transition: opacity 2.2s ease-out; }
+.thought-leave-active > span { transition: opacity 1.4s ease-in; }
+.teaching-enter-from > span, .teaching-leave-to > span, .thought-enter-from > span, .thought-leave-to > span { opacity: 0; }
 /* a place's thought: written by hand in the sky over it, on the app's frosted glass as the teaching's card (a soft cloud
    that breathes, its edge fading into the sky), so it reads over anything */
 .thought {
@@ -3076,17 +3281,7 @@ canvas {
     font-size: clamp(24px, 5.6vw, 34px);
     line-height: 1.15;
     pointer-events: none;
-    border: none;
-    background-color: rgba(247, 248, 241, 0.62);
-    box-shadow: none;
-    border-radius: 46% 54% 44% 56% / 56% 46% 54% 44%;
-    -webkit-mask-image: radial-gradient(closest-side, #000 80%, transparent 100%);
-    mask-image: radial-gradient(closest-side, #000 80%, transparent 100%);
 }
-.thought.light { color: #F7F8F1; background-color: rgba(16, 30, 52, 0.5); }
-.thought-enter-active { transition: opacity 2.2s ease-out; }
-.thought-leave-active { transition: opacity 1.4s ease-in; }
-.thought-enter-from, .thought-leave-to { opacity: 0; }
 /* the meditations' menu, as an iPhone's long press: the world dims behind a veil and the menu grows up out of the seed
    on a spring, on the seed's own glass (.glass, darkened a little, a cream line round it): ethereal, as the
    button; the one under the finger lights up */
@@ -3123,7 +3318,25 @@ canvas {
     /* (it grows out of the seed: from the middle of the button, under it) */
     transform-origin: 50% calc(100% + 58px);
 }
+/* (clear of the seeds he carries, over the button's rim) */
+.choose.above { bottom: calc(154px + env(safe-area-inset-bottom, 0px)); }
 .choose.light { background-color: rgba(28, 44, 66, 0.4); }
+/* what the minutes are for, written by hand over them */
+.choose-title {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(222px + env(safe-area-inset-bottom, 0px));
+    margin: 0;
+    text-align: center;
+    font-family: Caveat, cursive;
+    font-size: 30px;
+    line-height: 1.1;
+    color: #F7F8F1;
+    text-shadow: 0 0 14px rgba(20, 50, 70, 0.75), 0 0 4px rgba(20, 50, 70, 0.6);
+    pointer-events: none;
+}
+.choose-title.above { bottom: calc(232px + env(safe-area-inset-bottom, 0px)); }
 .minutes {
     /* the light above, the minutes under it */
     display: flex;
@@ -3166,6 +3379,11 @@ canvas {
     box-shadow: 0 0 8px 2px rgba(255, 220, 140, 0.8);
 }
 .minutes .dot { margin: 3px 0; }      /* (each light in a box 16 high, so the three words line up) */
+/* offered, the three lights call one after another */
+.choose.offered .dot { animation: offered 3s ease-in-out infinite; }
+.choose.offered .minutes:nth-child(2) .dot { animation-delay: 0.4s; }
+.choose.offered .minutes:nth-child(3) .dot { animation-delay: 0.8s; }
+@keyframes offered { 0%, 60%, 100% { transform: none; } 25% { transform: scale(1.4); } }
 .minutes[data-minutes="3"] .dot { width: 13px; height: 13px; margin: 1.5px 0; }
 .minutes[data-minutes="5"] .dot { width: 16px; height: 16px; margin: 0; }
 .choose-enter-active { transition: transform 460ms cubic-bezier(0.3, 1.45, 0.55, 1), opacity 200ms ease-out; }
@@ -3177,7 +3395,7 @@ canvas {
 @media (prefers-reduced-motion: reduce) {
     .choose-enter-active, .choose-leave-active { transition: opacity 200ms; }
     .choose-enter-from, .choose-leave-to { transform: none; }
-    .choose-enter-active .minutes { animation: none; }
+    .choose-enter-active .minutes, .choose.offered .dot { animation: none; }
 }
 /* held, the seed sinks slowly; as the menu opens it pops back up */
 .lotus.press { transform: scale(0.9); transition: transform 450ms cubic-bezier(0.4, 0, 0.6, 1), box-shadow 400ms ease-out; }
@@ -3194,17 +3412,19 @@ canvas {
 }
 .lotus .time circle {
     fill: none;
-    stroke: rgba(255, 248, 226, 0.95);
-    stroke-width: 3;
+    /* (faint: what is followed is the breath, not the clock) */
+    stroke: rgba(255, 248, 226, 0.4);
+    stroke-width: 2;
     stroke-linecap: round;
     stroke-dasharray: 1;
-    filter: drop-shadow(0 0 3px rgba(255, 240, 200, 0.9));
 }
 .portal {
-    position: relative;
+    position: fixed;
+    inset: 0;
     z-index: 10;                  /* (over the world, under the app's header: z-index 11) */
     height: auto;
-    min-height: 100vh;
+    min-height: 0;
+    overflow: hidden;
 }
 .portal-enter-active { transition: opacity 0.9s ease-in-out; }
 .portal-leave-active { transition: opacity 1.4s ease-in-out; }
@@ -3281,34 +3501,26 @@ canvas {
     transform: scale(calc(1 + 0.12 * var(--ready, 0)));
     filter: drop-shadow(0 0 6px rgba(255, 244, 214, 0.95)) drop-shadow(0 0 calc(14px * var(--ready, 0)) rgba(var(--ready-light, 255, 244, 214), var(--ready, 0)));
 }
-/* the seeds he carries, on the button's rim; it pops when one is picked up */
-.lotus .count {
+/* the seeds he carries, coming out from behind the button's rim, as seeds; one pops as it comes in */
+.lotus .carried {
     position: absolute;
-    top: -4px;
-    right: -4px;
-    min-width: 28px;
-    height: 28px;
-    padding: 0 7px;
-    border-radius: 14px;
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #F7F8F1;
-    color: #143246;
-    font-family: Nunito, sans-serif;
-    font-weight: 700;
-    font-size: 15px;
-    line-height: 1;
-    box-shadow: 0 2px 8px rgba(20, 50, 70, 0.3);
-    animation: count-pop 600ms ease-out;
+    left: 50%;
+    top: 50%;
+    width: 20px;
+    height: 25px;
+    margin: -12.5px 0 0 -10px;
+    transform: rotate(var(--turn)) translateY(-49px);
+    pointer-events: none;
+    filter: drop-shadow(0 0 5px rgba(255, 244, 214, 0.9));
+    animation: carried-pop 600ms ease-out;
 }
-@keyframes count-pop {
-    0% { transform: scale(0.4); }
-    45% { transform: scale(1.35); box-shadow: 0 0 18px 6px rgba(255, 240, 200, 0.85); }
-    100% { transform: scale(1); }
+.lotus .carried :deep(svg) { display: block; width: 100%; height: 100%; }
+@keyframes carried-pop {
+    0% { transform: rotate(var(--turn)) translateY(-30px) scale(0.3); }
+    45% { transform: rotate(var(--turn)) translateY(-54px) scale(1.4); }
+    100% { transform: rotate(var(--turn)) translateY(-49px) scale(1); }
 }
-@media (prefers-reduced-motion: reduce) { .lotus .count { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .lotus .carried { animation: none; } }
 /* the hint (callButton): left a while without being pressed, when the first seed comes in, at a place, the seed calls (swells, glows, and a ring of light goes out of it), twice */
 .lotus::before {
     content: '';
@@ -3355,6 +3567,19 @@ canvas {
     pointer-events: none;
     filter: drop-shadow(0 0 8px var(--seed, #FFF4D6)) drop-shadow(0 0 3px rgba(255, 244, 214, 1));
     will-change: transform;
+}
+/* (a light with no seed: a fragment of the story falling, what a meditation leaves going up) */
+.lab .flyer.light::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 13px;
+    height: 13px;
+    margin: -6.5px;
+    border-radius: 50%;
+    background: #FFFDF4;
+    box-shadow: 0 0 10px 4px var(--seed, #FFF4D6), 0 0 26px 10px var(--seed, #FFF4D6);
 }
 .lab .flyer svg { display: block; width: 100%; height: 100%; }
 /* the little burst of particles of a seed planted, as it lands */
