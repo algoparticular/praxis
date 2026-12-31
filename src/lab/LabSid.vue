@@ -11,6 +11,7 @@ import { PIVOT, TALL, LEG, ARM, STAND, HIP, FRONT_HIP, SHOULDER, REST_HAND, spre
     standsOn, lowest, gaitLegs, cycleLength, spring, step, local, map, bend, turnPace, wrap, codeBody, LOTUS, SIT } from './sid/rig.js';
 import { CICLOS, createWorld, STAR_SEED, STAR_LIGHT, FERN_LIGHT, pieceUrl, lineUrl, plantsOf } from './sidWorld.js';
 import { createStarField, CONSTELLATION_TIME } from '../composables/useStarField.js';
+import { FRAME_MIN } from '../composables/frameMin.js';
 import { WORLD_RESUME } from '../composables/worldResume.js';
 import { THOUGHTS, SPEAKS } from './thoughts.js';
 import { FRAGMENTS, PARAGRAPHS } from './story.js';
@@ -78,6 +79,8 @@ const STORY = {
     intro: { es: 'Tus bordes no están donde crees.', en: 'Your edges are not where you think.' },
     // (said plainly: "Lo que se siembra en calma, florece." was not understood as something to do, 29/12/2026)
     seed: { es: 'Encontraste una semilla. Siéntate y espera: va a brotar.', en: 'You found a seed. Sit down and wait: it will sprout.' },
+    // (having stayed as long as Si's seed asks, with the minutes to meditate coming out of the button: offerGuide)
+    stay: { es: 'Siete respiraciones. ¿Te quedas un rato más?', en: 'Seven breaths. Will you stay a little longer?' },
 };
 const STORY_SHOW = 6500;
 let storyTimer = 0, gone = false;
@@ -522,11 +525,24 @@ function placeThought() {
 // bowl. While it lasts it is silence and the world lets him be (`ui.guide`): the music fades out (setHush), only a soft
 // breath is heard, in and out with him (guideBreath in synth.js); nothing is planted or grows, the plants do not sing,
 // no place's card opens and no rulito is born, the night keeps its secrets (no constellation, no star sent, no seed of
-// light; a shooting star of the sky passes without a sound). It is offered once, wordless,
-// to whoever sits a while without it (GUIDE_PEEK: the menu comes out of the seed for a moment), until one has been chosen
-const BREATH_IN = 4, BREATH_OUT = 6, GUIDE_MINUTES = [1, 3, 5], GUIDE_PEEK = 25, LONG_PRESS = 450;
-let pressTimer = 0, longPressed = false, peeked = false, peekTimer = 0;
+// light; a shooting star of the sky passes without a sound). It is the step after the seeds, which teach to stay a breath
+// more in each world: once a visit, whoever has stayed the seven breaths of Si's seed (GUIDE_STAY s, in any world), with
+// nothing else going on, sees the minutes come out of the button by themselves, their lights calling one after another, for
+// GUIDE_SHOW s; the first time ever with a few words (STORY.stay)
+const BREATH_IN = 4, BREATH_OUT = 6, GUIDE_MINUTES = [1, 3, 5], GUIDE_STAY = 42, GUIDE_REST = 3, GUIDE_SHOW = 14, LONG_PRESS = 450;
+let pressTimer = 0, longPressed = false, peeked = false, peekTimer = 0, restT = 0;
 const guideLeft = computed(() => (ui.guide ? Math.max(0, 1 - ui.guide.t / ui.guide.total) : 0));
+function offerGuide(dt, meditating) {
+    if (ui.peek && ui.choose && !ui.sitting) ui.choose = false;           // (he got up)
+    const quiet = meditating && !peeked && !ui.guide && !ui.choose && state.sitT > GUIDE_STAY && !seedPending() && !state.sowing && !state.lookUp
+        && !teaching.on && !meeting() && !story.open && samas.phase === 'off' && portal.card == null && !house.open && !zoom.on && !world.placeCard(state.x, state.d);
+    restT = quiet ? restT + dt : 0;
+    if (restT < GUIDE_REST) return;
+    peeked = true; ui.choose = true; ui.peek = true;                      // (offered, the world is not dimmed)
+    tell('stay');
+    clearTimeout(peekTimer);
+    peekTimer = setTimeout(() => { if (ui.peek) ui.choose = false; }, GUIDE_SHOW * 1000);
+}
 function openChoose() { ui.choose = true; ui.peek = false; ui.hint = false; ui.press = false; ui.pop += 1; vibrate(10); }
 function seedDown() {
     longPressed = false; ui.press = true; ui.hover = null;
@@ -554,6 +570,7 @@ function seedClick() {
 }
 function meditate(minutes) {
     ui.choose = false; clearTimeout(peekTimer);
+    if (teaching.story) teaching.on = false;      // (the words that offered it go: it is silence now)
     learn('guided');
     if (!ui.sitting) sit(true, minutes);
     ui.guide = { minutes, total: minutes * 60, t: 0, started: false, breaths: 0 };
@@ -2166,10 +2183,7 @@ function update(dt, now) {
         if (g.t >= g.total) endGuide(true);
     }
     // (sitting a while without one, the three lights are offered once, for a moment)
-    if (meditating && !ui.guide && !peeked && !memory.learned.guided && state.sitT > GUIDE_PEEK && !seedPending() && samas.phase === 'off') {
-        peeked = true; ui.choose = true; ui.peek = true;      // (offered, the world is not dimmed)
-        peekTimer = setTimeout(() => { if (ui.peek) ui.choose = false; }, 4500);
-    }
+    offerGuide(dt, meditating);
     if (state.rul) {
         const r = state.rul;
         r.age += dt; r.pop = Math.max(0, r.pop - dt * 2.2);
@@ -2830,12 +2844,13 @@ function drawSowing(c, w, to) {
 // While he meditates the world's time all but stops (state.pace), the screen is kept on (keepAwake) and a sitting can
 // last minutes: half the frames are enough then (30 a second), and the phone's battery feels it. Not while something
 // moves at its own speed: a seed going into the ground, a rulito being born, the zoom into a card, the Samas walking
-let halfFrame = false;
 const calm = () => ui.sitting && state.pace < 0.2 && !playingSamas() && !state.sowing && !(state.rul && !state.rul.full) && !zoom.on;
+// (nor more under the overture or the notebook, which hide it or blur it)
+const covered = () => overture.on || story.open;
 function loop(now) {
     raf = requestAnimationFrame(loop);
     if (paused) return;           // (under a card's scene)
-    if (calm()) { halfFrame = !halfFrame; if (halfFrame) return; } else halfFrame = false;
+    if (now - last < (calm() || covered() ? 28 : FRAME_MIN)) return;
     const dt = Math.min(0.05, (now - (last || now)) / 1000);
     last = now;
     update(dt, now);
@@ -2859,7 +2874,7 @@ onMounted(() => {
     for (const ms of [400, 1500]) setTimeout(() => { if (!gone && safeTop() !== Math.round(view.top)) resize(); }, ms);
     window.addEventListener('resize', resize);
     // (a shooting star that passes near sounds, as in the app's other night skies; only when the night is out)
-    stars = createStarField(starCanvas.value, starBox.value, { pace: () => state.pace, shown: () => nightShown, half: calm, onShoot: () => { if (world.night() > 0.5 && !ui.guide) play('star'); starFell(); } });
+    stars = createStarField(starCanvas.value, starBox.value, { pace: () => state.pace, shown: () => nightShown, half: () => calm() || covered(), onShoot: () => { if (world.night() > 0.5 && !ui.guide) play('star'); starFell(); } });
     raf = requestAnimationFrame(loop);
     if (!overture.on) { scheduleHint(); tell('intro', 1400); }
     // (where he is, every few seconds)
@@ -2941,7 +2956,7 @@ onBeforeUnmount(() => {
             <div v-if="ui.choose && !ui.peek" class="veil" @pointerdown.stop="ui.choose = false"></div>
         </Transition>
         <Transition name="choose">
-            <div v-if="ui.choose" class="choose" :class="{ light: teaching.light }" role="menu">
+            <div v-if="ui.choose" class="choose" :class="{ light: teaching.light, offered: ui.peek }" role="menu">
                 <button v-for="m in GUIDE_MINUTES" :key="m" class="minutes" :class="{ hover: ui.hover === m }" role="menuitem" :data-minutes="m" @click="meditate(m)">
                     <span class="dot" aria-hidden="true"></span>{{ m }} min
                 </button>
@@ -3239,6 +3254,11 @@ canvas {
     box-shadow: 0 0 8px 2px rgba(255, 220, 140, 0.8);
 }
 .minutes .dot { margin: 3px 0; }      /* (each light in a box 16 high, so the three words line up) */
+/* offered, the three lights call one after another */
+.choose.offered .dot { animation: offered 3s ease-in-out infinite; }
+.choose.offered .minutes:nth-child(2) .dot { animation-delay: 0.4s; }
+.choose.offered .minutes:nth-child(3) .dot { animation-delay: 0.8s; }
+@keyframes offered { 0%, 60%, 100% { transform: none; } 25% { transform: scale(1.4); } }
 .minutes[data-minutes="3"] .dot { width: 13px; height: 13px; margin: 1.5px 0; }
 .minutes[data-minutes="5"] .dot { width: 16px; height: 16px; margin: 0; }
 .choose-enter-active { transition: transform 460ms cubic-bezier(0.3, 1.45, 0.55, 1), opacity 200ms ease-out; }
@@ -3250,7 +3270,7 @@ canvas {
 @media (prefers-reduced-motion: reduce) {
     .choose-enter-active, .choose-leave-active { transition: opacity 200ms; }
     .choose-enter-from, .choose-leave-to { transform: none; }
-    .choose-enter-active .minutes { animation: none; }
+    .choose-enter-active .minutes, .choose.offered .dot { animation: none; }
 }
 /* held, the seed sinks slowly; as the menu opens it pops back up */
 .lotus.press { transform: scale(0.9); transition: transform 450ms cubic-bezier(0.4, 0, 0.6, 1), box-shadow 400ms ease-out; }

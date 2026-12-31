@@ -795,6 +795,36 @@ const PART_COLOUR = { cap: 2, stem: null };   // the mushrooms of the tree: thei
 const ROLES = { plant: 'plants', bead: 'beads', stone: 'stones' };
 const mixRgb = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`;
 
+// A field of dots kept as a picture, sharp at the size it is shown: [x, y, r] about its middle, painted at `scale` in the
+// canvas `c` is drawing to (paint) and laid with its middle at p (put; on whole pixels, so it is not blurred; stretched if
+// the size changed since)
+function dotPicture() {
+    let el = null, half = 0, res = 0, at = 0;
+    const real = (c, scale) => scale * c.getTransform().a;
+    return {
+        empty: () => !el,
+        stale: (c, scale) => !el || Math.abs(real(c, scale) / res - 1) > 0.01,
+        paint(c, scale, dots, colour, alpha = 1) {
+            res = real(c, scale);
+            let far = 0;
+            for (const [x, y, r] of dots) far = Math.max(far, Math.abs(x) + r, Math.abs(y) + r);
+            const side = Math.ceil(far * res) * 2 + 4;
+            el ??= document.createElement('canvas');
+            // (a little room, so a dot drifting does not make a new canvas every time)
+            if (el.width < side || el.width > side + 24) { el.width = el.height = side + 8; } else el.getContext('2d').clearRect(0, 0, el.width, el.height);
+            half = el.width / 2; at = res;
+            const g = el.getContext('2d');
+            g.fillStyle = colour; g.globalAlpha = alpha;
+            for (const [x, y, r] of dots) { g.beginPath(); g.arc(half + x * res, half + y * res, r * res, 0, Math.PI * 2); g.fill(); }
+        },
+        put(c, p, scale) {
+            const m = c.getTransform(), k = real(c, scale) / at, h = half * k;
+            const x = Math.round(p.x * m.a + m.e - h), y = Math.round(p.y * m.d + m.f - h);
+            c.drawImage(el, (x - m.e) / m.a, (y - m.f) / m.d, el.width * k / m.a, el.height * k / m.d);
+        },
+    };
+}
+
 export function createWorld({ clouds = null, moon = null, planted = [], visit = 0, onSeed = null, onGrow = null, onSing = null, marks = null, onMark = null, firstSeed = null, octaveCall = null }) {
     // (firstSeed: { x, d }, on the very first visit: a seed lies there, near him, calling with rings of light on the
     // ground, so the first thing learnt is that seeds are gathered; LabSid.vue)
@@ -2446,7 +2476,9 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         }
         case 'stipple': {
             c.fillStyle = mark_;
-            for (const [x, y, rr] of item.dots) { c.beginPath(); c.arc(x, y, rr, 0, Math.PI * 2); c.fill(); }
+            // (one path for all its dots, made once: they never move)
+            if (!item.path) { item.path = new Path2D(); for (const [x, y, rr] of item.dots) { item.path.moveTo(x + rr, y); item.path.arc(x, y, rr, 0, Math.PI * 2); } }
+            c.fill(item.path);
             break;
         }
         }
@@ -2540,8 +2572,11 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             c.globalAlpha = alpha;
             c.drawImage(moon, p.x + (bx - m.x) * scale, p.y + (by - m.y) * scale, bw * scale, bh * scale);
             if (alpha > 0.5) skyLight = { x: p.x, y: p.y };
-            c.fillStyle = css(screen.ink); c.globalAlpha = 0.55 * alpha;
-            for (const [x, y, r] of m.dots) { c.beginPath(); c.arc(p.x + (x - m.x) * scale, p.y + (y - m.y) * scale, r * scale, 0, Math.PI * 2); c.fill(); }
+            moonDots ??= m.dots.map(([x, y, r]) => [x - m.x, y - m.y, r]);
+            const ink = css(screen.ink);
+            // (its 2500 dots do not move: drawn once into a picture, again only if its size or its ink changes)
+            if (moonPic.stale(c, scale) || moonPic.ink !== ink) { moonPic.ink = ink; moonPic.paint(c, scale, moonDots, ink, 0.55); }
+            moonPic.put(c, p, scale);
             c.globalAlpha = 1;
         };
         // (where it is always night, a zone with `dark`, the moon takes the sun's way across the sky too)
@@ -2560,10 +2595,16 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     // The card's living sun, as SceneCiclos draws it: a warm light round it and its own light, breathing, the disc only as
     // big as where the sun is still whole, and over its edge its stippled corona read from the card (scripts/sun-cloud.mjs)
     // as dots that drift, tremble and twinkle, so the disc and its stipple are one and no circle shows
-    let corona = null;
+    // (its 8000 dots, drawn one by one every frame, were two thirds of all the world painted by day. They move by less than
+    // a pixel, so they are kept in CORONA_SLICES pictures, laid one over another, and each frame paints only one of them
+    // again: every dot still drifts and twinkles, some eight times a second)
+    const CORONA_SLICES = 8, coronaPics = Array.from({ length: CORONA_SLICES }, () => dotPicture());
+    const moonPic = dotPicture();
+    let corona = null, coronaTurn = 0, moonDots = null;
     function drawSun(c, p, scale) {
         const sun = ciclos.sun;
-        corona ??= sampleCloud(decodeCloud(sun.cloud), (u, v) => [u - sun.x, v - sun.y], 1).map(([x, y, size]) => [x, y, size, Math.random() * 100]);
+        corona ??= sampleCloud(decodeCloud(sun.cloud), (u, v) => [u - sun.x, v - sun.y], 1).map(([x, y, size]) => [x, y, size, Math.random() * 100])
+            .reduce((all, dot, i) => { all[i % CORONA_SLICES].push(dot); return all; }, Array.from({ length: CORONA_SLICES }, () => []));
         const breath = Math.sin(time * 0.6), solid = sun.cloud.solid * scale, rgb = screen.sun.map(Math.round);
         const glow = (radius, colour, stops) => {
             const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, radius);
@@ -2574,12 +2615,18 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         glow(solid * 2.3 * (1 + 0.04 * breath), rgb, [[0, 0.7 + 0.12 * breath], [0.36, 0.3], [0.62, 0]]);
         c.fillStyle = css(screen.sun);
         c.beginPath(); c.arc(p.x, p.y, solid, 0, Math.PI * 2); c.fill();
-        for (const [x, y, size, ph] of corona) {
+        const living = ([x, y, size, ph]) => {
             const dx = Math.sin(time * 0.7 + ph) * 4 + Math.sin(time * 5.3 + ph * 3.1) * 0.9;   // drifting, trembling
             const dy = Math.cos(time * 0.55 + ph * 1.3) * 4 + Math.cos(time * 4.7 + ph * 2.3) * 0.9;
             const r = size / 2 * (1 + 0.3 * Math.sin(time * 2.1 + ph));                         // twinkling
-            c.beginPath(); c.arc(p.x + (x + dx) * scale, p.y + (y + dy) * scale, r * scale, 0, Math.PI * 2); c.fill();
-        }
+            return [x + dx, y + dy, r];
+        };
+        coronaTurn = (coronaTurn + 1) % CORONA_SLICES;
+        const colour = css(screen.sun);
+        coronaPics.forEach((pic, i) => {
+            if (i === coronaTurn || pic.empty()) pic.paint(c, scale, corona[i].map(living), colour);
+            pic.put(c, p, scale);
+        });
     }
 
     // How dark it is (0 day .. 1 night), for the page's starry night
