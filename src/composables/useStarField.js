@@ -85,7 +85,10 @@ const outward = (t) => 1 - Math.pow(1 - t, 4);
 // `shown` (optional): whether it can be seen now; while it cannot (Sid's world by day, where the night is faded out) it
 // draws nothing and its time waits, so a sky nobody sees does not cost the phone a frame
 // `half` (optional): while it is true only 30 frames a second are drawn ( Sid's world while he meditates)
-export function createStarField(canvas, container, { shootingEvery = [3, 7], shooting: withShooting = true, onShoot, pace = () => 1, held = false, shown = () => true, half = () => false } = {}) {
+// `hush` (optional): while it is true the sky sends no shooting stars of its own. `onShoot` may return a function: that star
+// gives something, and it is called with where the star is ({ x, y }, px) as it lets go of it
+const GIVES = 0.55;
+export function createStarField(canvas, container, { shootingEvery = [3, 7], shooting: withShooting = true, onShoot, pace = () => 1, held = false, shown = () => true, half = () => false, hush = () => false } = {}) {
     const ctx = canvas.getContext('2d');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -149,19 +152,27 @@ export function createStarField(canvas, container, { shootingEvery = [3, 7], sho
 
     // A shooting star crosses the upper part of the sky on a downward diagonal; only a near one sounds
     const shoot = (near = Math.random() < NEAR_ODDS) => {
-        if (near) onShoot?.();
+        const gives = near ? onShoot?.() : null;
         const kind = KINDS[near ? 'near' : 'far'];
         const side = Math.random() < 0.5 ? -1 : 1;
         const speed = rand(...kind.speed) * Math.max(width, height);
-        shooting.push({
-            kind,
+        const meteor = {
+            kind, gives,
             x0: width * rand(0.15, 0.85),
             y0: height * rand(0.04, near ? 0.3 : 0.4),
             vx: side * speed,
             vy: speed * rand(0.35, 0.65),
             life: 0,
             duration: rand(...kind.duration),
-        });
+        };
+        // (one that gives something lets go of it at GIVES of its way, somewhere it is seen: well inside the sky)
+        if (gives) {
+            shooting.length = 0;          // (alone in the sky, so it is seen which one gives)
+            const t = meteor.duration * GIVES;
+            meteor.x0 = width * (0.5 - side * rand(0, 0.22)) - meteor.vx * t;
+            meteor.y0 = Math.max(95, height * rand(0.15, 0.25)) - meteor.vy * t;
+        }
+        shooting.push(meteor);
     };
 
     // A thread of dots between two stars, drawn as far as `reach` (0..1) from the first
@@ -338,7 +349,11 @@ export function createStarField(canvas, container, { shootingEvery = [3, 7], sho
 
         for (let i = shooting.length - 1; i >= 0; i--) {
             const meteor = shooting[i];
-            meteor.life += dt;
+            meteor.life += meteor.gives ? Math.min(real, 0.05) : dt;         // (one that gives goes at its own speed, though the sky's time is slowed)
+            if (meteor.gives && !meteor.given && meteor.life >= meteor.duration * GIVES) {
+                meteor.given = true;
+                meteor.gives({ x: meteor.x0 + meteor.vx * meteor.life, y: meteor.y0 + meteor.vy * meteor.life });
+            }
             if (meteor.life >= meteor.duration) shooting.splice(i, 1);
         }
         // Constellations: each star waits its turn, then travels; the threads come and go with their figure. They go by
@@ -361,7 +376,7 @@ export function createStarField(canvas, container, { shootingEvery = [3, 7], sho
             if (leaving[i].alpha <= 0) leaving.splice(i, 1);
         }
 
-        if (withShooting && !waiting && !bangAt && sky >= nextShot) {
+        if (withShooting && !hush() && !waiting && !bangAt && sky >= nextShot) {
             shoot();
             nextShot = sky + rand(shootingEvery[0], shootingEvery[1]);
         }

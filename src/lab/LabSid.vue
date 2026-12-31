@@ -62,7 +62,7 @@ function scheduleHint() {
     hintTimer = setTimeout(() => {
         if (satThisVisit) return;
         // (on the first visit the seed near him calls first: the button waits until it is picked up)
-        if (seedWaiting) { hintTimer = setTimeout(scheduleHint, HINT_SHOW); return; }
+        if (seedWaiting || !free()) { hintTimer = setTimeout(scheduleHint, HINT_SHOW); return; }
         callButton();
         hintTimer = setTimeout(scheduleHint, HINT_SHOW);
     }, memory.visits <= 1 ? HINT_FIRST : HINT_AFTER);
@@ -71,6 +71,25 @@ function learn(what) {
     if (memory.learned[what]) return;
     memory.learned[what] = true;
     saveMemory(memory);
+}
+// One thing at a time (31 December 2026: on the first visit words, the plant being born, its spark, the notebook opening by
+// itself, a being met and what the places think all came by their own clocks, one over another, and none was seen whole).
+// Whatever comes by itself waits its turn: `onStage(run, ms, when)` runs it once nothing else is on, and keeps the stage
+// `ms` for it; `hold(ms)` keeps it for something already begun; `free()`: nothing is on and nothing waits (what only comes
+// now and then, a thought, a gift of the sky, a hint, starts only then). What the person does is never made to wait
+const stage = { until: 0, queue: [] };
+const hold = (ms) => { stage.until = Math.max(stage.until, performance.now() + ms); };
+const busy = () => performance.now() < stage.until || !!state.sowing || (teaching.on && teaching.story) || story.open || meeting() || overture.on
+    || portal.card != null || bloom.card != null || house.open || octave.on || !!state.butterfly || (state.lookUp && !state.skyGiven);
+const free = () => !stage.queue.length && !busy();
+function onStage(run, ms = 0, when = null) { stage.queue.push({ run, ms, when }); }
+function runStage() {
+    if (!stage.queue.length || busy()) return;
+    const i = stage.queue.findIndex((q) => !q.when || q.when());
+    if (i < 0) return;
+    const [next] = stage.queue.splice(i, 1);
+    hold(next.ms);
+    next.run();
 }
 // A few words written by hand on the teaching's card, once ever each (memory.learned): the story of the world, which
 // is also how it is played. Opening the first visit, the answer to the overture's question (our limits are not where
@@ -88,16 +107,15 @@ const told = new Set();                     // (said, or waiting to be said, in 
 function tell(what, after = 0) {
     if (memory.learned[`words_${what}`] || told.has(what)) return;
     told.add(what);
-    setTimeout(function say() {
-        if (gone) return;
-        // (never over a card's affirmation or a card opened: it waits for them to go)
-        if (teaching.on || portal.card != null || overture.on) { setTimeout(say, 1500); return; }
-        if (thought.on) { thought.on = false; thinkKey = null; thoughtQuiet = performance.now() + 2500; setTimeout(say, 1500); return; }
+    // (never over a card's affirmation)
+    setTimeout(() => onStage(() => {
+        if (thought.on) { thought.on = false; thinkKey = null; }
         learn(`words_${what}`);
+        if (what === 'seed') callButton();
         Object.assign(teaching, { ...STORY[what], on: true, story: true });
         clearTimeout(storyTimer);
-        storyTimer = setTimeout(() => { if (teaching.story) teaching.on = false; }, STORY_SHOW);
-    }, after);
+        storyTimer = setTimeout(() => { if (teaching.story) { teaching.on = false; hold(1000); } }, STORY_SHOW);
+    }, 0, () => !teaching.on), after);
 }
 
 // The fragments of the story (story.js), each written when a mark of it is found, in order (waiting, as the words
@@ -109,11 +127,9 @@ function readFragment(i) {
     // (the first time, the notebook's button waits for the words to come into it)
     if (!story.shown) holdNotebook();
     refreshStory();
-    setTimeout(function say() {
-        if (gone) return;
-        if ((teaching.on && !teaching.story) || portal.card != null) { setTimeout(say, 1500); return; }
-        // (nor over what a place thinks: it goes first, and is written again another time)
-        if (thought.on) { thought.on = false; thinkKey = null; thoughtQuiet = performance.now() + 2500; setTimeout(say, 1500); return; }
+    hold(900);
+    onStage(() => {
+        if (thought.on) { thought.on = false; thinkKey = null; }
         Object.assign(teaching, { es: f.es, en: f.en, on: true, story: true });
         clearTimeout(storyTimer);
         storyTimer = setTimeout(() => {
@@ -121,12 +137,13 @@ function readFragment(i) {
             // read, its words come undone into motes of light that fly into the notebook, where it is kept
             const r = teachingEl.value?.getBoundingClientRect(), root = labEl.value?.getBoundingClientRect();
             teaching.on = false;
+            hold(INTO_NOTEBOOK);
             // (as light, whatever the colour its words were written in: the world's dark ink by day did not read as
             // something flying anywhere)
             if (r && root) intoNotebook({ x: r.left - root.left, y: r.top - root.top, w: r.width, h: r.height }, '#FFF4D6', 46, () => firstOpen('bitacora'));
             else { releaseNotebook(); firstOpen('bitacora'); }
         }, STORY_SHOW * 1.4);
-    }, 600);
+    }, 0, () => !teaching.on);
 }
 
 // Sid's notebook, written in the sky (its icon, a notebook, on a small round button to the right of the seed's, shows once there is something in it and
@@ -178,12 +195,12 @@ function refreshStory() {
 // And while something new waits in it and it has never been opened, it calls now and then, as the seed's button does
 // (NOTE_CALL s, `note.hint`), until it is opened once (memory.learned.notebook)
 const note = reactive({ got: false, hint: false });
-const NOTE_CALL = 9, NOTE_FLY = 1100;
+const NOTE_CALL = 9, NOTE_FLY = 1100, INTO_NOTEBOOK = 4200;      // (INTO_NOTEBOOK: the motes' way and the button's glow, seen whole)
 let noteHold = 0;
 function holdNotebook() {
     story.hold = true;
     clearTimeout(noteHold);
-    noteHold = setTimeout(releaseNotebook, 20000);          // (never left hidden, whatever covers the words)
+    noteHold = setTimeout(releaseNotebook, 60000);          // (never left hidden, whatever covers the words)
 }
 function releaseNotebook() { clearTimeout(noteHold); story.hold = false; }
 // where the notebook's button is (or will be, when it is still hidden): to the right of the seed's, its middle level with
@@ -236,7 +253,7 @@ function intoNotebook(from, light, count, then = null) {
 let noteCallT = 0, noteCallTimer = 0;
 function callNotebook(dt) {
     const waiting = story.shown && !story.hold && story.fresh && !story.open && !memory.learned.notebook
-        && portal.card == null && !ui.guide && !teaching.on && !overture.on;
+        && !ui.guide && !teaching.on && free();
     noteCallT = waiting ? noteCallT + dt : 0;
     if (noteCallT < NOTE_CALL) return;
     noteCallT = 0;
@@ -339,7 +356,7 @@ function beingFormed(at) {
     const into = met.into, then = met.then;
     into?.(at);
     // (its words once its motes have gone into the notebook)
-    setTimeout(() => { met.being = null; met.into = null; met.then = null; if (!gone) then?.(); }, 900);
+    setTimeout(() => { met.being = null; met.into = null; met.then = null; if (!gone) then?.(); }, 2200);
 }
 // (a being being met, or its words just written: nothing else starts over it, as the hide and seek or the Samas)
 const meeting = () => met.being != null || speechWaits || (thought.on && /^(samas|cat|fox|aura|huit|spora|particular):/.test(thinkKey ?? '') && performance.now() - thinkAt < 4500);
@@ -363,8 +380,7 @@ function heardChord(zone) {
     flyChord(zone);
 }
 function flyChord(zone) {
-    const at = toScreen(state.x, state.d, 150);
-    setTimeout(() => { if (!gone) intoNotebook(at, chordColors(chordFor(zone)), 18); }, 600);
+    onStage(() => intoNotebook(toScreen(state.x, state.d, 150), chordColors(chordFor(zone)), 18), INTO_NOTEBOOK);
 }
 
 // The first time something goes into each page of the notebook (the first fragment, the first kind of plant, the first
@@ -372,13 +388,11 @@ function flyChord(zone) {
 // notebook keeps and where (memory.learned.opened_<page>); it waits for a card, the house or the words on the card
 function firstOpen(tab) {
     if (memory.learned[`opened_${tab}`]) return;
-    setTimeout(function open() {
-        if (gone || !story.shown) return;
-        if (portal.card != null || house.open || overture.on || teaching.on || ui.choose) { setTimeout(open, 1200); return; }
+    onStage(() => {
+        if (!story.shown || memory.learned[`opened_${tab}`]) return;
         learn(`opened_${tab}`);
-        if (story.open) { story.dir = ''; showTab(tab); return; }
         openStory(tab);
-    }, 700);
+    }, 0, () => !teaching.on && !ui.choose);
 }
 function openStory(tab = null) {
     if (!story.shown) return;
@@ -395,6 +409,7 @@ function openStory(tab = null) {
 function closeStory() {
     // (a swipe that turned the page is not a touch to close it)
     if (swiped) { swiped = false; return; }
+    if (story.open) hold(1500);
     story.open = false; document.body.classList.remove('lab-story');
 }
 // A finger swiped across turns its page, as a book's: to the left, the next (Bitácora, Herbario, Partitura); to the right, back;
@@ -449,7 +464,7 @@ const THOUGHT_NEAR = 700, THOUGHT_KEEP = 1500, THOUGHT_SHOW = 9000, SAMAS_NEAR =
 const said = new Map();
 const thought = reactive({ es: '', en: '', on: false });
 const thoughtEl = ref(null);
-let thinkKey = null, thinkAt = 0, thinkPlace = null, thinkIn = 0.5, thoughtQuiet = 0;     // (thoughtQuiet: till when a thought waits, as words go on the card)
+let thinkKey = null, thinkAt = 0, thinkPlace = null, thinkIn = 0.5;
 function think(dt) {
     thinkIn -= dt;
     if (thinkIn > 0) return;
@@ -467,7 +482,7 @@ function think(dt) {
         thinkPlace = samas;
         if (thought.on && (ui.sitting || teaching.on)) thought.on = false;
         if (performance.now() - thinkAt > THOUGHT_SHOW) thought.on = false;
-        if (samas.key === thinkKey || ui.sitting || teaching.on || performance.now() < thoughtQuiet) return;
+        if (samas.key === thinkKey || ui.sitting || teaching.on || !free()) return;
         thinkKey = samas.key; thinkAt = performance.now();
         const says = SPEAKS[samas.who], before = said.get(samas.key);
         const line = before && thinkAt - before.at < SAID_KEEP ? before.line : says[Math.floor(Math.random() * says.length)];
@@ -498,10 +513,11 @@ function think(dt) {
     }
     if (performance.now() - thinkAt > THOUGHT_SHOW) thought.on = false;
     // (nor over a being being met, or over its words)
-    if (key === thinkKey || !list || ui.sitting || teaching.on || meeting() || performance.now() < thoughtQuiet || near.dist > near.reach + THOUGHT_NEAR) return;
+    if (key === thinkKey || !list || ui.sitting || teaching.on || !free() || near.dist > near.reach + THOUGHT_NEAR) return;
     thinkKey = key; thinkAt = performance.now();
     const n = memory.thoughts[near.id] ?? 0;
     Object.assign(thought, list[n % list.length], { on: true });
+    hold(3500);
     memory.thoughts[near.id] = n + 1; saveMemory(memory);
 }
 // (over its place, in the sky, kept whole on the screen)
@@ -535,7 +551,7 @@ const guideLeft = computed(() => (ui.guide ? Math.max(0, 1 - ui.guide.t / ui.gui
 function offerGuide(dt, meditating) {
     if (ui.peek && ui.choose && !ui.sitting) ui.choose = false;           // (he got up)
     const quiet = meditating && !peeked && !ui.guide && !ui.choose && state.sitT > GUIDE_STAY && !seedPending() && !state.sowing && !state.lookUp
-        && !teaching.on && !meeting() && !story.open && samas.phase === 'off' && portal.card == null && !house.open && !zoom.on && !world.placeCard(state.x, state.d);
+        && !teaching.on && free() && samas.phase === 'off' && !zoom.on && !world.placeCard(state.x, state.d);
     restT = quiet ? restT + dt : 0;
     if (restT < GUIDE_REST) return;
     peeked = true; ui.choose = true; ui.peek = true;                      // (offered, the world is not dimmed)
@@ -662,7 +678,7 @@ function nightSecrets(dt, seated) {
     const dark = world.night();
     const starry = seated && dark > 0.6 && portal.card == null && !ui.guide;
     const before = state.starT ?? 0;
-    state.starT = !starry ? 0 : seedPending() ? Math.min(before + dt, CONSTELLATION_AFTER - FIGURE_REST) : before + dt;
+    state.starT = !starry ? 0 : seedPending() || !free() ? Math.min(before + dt, CONSTELLATION_AFTER - FIGURE_REST) : before + dt;
     // (once a sitting, a while into it: whether the sky shows its figure this time)
     if (starry && before <= CONSTELLATION_AFTER && state.starT > CONSTELLATION_AFTER && !figureShown && !state.lookUp && !giftedThisSitting() && inHours(CONSTELLATION_HOURS) && Math.random() < CONSTELLATION_ODDS) {
         figureShown = true; state.lookUp = true; state.lookBy = 'stars';
@@ -678,14 +694,14 @@ function nightSecrets(dt, seated) {
         state.figure = setTimeout(() => {
             if (!state.figure) return;
             play('star');
-            skyGift('constellation', middle);
+            state.figure = setTimeout(() => skyGift('constellation', middle), FIGURE_SEEN);       // (seen whole a moment, then it gives)
         }, CONSTELLATION_TIME * 1000);
         if (!memory.learned.constellation) learn('constellation');
         visit?.secret('constellation', { card_id: card });
     }
     if (state.figure && !state.lookUp) { clearTimeout(state.figure); state.figure = null; stars?.constellation(null); }
     // (the sky answers his stillness with a shooting star near, now and then)
-    if (starry && !state.starGiven && !state.lookUp) {
+    if (starry && !state.starGiven && !state.lookUp && !seedPending() && free()) {
         state.shootT = (state.shootT ?? 0) + dt;
         if (state.shootT > SHOOT_EVERY) { state.shootT = 0; if (Math.random() < SHOOT_ODDS) stars?.shoot(true); }
     } else state.shootT = 0;
@@ -844,7 +860,7 @@ function daySecrets(dt, seated) {
     const bright = 1 - world.night();
     const sunny = seated && bright > 0.6 && portal.card == null && !ui.guide;
     const before = state.dayT ?? 0;
-    state.dayT = !sunny ? 0 : seedPending() ? Math.min(before + dt, CONSTELLATION_AFTER - FIGURE_REST) : before + dt;
+    state.dayT = !sunny ? 0 : seedPending() || !free() ? Math.min(before + dt, CONSTELLATION_AFTER - FIGURE_REST) : before + dt;
     // the clouds' figure: once a visit, a while into a sitting
     if (sunny && before <= CONSTELLATION_AFTER && state.dayT > CONSTELLATION_AFTER && !cloudShown && !state.lookUp && !giftedThisSitting() && inHours(CLOUD_HOURS) && Math.random() < CONSTELLATION_ODDS) {
         cloudShown = true; state.lookUp = true; state.lookBy = 'clouds';
@@ -868,13 +884,13 @@ function daySecrets(dt, seated) {
         if (f.part > CLOUD_PART) state.cloud = null;
         else if (!f.rang && !f.part && f.t > CLOUD_GATHER) {
             f.rang = true; play('star');
-            skyGift('clouds', { x: f.cx + Math.min(f.t * 1.5, f.room) * f.way, y: f.cy });
+            setTimeout(() => skyGift('clouds', { x: f.cx + Math.min(f.t * 1.5, f.room) * f.way, y: f.cy }), FIGURE_SEEN);
         }
     }
     // the butterfly: once a sitting
     const b = state.butterfly;
     if (!b) {
-        if (sunny && !state.dayGiven && !state.lookUp) {
+        if (sunny && !state.dayGiven && !state.lookUp && !seedPending() && free()) {
             state.flyT = (state.flyT ?? 0) + dt;
             if (state.flyT > BUTTERFLY_EVERY) {
                 state.flyT = 0;
@@ -891,13 +907,11 @@ function daySecrets(dt, seated) {
             b.side = p.x < view.w / 2 ? 1 : -1;
         }
         if (!b.landed && b.t >= BUTTERFLY_IN && b.stay > 0) { b.landed = true; play('tap'); }
-        if (b.gives && b.t >= BUTTERFLY_IN + b.stay) {
+        if (b.gives && b.t >= BUTTERFLY_IN + b.stay - 1.2) {      // (while it is still on him)
             b.gives = false;
-            if (!memory.seeds.length) state.planted = true;      // (it is not planted where it fell: it is kept, as the shooting star's; one he was already waiting for is still born)
             visit?.secret('butterfly_seed');
             learn('butterflySeed');
-            const from = { x: sidCrown.x, y: sidCrown.y }, feet = toScreen(state.x, state.d - 60);
-            fly(from, feet, STAR_LIGHT, () => { burstAt(feet, `rgb(${STAR_LIGHT.join(',')})`); addSeed(STAR_SEED, feet, STAR_LIGHT); }, 1300);
+            seedFalls(butterflyAt(b, b.t), 1900);
         }
         if (b.t > BUTTERFLY_IN + b.stay + BUTTERFLY_OUT) state.butterfly = null;
     }
@@ -918,27 +932,46 @@ function giveFragment() {
 // The sky's figure whole (the constellation by night, the clouds' by day): it gives him something, drawn by lot, half
 // the times a seed of light falling from it to his feet, half a fragment of the story still hidden (a seed once the
 // eighteen are found). `from`: where on the screen it falls from
+const FIGURE_SEEN = 1600;
 function skyGift(kind, from) {
-    if (!ui.sitting || ui.guide || portal.card != null || gone || giftedThisSitting()) return;
+    if (!ui.sitting || ui.guide || portal.card != null || gone) return;
+    if (giftedThisSitting()) { state.skyGiven = true; return; }
     state.skyGiven = state.starGiven = state.dayGiven = true;
-    if (Math.random() < 0.5 && giveFragment()) { visit?.secret(`${kind}_fragment`); return; }
-    if (!memory.seeds.length) state.planted = true;      // (it is not planted where it fell: it is kept, as the shooting star's; one he was already waiting for is still born)
+    if (Math.random() < 0.5 && memory.fragments.length < FRAGMENTS.length) {
+        // (its light falls to him, and what it says is written)
+        visit?.secret(`${kind}_fragment`);
+        hold(FALL + 900);
+        fly(from, { ...sowAt.heart }, STAR_LIGHT, () => { if (!gone) giveFragment(); }, FALL, false, 'light');
+        return;
+    }
     visit?.secret(`${kind}_seed`);
-    const feet = toScreen(state.x, state.d - 60);
-    fly(from, feet, STAR_LIGHT, () => { burstAt(feet, `rgb(${STAR_LIGHT.join(',')})`); addSeed(STAR_SEED, feet, STAR_LIGHT); }, 1500);
+    seedFalls(from);
 }
-// a near shooting star while he sits by night: a seed of light falls from it to his feet, and from there to the seed
+// A seed of light given by the sky (a shooting star, its figure) or by a butterfly comes out of what gives it, where it is
+// seen, falls slowly to his feet leaving a trail of light, lies there a moment, and only then flies into the button. It is
+// kept, not planted where it fell. (Until 31 December 2026 the star's came out of a place of the sky drawn by lot, a
+// second later: nobody could tell where it came from)
+const FALL = 2400, LIES = 1300;
+function seedFalls(from, ms = FALL) {
+    if (!memory.seeds.length) state.planted = true;
+    const feet = toScreen(state.x, state.d - 110);
+    hold(ms + LIES + 2600);
+    fly(from, feet, STAR_LIGHT, () => {
+        burstAt(feet, `rgb(${STAR_LIGHT.join(',')})`); play('star');
+        fly(feet, feet, STAR_LIGHT, () => addSeed(STAR_SEED, feet, STAR_LIGHT), LIES, false, 'lies');
+    }, ms, false, 'falls');
+}
+// a near shooting star while he sits by night, with nothing else going on: it lets go of a seed of light on its way
+// (what is returned: called with where the star is as it lets go, useStarField.js)
 function starFell() {
-    if (!ui.sitting || ui.guide || state.starGiven || state.lookUp || state.skyGiven || world.night() < 0.5 || portal.card != null) return;
+    if (!ui.sitting || ui.guide || giftedThisSitting() || state.lookUp || seedPending() || !free() || samas.phase !== 'off' || world.night() < 0.5) return null;
     state.starGiven = true;
-    if (!memory.seeds.length) state.planted = true;      // (it is not planted where it fell: it is kept, to be planted wherever he chooses; one he was already waiting for is still born)
-    visit?.secret('star_seed');
-    learn('starSeed');
-    setTimeout(() => {
-        if (gone || portal.card != null) return;
-        const feet = toScreen(state.x, state.d - 60), from = { x: feet.x + (Math.random() - 0.5) * 240, y: Math.max(70, horizon() * view.k * 0.25) };
-        fly(from, feet, STAR_LIGHT, () => { burstAt(feet, `rgb(${STAR_LIGHT.join(',')})`); addSeed(STAR_SEED, feet, STAR_LIGHT); }, 1500);
-    }, 900);
+    hold(4000);
+    return (at) => {
+        if (gone || portal.card != null || !ui.sitting) return;
+        visit?.secret('star_seed'); learn('starSeed');
+        seedFalls(at);
+    };
 }
 
 // A seed flying, over the world, from where it lay into the button (picked up), or from the button to the ground in
@@ -948,25 +981,37 @@ function starFell() {
 const labEl = ref(null), lotusEl = ref(null);
 let pageTop = '';                                          // (the colour last given to the page's background)
 const still = typeof window !== 'undefined' && (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
-function fly(from, to, rgb, done, ms = 900, burst = false) {
+function fly(from, to, rgb, done, ms = 900, burst = false, how = '') {
     const root = labEl.value;
     if (!root || still) { done?.(); return; }
     const el = document.createElement('span'), colour = `rgb(${rgb.map(Math.round).join(',')})`;
-    el.className = 'flyer';
+    // (`how`: 'falls', straight down with a trail of light, 'light' the same with no seed, 'lies' still where it is, glowing)
+    el.className = `flyer ${how}`;
+    const falls = how === 'falls' || how === 'light';
+    let trailAt = 0;
     el.style.setProperty('--seed', colour);
     el.innerHTML = seedSvg({ fill: FILL, germ: colour, line: INK });
     root.appendChild(el);
-    const lift = Math.min(180, 60 + Math.hypot(to.x - from.x, to.y - from.y) * 0.3);
+    const lift = how ? 0 : Math.min(180, 60 + Math.hypot(to.x - from.x, to.y - from.y) * 0.3);
     const mid = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - lift };
     const t0 = performance.now();
     const step = (now) => {
         const u = Math.min(1, (now - t0) / ms), e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2, q = 1 - e;
         const x = q * q * from.x + 2 * q * e * mid.x + e * e * to.x, y = q * q * from.y + 2 * q * e * mid.y + e * e * to.y;
-        el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${1 + 0.35 * Math.sin(Math.PI * e) - 0.3 * e}) rotate(${e * 200}deg)`;
+        el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${how === 'lies' ? 1.15 + 0.15 * Math.sin(u * Math.PI * 3) : 1 + 0.35 * Math.sin(Math.PI * e) - (how ? 0 : 0.3 * e)}) rotate(${how ? 14 * Math.sin(u * 9) * (1 - u) : e * 200}deg)`;
+        if (falls && now - trailAt > 28) { trailAt = now; leaveMote(x, y, colour); }
         el.style.opacity = String(Math.min(1, u * 8));
         if (u < 1) requestAnimationFrame(step); else { el.remove(); if (burst) burstAt(to, colour); done?.(); }
     };
     requestAnimationFrame(step);
+}
+// (one mote of the trail of what falls: it hangs where it was left, sinks a little and goes out)
+function leaveMote(x, y, colour) {
+    const dot = document.createElement('span'), size = 3 + Math.random() * 5, dx = (Math.random() - 0.5) * 14;
+    dot.className = 'mote';
+    Object.assign(dot.style, { width: `${size}px`, height: `${size}px`, background: Math.random() < 0.6 ? '#FFF8E2' : colour, left: `${x + dx * 0.5}px`, top: `${y}px`, boxShadow: `0 0 8px 2px ${colour}` });
+    labEl.value?.appendChild(dot);
+    dot.animate([{ transform: 'translate(-50%, -50%) scale(1)', opacity: 0.95 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + 12px)) scale(0.2)`, opacity: 0 }], { duration: 1100 + Math.random() * 700, easing: 'ease-out' }).onfinish = () => dot.remove();
 }
 function burstAt(at, colour) {
     const root = labEl.value;
@@ -994,12 +1039,12 @@ function buttonMiddle() {
 // rulito born at a place (its card's game, or the place's own without WebGL) gives a seed of that card, which he can
 // plant in another world
 function addSeed(card, from, light) {
-    memory.seeds.push(card); saveMemory(memory); play('gather');
+    memory.seeds.push(card); saveMemory(memory); play('gather'); hold(1800);
     fly(from, buttonMiddle(), light ?? world.seedLight(card), () => {
         showSeeds(!!state.sowing);
         if (seedWaiting) visit?.firstSeed('picked');
         seedWaiting = false;
-        if (!firstSeedCalled && !memory.learned.planted) { firstSeedCalled = true; callButton(); tell('seed', 300); }
+        if (!firstSeedCalled && !memory.learned.planted) { firstSeedCalled = true; tell('seed', 300); }
     });
 }
 // The seeds he carries, drawn round the button's rim, over it, the next to be planted on the left (each in its card's light), so they are seen as seeds: a number on
@@ -1246,7 +1291,8 @@ function closePortal() {
     clearTimeout(portalTimer);
     paused = false; last = 0;
     state.portalDone = true;      // (not again until he gets up)
-    if (chordToFly != null) { const z = chordToFly; chordToFly = null; setTimeout(() => { if (!gone) flyChord(z); }, 900); }
+    if (chordToFly != null) { const z = chordToFly; chordToFly = null; flyChord(z); }
+    hold(won ? 5000 : 1500);      // (what he won and the card's words first)
     document.body.classList.remove('lab-portal');
     window.scrollTo(0, 0);
     zoom.on = false;            // (the world comes back out as the card fades)
@@ -1339,7 +1385,7 @@ const SEED_CALL = 20;
 let seedCallT = 0;
 function callSeed(dt) {
     const waiting = memory.seeds.length > 0 && !memory.learned.planted && !ui.sitting && !world.placeCard(state.x, state.d)
-        && portal.card == null && !teaching.on && !thought.on && !overture.on && !story.open && !house.open;
+        && !teaching.on && !thought.on && free();
     seedCallT = waiting ? seedCallT + dt : 0;
     if (seedCallT < SEED_CALL) return;
     seedCallT = 0;
@@ -2055,7 +2101,7 @@ function update(dt, now) {
             }
         }
     } else if (seated && !card && !state.planted && memory.seeds.length) {
-        state.plantT += dt;
+        if (!story.open) state.plantT += dt;           // (never born under the notebook)
         if (!state.sowing && state.plantT >= plantAfter() - SOW.fly) {
             const light = world.seedLight(memory.seeds[0]), id = world.cardIdOf(memory.seeds[0]);
             // (the chord of the seed's own card; a seed of light, of no card, takes the world's)
@@ -2071,6 +2117,8 @@ function update(dt, now) {
             const w = state.sowing;
             state.sowing = null;
             state.planted = true;
+            if (teaching.story) teaching.on = false;      // (the words that said it would sprout: it has)
+            hold(3400);
             if (!still) burstAt(toScreen(w.x, w.d), `rgb(${w.light.map(Math.round).join(',')})`);
             const seed = memory.seeds.shift(), kinds = herbPlanted(), g = world.plant(seed, w.x, w.d, newPlants(seed, kinds)), kind = kindOf(g.name);
             memory.planted.push(g);
@@ -2079,9 +2127,9 @@ function update(dt, now) {
             if (kind && !kinds.has(kind)) {
                 visit?.plantDiscovered(kind, kinds.size + 1);
                 // (a kind never planted before: a spark of its colour flies into the notebook, where it is kept)
-                const first = !story.shown, at = toScreen(w.x, w.d, 60), light = w.light;
-                if (first) holdNotebook();
-                setTimeout(() => { if (!gone) intoNotebook(at, light, 14, () => firstOpen('herbarium')); }, 900);
+                // (first the plant is seen being born, whole)
+                if (!story.shown) holdNotebook();
+                onStage(() => intoNotebook(toScreen(w.x, w.d, 60), w.light, 14, () => firstOpen('herbarium')), INTO_NOTEBOOK);
             }
             showSeeds();
             learn('planted');
@@ -2107,14 +2155,14 @@ function update(dt, now) {
         }
     } else { state.roundT = GARDEN.first; state.roundI = 0; }
     // beside a pair of Samas a few seconds (not while a seed is on its way into the ground), one passes to them
-    if (seated && card == null && portal.card == null && !ui.guide && samas.phase === 'off' && !samas.tried && !state.sowing && state.sitT > SAMAS_JOIN.after && !meeting()) {
+    if (seated && card == null && portal.card == null && !ui.guide && samas.phase === 'off' && !samas.tried && !state.sowing && state.sitT > SAMAS_JOIN.after && free()) {
         const pair = world.samasNear(state.x, state.d, SAMAS_JOIN.near);
         if (pair) joinSamas(pair);
     }
     // beside Sad, once he has spoken to him, a few seconds: Sad opens his eyes and they go to play hide and seek
     if (metThisVisit.has('particular') && !world.sadNear(state.x, state.d, SAD_AWAY)) metThisVisit.delete('particular');
     if (seated && card == null && portal.card == null && !ui.guide && samas.phase === 'off' && !state.sadTried && !state.sowing
-        && state.sitT > SAD_JOIN.after && memory.met.includes('particular') && !metThisVisit.has('particular') && !meeting()) {
+        && state.sitT > SAD_JOIN.after && memory.met.includes('particular') && !metThisVisit.has('particular') && free()) {
         const sad = world.sadNear(state.x, state.d, SAD_JOIN.near);
         if (sad) {
             state.sadTried = true; sadItem = sad;
@@ -2133,11 +2181,11 @@ function update(dt, now) {
     state.ring += ((at != null ? 1 : 0) - state.ring) * Math.min(1, dt * (at != null ? 2.5 : 4));
     if (at != null) {
         state.ringCard = at;
-        if (!memory.learned.place) { state.placeCall -= dt; if (state.placeCall <= 0) { callButton(); state.placeCall = HINT_AT_PLACE; } }
+        if (!memory.learned.place) { state.placeCall -= dt; if (state.placeCall <= 0 && free()) { callButton(); state.placeCall = HINT_AT_PLACE; } }
     } else state.placeCall = 0.5;
     // at a door to a card, the card's scene instead of the rulito here
     const door = card != null && PORTALS.has(card) && webgl && !ui.guide;
-    if (door && !state.portalDone && portal.card == null && state.underTree >= PORTAL_AFTER) {
+    if (door && !state.portalDone && portal.card == null && state.underTree >= PORTAL_AFTER && !(teaching.on && teaching.story) && !met.being && !story.open) {
         // (at the places on trial its chord forms over him first, ChordBloom.vue, and the card opens once it has)
         if (CHORD_BLOOM.has(card) && !still && !bloom.done && bloomDue(card)) { if (bloom.card == null) bloom.card = card; }
         else openPortal(card);
@@ -2170,6 +2218,7 @@ function update(dt, now) {
     think(dt);
     daySecrets(dt, seated && samas.phase === 'off');
     nightSecrets(dt, seated && samas.phase === 'off');
+    runStage();
     callNotebook(dt);
     callSeed(dt);
     lookAt();
@@ -2883,7 +2932,7 @@ onMounted(() => {
     for (const ms of [400, 1500]) setTimeout(() => { if (!gone && safeTop() !== Math.round(view.top)) resize(); }, ms);
     window.addEventListener('resize', resize);
     // (a shooting star that passes near sounds, as in the app's other night skies; only when the night is out)
-    stars = createStarField(starCanvas.value, starBox.value, { pace: () => state.pace, shown: () => nightShown, half: () => calm() || covered(), onShoot: () => { if (world.night() > 0.5 && !ui.guide) play('star'); starFell(); } });
+    stars = createStarField(starCanvas.value, starBox.value, { pace: () => state.pace, shown: () => nightShown, half: () => calm() || covered(), hush: () => state.lookUp || !free(), onShoot: () => { if (world.night() > 0.5 && !ui.guide) play('star'); return starFell(); } });
     raf = requestAnimationFrame(loop);
     if (!overture.on) { scheduleHint(); tell('intro', 1400); }
     // (where he is, every few seconds)
