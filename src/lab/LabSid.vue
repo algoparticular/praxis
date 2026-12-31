@@ -327,10 +327,6 @@ const scoreChords = computed(() => story.chords.map((id) => {
 // whose score now has it. The notebook does not open by itself: it glows until it is opened
 const BeingBloom = defineAsyncComponent(() => import('./BeingBloom.vue'));
 const met = reactive({ being: null, at: null });
-// (who has just been met for the first time: Sad does not ask to play then; once Sid has walked away from him
-// (SAD_AWAY) and come back, he does)
-const metThisVisit = new Set();
-const SAD_AWAY = 1600;
 // Met for the first time, one thing after another: its atom gathers and opens into its being, and only then are its
 // words written (`then`); met before, its note sounds with its words. Returns whether its words wait
 function meet(item, then = null) {
@@ -339,7 +335,7 @@ function meet(item, then = null) {
     const first = !memory.met.includes(who);
     // (met before: its note, and its words a moment after it)
     if (!first) { play('garden', { midi: b.midi, level: 0.7 }); if (then) setTimeout(() => { if (!gone) then(); }, 700); return true; }
-    memory.met.push(who); metThisVisit.add(who); saveMemory(memory);
+    memory.met.push(who); saveMemory(memory);
     visit?.beingMet(b.id, memory.met.length);
     if (!story.shown) holdNotebook();
     const into = (at) => { refreshStory(); if (!gone) intoNotebook(at, b.colour, 18); };
@@ -2205,9 +2201,8 @@ function update(dt, now) {
         if (pair) joinSamas(pair);
     }
     // beside Sad, once he has spoken to him, a few seconds: Sad opens his eyes and they go to play hide and seek
-    if (metThisVisit.has('particular') && !world.sadNear(state.x, state.d, SAD_AWAY)) metThisVisit.delete('particular');
     if (seated && card == null && portal.card == null && !ui.guide && samas.phase === 'off' && !state.sadTried && !state.sowing
-        && state.sitT > SAD_JOIN.after && memory.met.includes('particular') && !metThisVisit.has('particular') && free()) {
+        && state.sitT > SAD_JOIN.after && memory.met.includes('particular') && free()) {
         const sad = world.sadNear(state.x, state.d, SAD_JOIN.near);
         if (sad) {
             state.sadTried = true; sadItem = sad;
