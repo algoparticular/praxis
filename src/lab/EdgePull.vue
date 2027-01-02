@@ -1,19 +1,19 @@
 <script setup>
-// The edge of the world, before the first Do: a black hole as tall as the screen, seen from so near that it has no shape,
-// only its dark and its pull (three.js; 2 January 2027, first tried as a round one). Until the wood that will stand there
-// is drawn (docs/mundo.md, "El borde del primer Do"). The edge is a line in the world, so it stays where it is as Sid
-// walks. The world's canvas beside it is read each frame into a texture and drawn again through a pull: what is near the
-// edge stretches towards it in threads, flows in without end, splits into colours, darkens and is gone; motes of light
-// stream in from the land, faster and longer as they fall. Sid too is drawn out a little there. When he bumps into the
-// edge it pulls harder a moment (`kick`). Its own chunk, mounted only while the edge is on the screen; without WebGL or
-// with reduced motion LabSid.vue draws a plain dark instead (drawEdge)
+// The edge of the world, before the first Do: the land comes undone into dots, smaller and fewer, that are drawn slowly
+// into the night of the overture, the universe before there was a world, as tall as the screen (three.js; 2 January 2027,
+// the third try: a round black hole, then a tall one that stretched everything in hot threads, were too much). Until the
+// wood that will stand there is drawn (docs/mundo.md, "El borde del primer Do"). The edge is a line in the world, so it
+// stays where it is as Sid walks, and it never reaches him. The world's canvas beside it is read each frame into a
+// texture, and every dot has the colour of the land where it is, paler as it goes. When he bumps into the edge it comes
+// a little nearer and goes back, as a breath (`kick`). Its own chunk, mounted only while the edge is on the screen;
+// without WebGL or with reduced motion LabSid.vue draws a plain dark instead (drawEdge)
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 
 // at(): px of the screen: { w, h, y0 (the horizon), x0 and x1 (where the edge crosses the horizon and the bottom), reach
 // (how far its pull goes at the bottom), near 0..1 (how near he is), kick 0..1 }; source(): the world's canvas
 const props = defineProps({ at: { type: Function, required: true }, source: { type: Function, required: true } });
 const canvas = ref(null);
-const MOTES = 320, TW = 512, TH = 1024;
+const MOTES = 90, TW = 512, TH = 1024;
 let gone = false, raf = 0, dispose = null;
 
 // (s: how far a point is from the edge, 0 at it, 1 where the pull ends; the edge leans with the ground's perspective)
@@ -30,33 +30,31 @@ float hash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453);
 float noise(vec2 q) { vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 vec4 look(vec2 q) { return texture2D(world, vec2(clamp(q.x / strip, 0.0, 1.0), 1.0 - q.y / screen.y)); }
+float from(vec2 q) { return (q.x - lineAt(q.y)) / reachAt(q.y) - (noise(vec2(q.y * 0.006, time * 0.12)) - 0.5) * 0.22 - 0.12 * kick; }
+const vec3 NIGHT = vec3(0.055, 0.133, 0.192), CREAM = vec3(0.969, 0.973, 0.945);
 void main() {
-    float L = reachAt(p.y), x = p.x - lineAt(p.y);
-    // its rim is never a line: tongues of dark that come and go along it
-    float wave = noise(vec2(p.y * 0.011, time * 0.35)) * 0.6 + noise(vec2(p.y * 0.034 + 9.0, time * 0.8)) * 0.4;
-    float s = x / L - (wave - 0.5) * 0.3;
+    float s = from(p);
     if (s > 1.0) { gl_FragColor = vec4(0.0); return; }
-    float u = clamp(s, 0.0, 1.0), pull = (1.0 - u) * (1.0 - u), power = 0.8 + 0.2 * near + 0.5 * kick;
-    // what shows here comes from farther in the land, more and more stretched; and it flows: two passes of the same fall,
-    // one fading as the other starts, so it never jumps
-    float f0 = fract(time * 0.32), f1 = fract(f0 + 0.5), mixing = abs(f0 * 2.0 - 1.0);
-    float thread = noise(vec2(p.y * 0.05, 3.0)) * 0.5 + noise(vec2(p.y * 0.16, 7.0)) * 0.5;
-    float still = 0.42 * pull * power, run = 0.5 * pull * (0.35 + thread) * power;
-    float sag = (noise(vec2(p.y * 0.02, time * 0.25 + u * 2.0)) - 0.5) * 34.0 * pull;
-    vec2 a = vec2(p.x + (still + run * f0) * L, p.y + sag), b = vec2(p.x + (still + run * f1) * L, p.y + sag);
-    vec2 split = vec2(L * 0.05 * pull * (1.0 + 1.5 * kick), 0.0);
-    vec4 A = look(a), B = look(b), col = mix(A, B, mixing);
-    col.r = mix(look(a + split).r, look(b + split).r, mixing); col.b = mix(look(a - split).b, look(b - split).b, mixing);
-    // and it goes out: in threads, some reaching farther into the dark than others
-    float gone = smoothstep(0.62, 0.02, u + (thread - 0.5) * 0.3 * (1.0 - u));
-    vec3 dark = vec3(0.016, 0.02, 0.045);
-    // the last light of what falls: thin hot threads just before the dark
-    float hot = smoothstep(0.62, 0.95, noise(vec2(p.y * 0.19, u * 2.2 + time * 1.1))) * smoothstep(0.0, 0.1, u) * smoothstep(0.42, 0.14, u);
-    vec3 light = mix(vec3(0.86, 0.22, 0.32), vec3(1.0, 0.85, 0.64), thread) * hot * (0.4 + 0.25 * near + 0.5 * kick);
-    float shown = smoothstep(1.0, 0.8, s);
-    vec3 rgb = mix(col.rgb, dark, gone) + light;
-    float alpha = max(mix(col.a, 1.0, gone), hot * 0.5);
-    gl_FragColor = vec4(rgb, alpha) * shown;
+    // the land, going out under its dots
+    float gone = smoothstep(1.0, 0.15, s), shown = smoothstep(1.0, 0.75, s);
+    vec4 land = look(p), col = mix(land, vec4(NIGHT, 1.0), gone);
+    // its dots: a loose grid that drifts towards the night, each dot somewhere in its cell, with the land's colour there
+    const float CELL = 5.0; float drift = time * 9.0;
+    vec2 q = vec2(p.x + drift, p.y), id = floor(q / CELL);
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+        vec2 n = id + vec2(float(i), float(j)); float a = hash(n), b = hash(n + 41.7);
+        vec2 at = (n + 0.5 + (vec2(a, b) - 0.5) * 0.8) * CELL - vec2(drift, 0.0);
+        float u = from(at), end = mix(0.5, -0.9, b * b * b), here = smoothstep(end, end + 0.6, u);      // (a few go on much farther than the rest)
+        if (here <= 0.0) continue;
+        float dot = smoothstep(0.7, -0.5, distance(p, at) - CELL * 0.42 * here);
+        vec3 ink = mix(CREAM, look(at).rgb, 0.35 + 0.65 * smoothstep(0.1, 0.8, u));
+        col = mix(col, vec4(ink, 1.0), dot * gone * (0.35 + 0.65 * here));
+    }
+    // the far stars of that night
+    vec2 g = floor(p / 46.0); float h = hash(g + 7.0);
+    if (h > 0.55) { vec2 at = (g + 0.2 + 0.6 * vec2(hash(g + 3.0), hash(g + 5.0))) * 46.0;
+        col.rgb = mix(col.rgb, CREAM, smoothstep(1.3, 0.3, distance(p, at)) * smoothstep(0.25, -0.1, s) * (0.35 + 0.3 * sin(time * 0.8 + h * 60.0))); }
+    gl_FragColor = vec4(col.rgb, col.a) * shown;
 }`;
 
 onMounted(async () => {
@@ -86,16 +84,14 @@ onMounted(async () => {
     geometry.setAttribute('seed', new THREE.BufferAttribute(seeds, 3));
     const motes = new THREE.Points(geometry, new THREE.ShaderMaterial({
         uniforms, transparent: true, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
-        vertexShader: `attribute vec3 seed; uniform float ratio; varying float a; varying float warm; varying float fall; ${LINE} ${place}
-            void main() { float t = fract(seed.x + time * (0.1 + 0.12 * seed.y)), y = seed.z * screen.y; fall = t * t * t; warm = seed.y;
+        vertexShader: `attribute vec3 seed; uniform float ratio; varying float a; ${LINE} ${place}
+            void main() { float t = fract(seed.x + time * (0.045 + 0.05 * seed.y)), y = seed.z * screen.y, fall = t * t;
                 y += sin(time * 0.7 + seed.x * 40.0) * 9.0 * (1.0 - t);
-                float x = lineAt(y) + reachAt(y) * mix(0.7 + 0.65 * fract(seed.z * 37.0 + seed.y), -0.12, fall);
+                float x = lineAt(y) + reachAt(y) * mix(0.7 + 0.65 * fract(seed.z * 37.0 + seed.y), -0.5, fall);
                 a = smoothstep(0.0, 0.25, t) * smoothstep(1.0, 0.9, t) * (0.45 + 0.35 * near);
-                gl_Position = on(vec2(x, y)); gl_PointSize = ratio * (2.0 + 2.4 * seed.y) * (1.0 + 5.0 * fall); }`,
-        // (a dot that grows longer as it falls: as thin as it was, drawn out across)
-        fragmentShader: `precision mediump float; varying float a; varying float warm; varying float fall;
-            void main() { vec2 q = gl_PointCoord - 0.5; q.y *= 1.0 + 5.0 * fall; float s = smoothstep(0.5, 0.12, length(q)) * a;
-                gl_FragColor = vec4(mix(vec3(0.97, 0.97, 0.94), vec3(1.0, 0.66, 0.5), warm) * s, s); }`,
+                gl_Position = on(vec2(x, y)); gl_PointSize = ratio * (1.6 + 2.2 * seed.y); }`,
+        fragmentShader: `precision mediump float; varying float a;
+            void main() { float s = smoothstep(0.5, 0.15, length(gl_PointCoord - 0.5)) * a; gl_FragColor = vec4(vec3(0.97, 0.97, 0.94) * s, s); }`,
     }));
     motes.frustumCulled = false;
     scene.add(plane, motes);

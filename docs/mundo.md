@@ -212,7 +212,7 @@ Desde cualquier punto de un mundo, su lugar queda como mucho a 3000 px hacia arr
 
 A la izquierda del primer Do no hay nada, y nunca se ve Si. Sid camina hasta `EDGE`, choca, y da la vuelta solo unos pasos hacia la derecha (`turnAtEdge` en `LabSid.vue`).
 
-- **Hoy, un agujero negro** tan alto como la pantalla (`src/lab/EdgePull.vue`, three.js). Es una línea del mundo, así que aparece por el costado al acercarse: lo que está cerca se estira en hilos, se separa en colores, se oscurece y desaparece, y las partículas entran cada vez más rápido. A Sid también lo estira, y al chocar tira más fuerte un momento. La primera versión era un agujero redondo; Juan pidió toda la altura y sin círculo. Sin WebGL o con movimiento reducido es solo la oscuridad.
+- **Hoy, la tierra se deshace en puntos** hacia la noche de la obertura, el universo de antes del mundo, a toda la altura de la pantalla (`src/lab/EdgePull.vue`, three.js). Es una línea del mundo, así que aparece por el costado al acercarse; cada punto lleva el color de la tierra donde está y se aclara al irse. A Sid no lo toca: cuando choca, el borde se acerca un poco y vuelve. Hubo dos intentos antes, el mismo día: un agujero negro redondo (Juan pidió toda la altura y sin círculo) y uno alto que estiraba todo en hilos calientes, a Sid también (le pareció grotesco). Sin WebGL o con movimiento reducido es solo la oscuridad.
 - **Después, un bosque tupido y oscuro** que dibuja Juan, en tres planos:
   - *Adelante:* dos o tres troncos gruesos con raíces, casi negros, que salen por arriba de la pantalla.
   - *En el medio:* follaje y helechos apretados, sin huecos por donde pasar.

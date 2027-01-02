@@ -2896,10 +2896,10 @@ function drawWisdom(c) {
 }
 
 // The edge of the world, before the first Do (EDGE, sidWorld.js): he bumps into it and turns back to the right by himself,
-// a few steps (nothing is lost; the keys wait meanwhile). There a black hole as tall as the screen draws the world in
-// (EdgePull.vue), a line across the ground EDGE_OFF beyond where he can go, its pull EDGE_REACH wide; without WebGL or
+// a few steps (nothing is lost; the keys wait meanwhile). There the land comes undone into the night, as tall as the
+// screen (EdgePull.vue), a line across the ground EDGE_OFF beyond where he can go, its pull EDGE_REACH wide; without WebGL or
 // with reduced motion, only a plain dark
-const EDGE_OFF = 430, EDGE_REACH = 560, EDGE_NEAR = 1000, EDGE_BACK = { way: 620, keys: 1.1 };
+const EDGE_OFF = 520, EDGE_REACH = 400, EDGE_NEAR = 1000, EDGE_BACK = { way: 620, keys: 1.1 };
 const EdgePull = defineAsyncComponent(() => import('./EdgePull.vue'));
 const hole = reactive({ on: false }), holeNow = { w: 1, h: 1, y0: 0, x0: 0, x1: 0, reach: 1, near: 0, kick: 0 };
 const holeAt = () => holeNow, worldCanvas = () => canvas.value;
@@ -2907,7 +2907,7 @@ function turnAtEdge() {
     state.x = EDGE; state.guide = null; state.mark = null; state.toDoor = false; state.speed = 0;
     edge.back = EDGE_BACK.keys; edge.kick = 1;
     state.target = { x: EDGE + EDGE_BACK.way, d: state.d };
-    play('unravel'); vibrate(18);
+    play('unravel'); vibrate(8);
 }
 function drawEdge(c) {
     const H = holeNow, x = EDGE - EDGE_OFF, front = state.camD + (state.ground - view.h / view.k) / view.floor * DEPTH;
@@ -2921,7 +2921,7 @@ function drawEdge(c) {
     if (webgl && !still) return;
     c.save(); c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     const far = Math.max(H.x0, H.x1), g = c.createLinearGradient(0, 0, far + H.reach * 0.6, 0), at = Math.max(0, far) / (far + H.reach * 0.6 || 1);
-    g.addColorStop(0, 'rgb(4,5,12)'); g.addColorStop(Math.min(1, Math.max(0, at)), 'rgba(4,5,12,0.9)'); g.addColorStop(1, 'rgba(4,5,12,0)');
+    g.addColorStop(0, 'rgb(14,34,49)'); g.addColorStop(Math.min(1, Math.max(0, at)), 'rgba(14,34,49,0.9)'); g.addColorStop(1, 'rgba(14,34,49,0)');
     c.fillStyle = g; c.fillRect(0, 0, Math.max(0, far + H.reach * 0.6), view.h); c.restore();
 }
 
