@@ -49,8 +49,14 @@ const ui = reactive({ bones: false, sitting: false, touch: false, hint: false, s
 // The first visit also opens with a few words written by hand, and the first seed with a few more (STORY)
 const HINT_AFTER = 7000, HINT_FIRST = 4000, HINT_SHOW = 4400, HINT_AT_PLACE = 5;
 let satThisVisit = false, hintTimer = 0, callTimer = 0, firstSeedCalled = false;
-function callButton(force = false) {
+// Each reason calls at most CALL_MAX times a visit (2 January 2027, docs/avisos-del-mundo.md: the button looked the same for
+// five reasons and called on and on); one ignored three times goes quiet. `why` counts them apart; the Samas' (forced) has no end
+const CALL_MAX = 3;
+const calls = {};
+function callButton(force = false, why = 'idle') {
     if ((ui.sitting && !force) || portal.card != null || overture.on) return;
+    if (!force && (note.hint || (calls[why] ?? 0) >= CALL_MAX)) return;       // (never both buttons at once: the notebook's, note.hint)
+    calls[why] = (calls[why] ?? 0) + 1;
     ui.hint = false;
     clearTimeout(callTimer);
     // (off and on again on the next frame, so the animation starts over)
@@ -111,7 +117,7 @@ function tell(what, after = 0) {
     setTimeout(() => onStage(() => {
         if (thought.on) { thought.on = false; thinkKey = null; }
         learn(`words_${what}`);
-        if (what === 'seed') callButton();
+        if (what === 'seed') callButton(false, 'seed');
         Object.assign(teaching, { ...STORY[what], on: true, story: true });
         clearTimeout(storyTimer);
         storyTimer = setTimeout(() => { if (teaching.story) { teaching.on = false; hold(1000); } }, STORY_SHOW);
@@ -253,10 +259,12 @@ function intoNotebook(from, light, count, then = null) {
 let noteCallT = 0, noteCallTimer = 0;
 function callNotebook(dt) {
     const waiting = story.shown && !story.hold && story.fresh && !story.open && !memory.learned.notebook
-        && !ui.guide && !teaching.on && free();
+        && !ui.guide && !ui.hint && !teaching.on && free();
     noteCallT = waiting ? noteCallT + dt : 0;
     if (noteCallT < NOTE_CALL) return;
     noteCallT = 0;
+    if ((calls.notebook ?? 0) >= CALL_MAX) return;
+    calls.notebook = (calls.notebook ?? 0) + 1;
     note.hint = false;
     clearTimeout(noteCallTimer);
     requestAnimationFrame(() => { note.hint = true; noteCallTimer = setTimeout(() => { note.hint = false; }, HINT_SHOW); });
@@ -1429,7 +1437,7 @@ function callSeed(dt) {
     seedCallT = waiting ? seedCallT + dt : 0;
     if (seedCallT < SEED_CALL) return;
     seedCallT = 0;
-    callButton();
+    callButton(false, 'carry');
 }
 const SOW = { fly: 0.9, through: 1.3, under: 0.8 };    // (seconds of each part of its way)
 const world = createWorld({
@@ -2223,8 +2231,8 @@ function update(dt, now) {
     state.ring += ((at != null ? 1 : 0) - state.ring) * Math.min(1, dt * (at != null ? 2.5 : 4));
     if (at != null) {
         state.ringCard = at;
-        if (!memory.learned.place) { state.placeCall -= dt; if (state.placeCall <= 0 && free()) { callButton(); state.placeCall = HINT_AT_PLACE; } }
-    } else state.placeCall = 0.5;
+        if (!memory.learned.place) { state.placeCall -= dt; if (state.placeCall <= 0 && free()) { callButton(false, 'place'); state.placeCall = HINT_AT_PLACE; } }
+    } else { state.placeCall = 0.5; calls.place = 0; }      // (each place he comes to calls again)
     // at a door to a card, the card's scene instead of the rulito here
     const door = card != null && PORTALS.has(card) && webgl && !ui.guide;
     if (door && !state.portalDone && portal.card == null && state.underTree >= PORTAL_AFTER && !(teaching.on && teaching.story) && !met.being && !story.open) {
