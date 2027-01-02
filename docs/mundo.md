@@ -232,9 +232,9 @@ Hecha (`updateBeacon`, `drawBeacon` en `LabSid.vue`). Si pasan 7 s sin lograr na
 
 Falta ver con gente si alcanza para que encuentren su primer lugar.
 
-### La mariposa de la primera partida (2 de enero de 2027)
+### La partícula de la primera partida (2 de enero de 2027)
 
-Iba a ser una partícula que va delante de Sid; Juan la pidió linda, como las mariposas. Es una mariposa toda de puntos de luz (`src/lab/GuideFly.vue`, three.js; adónde va: `updateFly` en `LabSid.vue`), con cuatro alas que aletean y planean, los siete colores de la escala corriendo por ellas y una estela que cae y se apaga.
+Una partícula de luz como la de la obertura, de la que nace todo (`src/lab/GuideLight.vue`, three.js; adónde va: `updateSpark` en `LabSid.vue`). Es un corazón crema que respira dentro de un halo por el que pasan despacio los siete colores de la escala. Revolotea como las lucecitas del mundo, con una cola fina que sigue su camino y un polvo que cae y se apaga. Primero se hizo como una mariposa con alas de puntos: Juan la quería partícula.
 
 - **Nace** de la primera planta que la persona siembra, cuando ya se vio brotar y se cerró la libreta.
 - **Guía:** vuela delante de Sid hacia el primer lugar, a su paso. Si él se queda quieto lo espera dando vueltas; si se sienta, revolotea sobre él.
