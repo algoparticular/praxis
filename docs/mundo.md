@@ -230,7 +230,16 @@ Hecha (`updateBeacon`, `drawBeacon` en `LabSid.vue`). Si pasan 7 s sin lograr na
 - **No sale** en la primera visita hasta que brotó la semilla, ni sentado, ni con las siete notas escuchadas: ahí llama el árbol de Sporá.
 - De día usa un tono más hondo del color, porque sobre los cielos claros el amarillo de Mi no se leía. Se dibuja por delante de lo que está detrás de Sid, para que un árbol no la tape.
 
-Falta la partícula que va delante de Sid en la primera partida, y ver con gente si alcanza para que encuentren su primer lugar.
+Falta ver con gente si alcanza para que encuentren su primer lugar.
+
+### La mariposa de la primera partida (2 de enero de 2027)
+
+Iba a ser una partícula que va delante de Sid; Juan la pidió linda, como las mariposas. Es una mariposa toda de puntos de luz (`src/lab/GuideFly.vue`, three.js; adónde va: `updateFly` en `LabSid.vue`), con cuatro alas que aletean y planean, los siete colores de la escala corriendo por ellas y una estela que cae y se apaga.
+
+- **Nace** de la primera planta que la persona siembra, cuando ya se vio brotar y se cerró la libreta.
+- **Guía:** vuela delante de Sid hacia el primer lugar, a su paso. Si él se queda quieto lo espera dando vueltas; si se sienta, revolotea sobre él.
+- **Termina** en el primer lugar: lo acompaña y, cuando se sienta ahí, le entra al corazón. Era suya.
+- Es una sola vez. Quien se fue antes de llegar a un lugar la encuentra de nuevo al volver (hasta la cuarta visita). Sin WebGL o con movimiento reducido no sale, y queda la columna.
 
 ### Los Samas, un minijuego de Khanti (Re): borrador
 
