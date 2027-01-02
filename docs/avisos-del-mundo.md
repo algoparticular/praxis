@@ -53,3 +53,11 @@ Todos con la misma forma: `callButton` en `LabSid.vue`. (Puede haber más llamad
 - **Un tope** de repeticiones por visita para cada aviso, así no se vuelven ruido.
 - **Orden para una persona nueva**, una cosa por momento: la obertura, una frase, la semilla del suelo; planta; se queda sentada hasta el primer acorde; aparece el primer anillo; la columna señala el próximo mundo. Las marcas de la historia esperan a que haya brotado la primera planta.
 - **Probar con cinco personas nuevas** y anotar, sin ayudar, qué hacen en el primer minuto y dónde dudan.
+
+## Hecho
+
+*2 de enero de 2027* (`callButton`, `callNotebook`, `CALL_MAX` en `LabSid.vue`):
+- **Tope:** el botón de la semilla llama como mucho tres veces por visita por cada motivo, y la libreta también. En un lugar, la cuenta empieza de nuevo cada vez que se llega a uno. La llamada al volver de los Samas no tiene tope: se va con el minijuego.
+- **Nunca los dos botones a la vez:** la libreta espera a que el de la semilla termine, y al revés. En una prueba llamaban juntos a los 18 s.
+
+Sigue por hacer: una señal por significado, que el anillo bajo los pies y las llamadas del suelo esperen turno, el orden de la primera visita y la prueba con cinco personas.
