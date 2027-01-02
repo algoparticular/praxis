@@ -198,7 +198,15 @@ Hoy jugar con los Samas es un secreto sin meta: sentado junto al par 3 s, Sid lo
 - **Frenar de golpe los hace chocar.** Si el grande se detiene en seco, el chico choca con él y a los dos se les caen piedritas que tendrán que volver a soltar.
 - Nada se pierde ni hay tiempo: el peso solo sube y baja. Con todo el peso soltado, nace el rulito.
 
-**Por decidir:** si el minijuego reemplaza el secreto de pasear libremente por el mundo o convive con él; dónde ocurre (una pantalla aparte o el suelo del mundo); cómo se entiende sin palabras que apurar suma peso; y si las piedras son el símbolo que le queda mejor a Belén. Sin un camino estrecho, la brújula de los Samas ya no haría falta dentro del minijuego.
+**Decidido con Juan (2 de enero de 2027):** el minijuego **reemplaza** el paseo libre con los Samas (y con él, cuando se construya, el código que lo sostiene, por revisar: `SAMAS_JOIN`, `driveSamas`, `placeCompass` y su brújula, `drive` y `hopSamas` en `sidWorld.js`); y **las piedras valen para empezar**. Sin un camino estrecho, la brújula ya no hace falta dentro del minijuego.
+
+**Cómo se entiende sin palabras.** Se miró cómo lo hacen las escondidas (`HideSeek.vue`): casi no hay palabras (el nombre, una o dos frases entre turnos y una palabra en cada botón); lo demás lo dicen las cabecitas de los Sids, unos puntos (uno por mirada, o el tiempo) en un renglón de vidrio abajo, los lugares que se iluminan al tocarlos, el sonido de lo que pasa y una cuenta de 3, 2, 1. Lo mismo, para los Samas:
+- **La pantalla de entrada:** las cabecitas de los dos Samas, el grande y el chico, con una hilera de piedritas, una frase corta y un botón de una palabra. Se entra como a las escondidas: sentado junto a ellos después de haberlos conocido, los Samas se detienen y lo miran, y se abre la pantalla.
+- **El renglón de abajo:** las cabecitas de los dos y un punto por cada piedra que falta soltar. Se apagan al soltarse, como los puntos de las miradas.
+- **Un hilo entre los dos.** El resorte con que el chico sigue al grande se ve como un hilo de puntos (`useThreads.js`): flojo cuando van parejos, tirante cuando uno se adelanta. Tirante es el peso; flojo, la calma. Así se entiende sin leer qué hay que hacer.
+- **Las piedras se ven cargarse y soltarse.** Al apurar aparece una piedra más en la espalda del chico y suena una nota grave y apagada (la gota del `miss`). Al ir parejos la piedra se vuelve luz, sube y suena en el acorde de Khanti (`flow`), y se lleva un poco de peso. En el choque, caen piedritas de los dos, con un sonido corto.
+- **La mano fantasma** (`useGhostHand.js`), como en todos los juegos: tras 7 s sin avance, un dedo de luz hace el gesto del verbo, aquí un deslizamiento lento (`slide`), dos veces. Enseña el ritmo sin palabras.
+- **Lo que queda por probar con gente:** si con eso basta para entender que apurar suma peso. Si no, un aro en el suelo que late al paso del chico podría marcar el compás.
 
 ## Por decidir
 
