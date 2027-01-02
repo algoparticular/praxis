@@ -167,6 +167,14 @@ Todo lo que el mundo escribe, en español e inglés, está relevado en la subpes
 - Sin perder ni tiempo: ningún paso se falla ni corre. Los retos de los juegos de las cartas siguen como están.
 - Probar cada pieza en un teléfono con gente que no lo conoce, de una en una, antes de seguir; la medida es verlos jugar, con la analítica como apoyo (`world_first_seed`, `world_left`).
 
+**Lo que salió de revisar el plan contra el código (2 de enero de 2027).**
+- **El hueco está después de plantar, no en el camino.** Sid empieza unos 2000 px antes del lugar de Hogar (unos 5 s caminando). Al terminar de plantar, `firstVisit` se apaga y nada dice adónde ir. En las pruebas hasta el 30 de diciembre, 36 visitas plantaron y solo 14 llegaron a un lugar. El paso más valioso de la primera partida es ese puente, de plantar al primer lugar.
+- **La obertura puede ser parte de la impaciencia (hipótesis, sin comprobar).** Dura unos 29 s en la primera visita y el reloj del mundo (`seconds`, `startWorldVisit`) empieza al montar la pantalla, así que la incluye. Encaja con que 61 de 141 visitas se fueran antes de 30 s. Para comprobarlo hay que separar las primeras visitas en la analítica. Si se confirma, la primera partida guiada no alcanza: habría que acortar o mover la obertura.
+- **La luz guía y la brújula de los Samas comparten el borde de la pantalla** (`placeCompass`). Mientras se juega con los Samas, la guía se apaga. Lo de los Samas se repiensa además como minijuego de Khanti (ver abajo).
+- **La guía no va siempre prendida.** Los demás avisos del mundo se apagan para siempre al cumplirse lo que piden (`memory.learned`). La guía aparece en la primera partida y después solo tras unos segundos sin avance, como llama el botón de la semilla (7 s). Apunta a la celda más cercana de un mundo que falte (a izquierda o derecha), no siempre a la derecha: la misma nota queda a la derecha en cualquier fila, pero los mundos se escuchan en cualquier orden.
+- **Jugar con los Samas, como minijuego (decidido con Juan, por diseñar).** Hoy es un secreto que se descubre sin aviso y sin meta. Pasaría a ser un minijuego de Khanti (Re, el mundo de los Samas), al modo de las escondidas: se entra desde el mundo, tiene su propia pantalla y un sentido propio. Qué es, por diseñar con Belén a partir del verbo de Khanti (Fluir: moverse con otros, dejarse llevar) y de su carta (paciencia con el propio proceso).
+- **La UI manda.** Los siete anillos y la luz guía tienen que entrar en un mundo minimalista y artístico, sin tapar el encabezado, el reloj del teléfono ni los botones de la semilla y la libreta. Eso se decide mirando la pantalla en un teléfono.
+
 **Falta decidir** (con Belén y Juan): si los anillos van siempre o solo tras el primer lugar; cómo se ve la luz guía de noche y de día; qué pasa en la primera partida si la persona se aparta del camino; si la meta merece una frase a mano al empezar.
 
 ## Por decidir
