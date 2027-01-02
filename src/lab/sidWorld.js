@@ -1085,7 +1085,8 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         }
         // the mark of the story in each cell of the grid that falls in this stretch, while there is a fragment to read
         // (its key: the zone's card and its row of the grid, so it is the same mark however the worlds were shuffled)
-        if (marks?.open()) {
+        // (made even while they are not out yet, `open`: they come into sight where they are)
+        if (marks) {
             const n = zoneOrder.length;
             for (let i = Math.max(0, Math.floor((index * STRETCH - ZONE_START) / ZONE) - 1); i <= Math.floor(((index + 1) * STRETCH - ZONE_START) / ZONE) + 1; i++) {
                 for (let j = Math.floor((row * PATCH - 180 - D_START) / ZONE_D) - 1; j <= Math.floor(((row + 1) * PATCH - 180 - D_START) / ZONE_D) + 1; j++) {
@@ -2444,7 +2445,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
             const glowRgb = item.P.light.map(Math.round), twinkle = 0.5 + 0.5 * Math.sin(time * 3.1 + item.phase * 2);
             c.globalAlpha *= a;
             // (the first seed calls: rings of its light go out over the ground round it, one after another)
-            if (item.beacon && up === 0) {
+            if (item.beacon && up === 0 && (firstSeed?.calls?.() ?? true)) {
                 c.save(); c.lineWidth = 3;
                 for (let n = 0; n < 3; n++) {
                     const k = (time * 0.45 + n / 3) % 1;

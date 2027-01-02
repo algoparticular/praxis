@@ -65,7 +65,9 @@ function callButton(force = false, why = 'idle') {
 }
 function scheduleHint() {
     clearTimeout(hintTimer);
-    if (satThisVisit) return;
+    // (only whoever has never sat: later the column of light says where to go, and the button calls only where sitting
+    // does something, with a seed to sow or at a place; 2 January 2027, docs/avisos-del-mundo.md, one sign one meaning)
+    if (satThisVisit || memory.learned.sat) return;
     hintTimer = setTimeout(() => {
         if (satThisVisit) return;
         // (on the first visit the seed near him calls first: the button waits until it is picked up)
@@ -260,7 +262,7 @@ function intoNotebook(from, light, count, then = null) {
 let noteCallT = 0, noteCallTimer = 0;
 function callNotebook(dt) {
     const waiting = story.shown && !story.hold && story.fresh && !story.open && !memory.learned.notebook
-        && !ui.guide && !ui.hint && !teaching.on && free();
+        && !ui.guide && !ui.hint && !teaching.on && !guided() && state.ring < 0.1 && free();
     noteCallT = waiting ? noteCallT + dt : 0;
     if (noteCallT < NOTE_CALL) return;
     noteCallT = 0;
@@ -474,8 +476,8 @@ function think(dt) {
     thinkIn -= dt;
     if (thinkIn > 0) return;
     thinkIn = 0.25;
-    // (never before the words that open the world have been read, nor on the first visit until its seed is planted)
-    const waiting = firstVisit || [...told].some((w) => !memory.learned[`words_${w}`]);
+    // (never before the words that open the world have been read, nor on the first visit until he has sat at his first place, `guided`)
+    const waiting = guided() || [...told].some((w) => !memory.learned[`words_${w}`]);
     // (Juan's characters out in the world (the Samas, the kitten, the fox, Aura) say something as he comes near them:
     // one of the sentences of the cards of their chakra at random, over them as they go, once each time he comes)
     // (a few steps away it keeps its words, SAMAS_FAR, so walking about by it does not cut them off; and coming back
@@ -1411,10 +1413,15 @@ refreshStory();
 // stay hidden, so nothing comes before (`firstVisit`; the seed: firstSeed in sidWorld.js)
 let firstVisit = memory.visits === 1 && !memory.learned.planted && !memory.seeds.length && !memory.planted.length;
 let seedWaiting = firstVisit;
+// On the way to his first place, led by the particle of light (updateSpark), nothing else calls him: the places do not
+// think aloud, the story's marks are not out and the notebook is quiet; they come once he has sat there, or if he goes his
+// own way for GUIDED s
+const GUIDED = 90;
+const guided = () => firstVisit || (!memory.learned.place && !memory.heard.length && memory.visits <= 4 && webgl && !still && sparkNow.t < GUIDED);
 const START_X = 0;                           // (where he starts across: some 2000 px before the place of the first zone, so it is
                                              // reached after a short walk to the side, not sat at from the start)
 const FIRST_SEED = { x: START_X + 420, d: -40 };     // (a little ahead of him, nearer the front)
-const FIRST_MARK = { x: START_X + 300, d: 850 };     // (the first mark of the story: ahead of him, straight up the screen, in sight;
+const FIRST_MARK = { x: START_X + 3300, d: 850 };     // (the first mark of the story: on his way on from the first place (START_X before 2 January 2027), in sight;
                                                      // not nearer: Paciencia's boat stands there when it comes first)
 // (after a few of his breaths, not at once: calm comes first and the planting comes of staying; meanwhile the seed shows in
 // the button, its glow growing in its own light with his breath (`--ready`), and getting up before it leaves keeps it)
@@ -1447,8 +1454,9 @@ const world = createWorld({
     onSeed: (seed) => { visit?.seedPicked(); seedFound(seed); },
     // the marks of the story (story.js), out once the first seed is planted, and still out once the eighteen are found:
     // found, the next one is written. The first is near where he starts, in sight (FIRST_MARK), until one is found
-    marks: { found: memory.marks, open: () => !firstVisit, first: memory.fragments.length ? null : FIRST_MARK },
-    firstSeed: firstVisit ? { ...FIRST_SEED } : null,
+    marks: { found: memory.marks, open: () => !guided(), first: memory.fragments.length ? null : FIRST_MARK },
+    // (it calls once the words that open the world have been read)
+    firstSeed: firstVisit ? { ...FIRST_SEED, calls: () => memory.learned.words_intro && !teaching.on } : null,
     // (each mark gives a fragment still hidden, at random: the story is found out of order)
     onMark: () => {
         // (with the eighteen found, a mark gives one of them again, at random, for now)
@@ -2190,7 +2198,12 @@ function update(dt, now) {
             showSeeds();
             learn('planted');
             // (and out of it, once all that has been seen, the one who shows him the way)
-            if (firstVisit) onStage(() => sparkBorn(w.x, w.d, 70), 2600);
+            if (firstVisit) {
+                // (the notebook opens by itself first, with the plant in it, and only when it is closed is it born; if it
+                // never opened, a while later all the same)
+                const late = performance.now() + 20000;
+                onStage(() => sparkBorn(w.x, w.d, 70), 2600, () => memory.learned.opened_herbarium || !kind || performance.now() > late);
+            }
             firstVisit = false;
             refreshStory();
             saveMemory(memory);
@@ -2238,7 +2251,7 @@ function update(dt, now) {
     state.ring += ((at != null ? 1 : 0) - state.ring) * Math.min(1, dt * (at != null ? 2.5 : 4));
     if (at != null) {
         state.ringCard = at;
-        if (!memory.learned.place) { state.placeCall -= dt; if (state.placeCall <= 0 && free()) { callButton(false, 'place'); state.placeCall = HINT_AT_PLACE; } }
+        if (!memory.learned.place) { state.placeCall -= dt; if (state.placeCall <= 0 && free() && !thought.on) { callButton(false, 'place'); state.placeCall = HINT_AT_PLACE; } }
     } else { state.placeCall = 0.5; calls.place = 0; }      // (each place he comes to calls again)
     // at a door to a card, the card's scene instead of the rulito here
     const door = card != null && PORTALS.has(card) && webgl && !ui.guide;
