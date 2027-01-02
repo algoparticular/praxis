@@ -175,7 +175,30 @@ Todo lo que el mundo escribe, en español e inglés, está relevado en la subpes
 - **Jugar con los Samas, como minijuego (decidido con Juan, por diseñar).** Hoy es un secreto que se descubre sin aviso y sin meta. Pasaría a ser un minijuego de Khanti (Re, el mundo de los Samas), al modo de las escondidas: se entra desde el mundo, tiene su propia pantalla y un sentido propio. Qué es, por diseñar con Belén a partir del verbo de Khanti (Fluir: moverse con otros, dejarse llevar) y de su carta (paciencia con el propio proceso).
 - **La UI manda.** Los siete anillos y la luz guía tienen que entrar en un mundo minimalista y artístico, sin tapar el encabezado, el reloj del teléfono ni los botones de la semilla y la libreta. Eso se decide mirando la pantalla en un teléfono.
 
-**Falta decidir** (con Belén y Juan): si los anillos van siempre o solo tras el primer lugar; cómo se ve la luz guía de noche y de día; qué pasa en la primera partida si la persona se aparta del camino; si la meta merece una frase a mano al empezar.
+**Decidido con Juan (2 de enero de 2027), mirando maquetas sobre la pantalla del teléfono.**
+- **Los siete anillos van en el cielo**, en la franja vacía bajo el encabezado, como puntos en los colores de los chakras. Aparecen de a poco: con el primer acorde sale el primero, y los otros seis se ven apenas, apagados. La entrada es un vuelo: al sonar una nota, su luz sale del borde del botón de la semilla, cruza la pantalla y se alinea en el cielo. En las maquetas, de día, los puntos apagados (amarillo, verde) se pierden sobre el cielo gris claro y quedan cerca del sol y de las nubes: hay que ajustar contraste y altura, y mirarlo también de noche.
+- **La luz guía es una columna de luz sobre el próximo lugar**, del color de su nota, como las columnas que ya tiene el mundo (los laberintitos de la historia son blancos y crema, así que se distinguen por el color). Aparece tras un rato sin avance. **En la primera partida se suma una partícula de luz** que va delante de Sid y lo espera (la partícula de la historia: todo nació de una partícula).
+- **Los Samas pasan a ser un minijuego de Khanti**, como las escondidas (ver abajo).
+
+**Falta decidir** (con Belén y Juan): qué pasa en la primera partida si la persona se aparta del camino; si la meta merece una frase a mano al empezar; cómo se ve la columna de día y de noche.
+
+### Los Samas, un minijuego de Khanti (Re): borrador
+
+Hoy jugar con los Samas es un secreto sin meta: sentado junto al par 3 s, Sid los pasea por el mundo (`SAMAS_JOIN`, `driveSamas`). Juan pidió que sea un minijuego del mundo, con sentido para Re, como las escondidas. Juan pidió combinar dos ideas: **pasear a su paso** y **un peso que se suelta**, y que si no se logra el peso se acumule o se choquen entre ellos, lo que vaya con la simbología.
+
+**Lo que dice la simbología** (`teoria.md`, `verbos-y-dinamicas.md`, `cartas.md`): los Samas son el sacro (Re): movimiento, conexión, "nadar en las aguas de la diferencia"; su demonio es la **culpa**, su verbo **Fluir** (moverse con otros, dejarse llevar); la carta de Khanti habla de paciencia con el propio proceso, "respeta tus tiempos sin exigencias", soltar culpas. En la carta, los corchos que vacían los frascos ya son la parte de soltar.
+
+**Lo que ya existe y hay que respetar.** El motor de Fluir (`useStream.js`) premia ir suave, no rápido: pasar apurado no pierde nada, hace que los otros se encojan y suena una gota apagada. Su primera forma, seguir un camino con precisión, no funcionó: era exigencia y control, lo contrario del verbo. Así que nada de caminos estrechos, de tiempo ni de perder.
+
+**Borrador de cómo se juega** (por probar):
+- Se entra como a las escondidas: sentado junto a los Samas, después de haberlos conocido, se abre su pantalla sobre el mundo.
+- Se lleva al Sama grande (mismos controles que Sid) y el chico lo sigue con su resorte. Cada uno carga un **peso** (piedras pequeñas que le cuelgan, la culpa).
+- **Ir a su paso suelta el peso.** Si el grande va al paso del chico (el grande da un paso por latido y el chico cuatro por cada tres), las piedras se sueltan de a una: se vuelven luz y suben, o llenan un frasco de Khanti.
+- **Apurar lo acumula.** Si el grande se adelanta, el chico se queda atrás y carga una piedra más.
+- **Frenar de golpe los hace chocar.** Si el grande se detiene en seco, el chico choca con él y a los dos se les caen piedritas que tendrán que volver a soltar.
+- Nada se pierde ni hay tiempo: el peso solo sube y baja. Con todo el peso soltado, nace el rulito.
+
+**Por decidir:** si el minijuego reemplaza el secreto de pasear libremente por el mundo o convive con él; dónde ocurre (una pantalla aparte o el suelo del mundo); cómo se entiende sin palabras que apurar suma peso; y si las piedras son el símbolo que le queda mejor a Belén. Sin un camino estrecho, la brújula de los Samas ya no haría falta dentro del minijuego.
 
 ## Por decidir
 
