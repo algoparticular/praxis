@@ -61,7 +61,7 @@ Todos con la misma forma: `callButton` en `LabSid.vue`. (Puede haber más llamad
 - **Nunca los dos botones a la vez:** la libreta espera a que el de la semilla termine, y al revés. En una prueba llamaban juntos a los 18 s.
 
 *2 de enero de 2027, después de la columna y la partícula:*
-- **Una señal, un significado.** El botón de la semilla late solo donde sentarse hace algo: con una semilla para plantar o en un lugar. Ya no llama "porque sí" a quien ya se sentó alguna vez; para saber adónde ir está la columna de luz. Blanco es la historia, color es el próximo lugar, el anillo bajo los pies es "aquí".
+- **Una señal, un significado.** El botón de la semilla late solo donde sentarse hace algo: con una semilla para plantar o en un lugar. Ya no llama "porque sí" a quien ya se sentó alguna vez; para saber adónde ir está la partícula de luz, que va hacia allá. Blanco es la historia, la columna de color es el próximo lugar, el anillo bajo los pies es "aquí".
 - **El orden de la primera visita** (`guided` en `LabSid.vue`): las palabras; recién después llama la semilla del suelo; planta; se abre la libreta; al cerrarla nace la partícula. Camino al primer lugar no llama nada más: los lugares no piensan en voz alta, las marcas de la historia no están y la libreta calla. Todo eso aparece cuando ya se sentó en su primer lugar, o si anda por su cuenta 90 s.
 - **En un lugar** el botón espera a que se vaya el pensamiento escrito en el cielo, y la libreta no llama ahí.
 - **La primera marca de la historia** pasó al camino entre el primer lugar y el segundo mundo: antes competía con la semilla en la primera pantalla.

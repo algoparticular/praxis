@@ -220,17 +220,18 @@ A la izquierda del primer Do no hay nada, y nunca se ve Si. Sid camina hasta `ED
   - Cada plano tiene que poder repetirse hacia arriba y hacia abajo. Alcanza con la línea y su relleno por separado, como las piezas del suelo: el color lo pone el código. Un detalle posible: ojitos que parpadean entre las hojas.
 - **Idea, sin decidir:** que el bosque se abra al cerrar la primera octava, hacia una octava más grave.
 
-### La columna de luz (2 de enero de 2027)
+### Por dónde seguir (2 de enero de 2027)
 
-Hecha (`updateBeacon`, `drawBeacon` en `LabSid.vue`). Si pasan 7 s sin lograr nada (`BEACON_AFTER`), se levanta una columna de luz sobre el lugar más cercano cuya nota todavía no se escuchó en esta octava, del color de esa nota.
+Si pasan 7 s sin lograr nada, la partícula de luz sale del corazón de Sid con el color de la nota que falta y cuyo lugar está más cerca, y le muestra el camino (`updateBeacon`, `updateSpark` en `LabSid.vue`).
 
-- **De lejos** está en el horizonte, del lado en que queda el lugar: como los mundos van en línea, casi siempre a la derecha. **Al acercarse** crece y se para sobre el lugar mismo.
-- **Al llegar** se va, y queda el anillo de luz bajo los pies. Al sonar la nota, 7 s después señala el mundo que sigue.
-- **No llama ni insiste:** está o no está. Aparece cuando no pasa otra cosa (`free()`) y ningún botón está llamando.
-- **No sale** en la primera visita hasta que brotó la semilla, ni sentado, ni con las siete notas escuchadas: ahí llama el árbol de Sporá.
-- De día usa un tono más hondo del color, porque sobre los cielos claros el amarillo de Mi no se leía. Se dibuja por delante de lo que está detrás de Sid, para que un árbol no la tape.
+- **Si él camina,** va delante, a su paso. **Si se queda quieto,** dispara hacia ese lado con la cola atrás y vuelve a buscarlo, una y otra vez.
+- **Si no la sigue** en 14 s, vuelve a su corazón. Sale de nuevo 25 s después, tres veces como mucho por lugar.
+- **La columna de luz,** del mismo color, está solo sobre el lugar de verdad, cuando ya se ve en la pantalla. Al llegar se van las dos y queda el anillo bajo los pies.
+- **No salen** en la primera visita hasta que brotó la semilla, ni sentado, ni con las siete notas escuchadas: ahí llama el árbol de Sporá.
+- **Por qué cambió:** al principio la columna también marcaba los lugares lejanos, quieta al costado de la pantalla. Juan lo probó y no se entendía para dónde ir: una luz quieta no señala nada. Sin WebGL o con movimiento reducido no hay partícula y queda esa forma.
+- De día la columna usa un tono más hondo del color, porque sobre los cielos claros el amarillo de Mi no se leía.
 
-Falta ver con gente si alcanza para que encuentren su primer lugar.
+Falta ver con gente si alcanza para que encuentren cada lugar.
 
 ### La partícula de la primera partida (2 de enero de 2027)
 
