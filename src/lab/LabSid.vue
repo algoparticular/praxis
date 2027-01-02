@@ -2896,12 +2896,11 @@ function drawWisdom(c) {
 }
 
 // The edge of the world, before the first Do (EDGE, sidWorld.js): he bumps into it and turns back to the right by himself,
-// a few steps (nothing is lost; the keys wait meanwhile). There the land comes undone into the night, as tall as the
-// screen (EdgePull.vue), a line across the ground EDGE_OFF beyond where he can go, its pull EDGE_REACH wide; without WebGL or
-// with reduced motion, only a plain dark
-const EDGE_OFF = 520, EDGE_REACH = 400, EDGE_NEAR = 1000, EDGE_BACK = { way: 620, keys: 1.1 };
+// a few steps (nothing is lost; the keys wait meanwhile). There the side of a great black hole comes into the
+// screen (EdgePull.vue), EDGE_OFF beyond where he can go; without WebGL or with reduced motion, only a plain dark
+const EDGE_OFF = 230, EDGE_R = 150, EDGE_BIG = 1.5, EDGE_NEAR = 1000, EDGE_BACK = { way: 620, keys: 1.1 };      // (EDGE_BIG: its radius, in heights of the screen)
 const EdgePull = defineAsyncComponent(() => import('./EdgePull.vue'));
-const hole = reactive({ on: false }), holeNow = { w: 1, h: 1, y0: 0, x0: 0, x1: 0, reach: 1, near: 0, kick: 0 };
+const hole = reactive({ on: false }), holeNow = { w: 1, h: 1, x: 0, y: 0, big: 1, r: 1, near: 0, kick: 0, sky: '#143246' };
 const holeAt = () => holeNow, worldCanvas = () => canvas.value;
 function turnAtEdge() {
     state.x = EDGE; state.guide = null; state.mark = null; state.toDoor = false; state.speed = 0;
@@ -2910,19 +2909,18 @@ function turnAtEdge() {
     play('unravel'); vibrate(8);
 }
 function drawEdge(c) {
-    const H = holeNow, x = EDGE - EDGE_OFF, front = state.camD + (state.ground - view.h / view.k) / view.floor * DEPTH;
-    H.w = view.w; H.h = view.h; H.y0 = horizon() * view.k;
-    H.x0 = toScreen(x, state.camD + DEPTH).x; H.x1 = toScreen(x, front).x; H.reach = EDGE_REACH * scaleAt(front) * view.k;
-    H.near = Math.max(0, Math.min(1, 1 - (state.x - EDGE) / EDGE_NEAR)); H.kick = edge.kick;
-    const on = Math.max(H.x0, H.x1) + H.reach * 1.3 > 0;
+    const H = holeNow, d = state.camD + follow(), at = toScreen(EDGE - EDGE_OFF, d, 260);
+    H.w = view.w; H.h = view.h; H.x = at.x; H.y = at.y; H.big = view.h * EDGE_BIG; H.r = EDGE_R * scaleAt(d) * view.k;
+    H.near = Math.max(0, Math.min(1, 1 - (state.x - EDGE) / EDGE_NEAR)); H.kick = edge.kick; H.sky = world.nightColour();
+    const on = H.x + H.r * 3.3 > 0;
     if (hole.on !== on) { hole.on = on; if (!on) document.body.classList.remove('lab-edge'); }
     if (!on) return;
-    document.body.classList.toggle('lab-edge', H.x0 > 40);                  // (the way back, over the dark, in cream)
+    document.body.classList.toggle('lab-edge', H.x - (H.y - 40) ** 2 / H.big / 2 > 40);                  // (the way back, over the dark, in cream)
     if (webgl && !still) return;
     c.save(); c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-    const far = Math.max(H.x0, H.x1), g = c.createLinearGradient(0, 0, far + H.reach * 0.6, 0), at = Math.max(0, far) / (far + H.reach * 0.6 || 1);
-    g.addColorStop(0, 'rgb(14,34,49)'); g.addColorStop(Math.min(1, Math.max(0, at)), 'rgba(14,34,49,0.9)'); g.addColorStop(1, 'rgba(14,34,49,0)');
-    c.fillStyle = g; c.fillRect(0, 0, Math.max(0, far + H.reach * 0.6), view.h); c.restore();
+    const wide = H.x + H.r, g = c.createLinearGradient(0, 0, Math.max(1, wide), 0);
+    g.addColorStop(0, 'rgb(3,5,11)'); g.addColorStop(Math.max(0, Math.min(1, H.x / Math.max(1, wide))), 'rgb(3,5,11)'); g.addColorStop(1, 'rgba(3,5,11,0)');
+    c.fillStyle = g; c.fillRect(0, 0, Math.max(0, wide), view.h); c.restore();
 }
 
 // The seed he plants, once it is in him (in px of the screen): only its light, going down through him from his heart

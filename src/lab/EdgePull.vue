@@ -1,60 +1,60 @@
 <script setup>
-// The edge of the world, before the first Do: the land comes undone into dots, smaller and fewer, that are drawn slowly
-// into the night of the overture, the universe before there was a world, as tall as the screen (three.js; 2 January 2027,
-// the third try: a round black hole, then a tall one that stretched everything in hot threads, were too much). Until the
-// wood that will stand there is drawn (docs/mundo.md, "El borde del primer Do"). The edge is a line in the world, so it
-// stays where it is as Sid walks, and it never reaches him. The world's canvas beside it is read each frame into a
-// texture, and every dot has the colour of the land where it is, paler as it goes. When he bumps into the edge it comes
-// a little nearer and goes back, as a breath (`kick`). Its own chunk, mounted only while the edge is on the screen;
-// without WebGL or with reduced motion LabSid.vue draws a plain dark instead (drawEdge)
+// The edge of the world, before the first Do: a black hole (three.js) so big that only the curve of its side comes into
+// the screen, as tall as it is. The world's canvas beside it is read each frame into a texture and drawn again through a
+// lens: what is behind it is seen bent round its side and a little turned; a thin ring of light runs along it, hot dust
+// turns round it, and the disc of that dust, seen almost edge on, crosses in front; motes of light fall into it. It is a
+// place of the world, so it stays where it is as Sid walks; when he bumps into the edge it flares (`kick`). Until the
+// wood that will stand there is drawn (docs/mundo.md, "El borde del primer Do"). Its own chunk, mounted only while it is
+// on the screen; without WebGL or with reduced motion LabSid.vue draws a plain dark instead (drawEdge)
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 
-// at(): px of the screen: { w, h, y0 (the horizon), x0 and x1 (where the edge crosses the horizon and the bottom), reach
-// (how far its pull goes at the bottom), near 0..1 (how near he is), kick 0..1 }; source(): the world's canvas
+// at(): px of the screen: { w, h, x (its side, at its middle), y (its middle), big (its radius), r (the size of what goes
+// round it: the dust, the lens), near 0..1 (how near he is), kick 0..1, sky (the
+// night's colour) }; source(): the world's canvas
 const props = defineProps({ at: { type: Function, required: true }, source: { type: Function, required: true } });
 const canvas = ref(null);
-const MOTES = 90, TW = 512, TH = 1024;
+const MOTES = 260, TW = 512, TH = 1024;
 let gone = false, raf = 0, dispose = null;
 
-// (s: how far a point is from the edge, 0 at it, 1 where the pull ends; the edge leans with the ground's perspective)
+// (edge: x, y, big, r; a point's place: how far out from the hole's side, 1 on it, in sizes of r, and how far along it)
 const LINE = /* glsl */`
-uniform vec2 screen; uniform vec4 edge; uniform float time, near, kick;      // edge: x0, x1, y0, reach
-float depthAt(float y) { return clamp((y - edge.z) / max(screen.y - edge.z, 1.0), 0.0, 1.0); }
-float lineAt(float y) { return mix(edge.x, edge.y, depthAt(y)); }
-float reachAt(float y) { return edge.w * mix(0.62, 1.0, depthAt(y)); }`;
-const PULL = /* glsl */`
+uniform vec2 screen; uniform vec4 edge; uniform float time, near, kick;
+vec2 middle() { return vec2(edge.x - edge.z, edge.y); }`;
+const LENS = /* glsl */`
 precision highp float;
 uniform sampler2D world; uniform float strip; varying vec2 p;
 ${LINE}
 float hash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 q) { vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-vec4 look(vec2 q) { return texture2D(world, vec2(clamp(q.x / strip, 0.0, 1.0), 1.0 - q.y / screen.y)); }
-float from(vec2 q) { return (q.x - lineAt(q.y)) / reachAt(q.y) - (noise(vec2(q.y * 0.006, time * 0.12)) - 0.5) * 0.22 - 0.12 * kick; }
-const vec3 NIGHT = vec3(0.055, 0.133, 0.192), CREAM = vec3(0.969, 0.973, 0.945);
+// (past the screen's left side there is no land to read: it is read back from it, as in a mirror)
+vec4 look(vec2 q) { return texture2D(world, vec2(clamp(abs(q.x) / strip, 0.0, 1.0), 1.0 - q.y / screen.y)); }
+float dust(float r, float along) {
+    float t = along - time * 1.5 / sqrt(max(r, 0.6));
+    float n = noise(vec2(t * 0.55, r * 7.0)) * 0.6 + noise(vec2(t * 1.7 + 30.0, r * 17.0)) * 0.4;
+    return smoothstep(1.35, 1.6, r) * smoothstep(3.1, 1.7, r) * (0.2 + 1.15 * n);
+}
 void main() {
-    float s = from(p);
-    if (s > 1.0) { gl_FragColor = vec4(0.0); return; }
-    // the land, going out under its dots
-    float gone = smoothstep(1.0, 0.15, s), shown = smoothstep(1.0, 0.75, s);
-    vec4 land = look(p), col = mix(land, vec4(NIGHT, 1.0), gone);
-    // its dots: a loose grid that drifts towards the night, each dot somewhere in its cell, with the land's colour there
-    const float CELL = 5.0; float drift = time * 9.0;
-    vec2 q = vec2(p.x + drift, p.y), id = floor(q / CELL);
-    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-        vec2 n = id + vec2(float(i), float(j)); float a = hash(n), b = hash(n + 41.7);
-        vec2 at = (n + 0.5 + (vec2(a, b) - 0.5) * 0.8) * CELL - vec2(drift, 0.0);
-        float u = from(at), end = mix(0.5, -0.9, b * b * b), here = smoothstep(end, end + 0.6, u);      // (a few go on much farther than the rest)
-        if (here <= 0.0) continue;
-        float dot = smoothstep(0.7, -0.5, distance(p, at) - CELL * 0.42 * here);
-        vec3 ink = mix(CREAM, look(at).rgb, 0.35 + 0.65 * smoothstep(0.1, 0.8, u));
-        col = mix(col, vec4(ink, 1.0), dot * gone * (0.35 + 0.65 * here));
-    }
-    // the far stars of that night
-    vec2 g = floor(p / 46.0); float h = hash(g + 7.0);
-    if (h > 0.55) { vec2 at = (g + 0.2 + 0.6 * vec2(hash(g + 3.0), hash(g + 5.0))) * 46.0;
-        col.rgb = mix(col.rgb, CREAM, smoothstep(1.3, 0.3, distance(p, at)) * smoothstep(0.25, -0.1, s) * (0.35 + 0.3 * sin(time * 0.8 + h * 60.0))); }
-    gl_FragColor = vec4(col.rgb, col.a) * shown;
+    vec2 m = p - middle(); float len = length(m), R = edge.z, k = edge.w; vec2 out1 = m / len, turn = vec2(-out1.y, out1.x);
+    float r = 1.0 + (len - R) / k, along = atan(m.y, m.x) * R / k;
+    if (r > 4.2) { gl_FragColor = vec4(0.0); return; }
+    float window = smoothstep(4.2, 2.6, r), c = max(r, 0.5);
+    // the lens: what is behind is seen farther out than it is, and a little turned; its colours a little apart
+    vec2 s = p - (out1 * 1.55 / c + turn * 0.9 / c) * k * window;
+    vec2 split = out1 * k * 0.045 * window * (1.0 + 3.0 * kick);
+    vec4 col = look(s); col.r = look(s + split).r; col.b = look(s - split).b;
+    col.rgb *= 1.0 - 0.75 * smoothstep(3.0, 1.0, r);
+    float shadow = smoothstep(1.04, 0.98, r);
+    col = mix(col, vec4(0.012, 0.02, 0.045, 1.0), shadow);
+    // the dust round its side, and its disc seen almost edge on, crossing in front
+    vec2 q = vec2(m.x, m.y / 0.07); float rq = 1.0 + (length(q) - R) / k;
+    float front = dust(rq, atan(q.y, q.x) * R / k * 0.4) * (m.y > 0.0 ? 1.0 : 1.0 - shadow);
+    float wisp = noise(vec2(along * 0.35 - time * 0.5, r * 3.0 + 50.0));
+    float halo = dust(1.38 + (r - 1.0) * 0.95, along) * smoothstep(0.95, 1.12, r) * exp(-(r - 1.0) * 1.5) * (0.35 + 0.9 * wisp);
+    vec3 hot = mix(vec3(0.84, 0.19, 0.29), vec3(1.0, 0.86, 0.62), clamp(front * 0.9 + halo * 1.1 * exp(-(r - 1.0) * 2.0), 0.0, 1.0));
+    float ring = exp(-pow((r - 1.07) / 0.045, 2.0));
+    float a = clamp((front * 0.8 + halo + ring * 0.9) * (0.7 + 0.15 * near + 0.7 * kick), 0.0, 1.0);
+    gl_FragColor = vec4(col.rgb * window * (1.0 - a * 0.35) + mix(hot, vec3(1.0, 0.97, 0.88), ring * 0.8) * a * window, max(col.a, a) * window);
 }`;
 
 onMounted(async () => {
@@ -73,7 +73,7 @@ onMounted(async () => {
     const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1);
     const place = 'vec4 on(vec2 q) { return vec4(q.x / screen.x * 2.0 - 1.0, 1.0 - q.y / screen.y * 2.0, 0.0, 1.0); }';
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-        uniforms, transparent: true, depthTest: false, blending: THREE.NoBlending, fragmentShader: PULL,
+        uniforms, transparent: true, depthTest: false, blending: THREE.NoBlending, fragmentShader: LENS,
         vertexShader: 'uniform vec2 screen; varying vec2 p; void main() { p = vec2(position.x + 1.0, 1.0 - position.y) * 0.5 * screen; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     }));
     plane.frustumCulled = false;
@@ -84,14 +84,15 @@ onMounted(async () => {
     geometry.setAttribute('seed', new THREE.BufferAttribute(seeds, 3));
     const motes = new THREE.Points(geometry, new THREE.ShaderMaterial({
         uniforms, transparent: true, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
-        vertexShader: `attribute vec3 seed; uniform float ratio; varying float a; ${LINE} ${place}
-            void main() { float t = fract(seed.x + time * (0.045 + 0.05 * seed.y)), y = seed.z * screen.y, fall = t * t;
-                y += sin(time * 0.7 + seed.x * 40.0) * 9.0 * (1.0 - t);
-                float x = lineAt(y) + reachAt(y) * mix(0.7 + 0.65 * fract(seed.z * 37.0 + seed.y), -0.5, fall);
-                a = smoothstep(0.0, 0.25, t) * smoothstep(1.0, 0.9, t) * (0.45 + 0.35 * near);
-                gl_Position = on(vec2(x, y)); gl_PointSize = ratio * (1.6 + 2.2 * seed.y); }`,
-        fragmentShader: `precision mediump float; varying float a;
-            void main() { float s = smoothstep(0.5, 0.15, length(gl_PointCoord - 0.5)) * a; gl_FragColor = vec4(vec3(0.97, 0.97, 0.94) * s, s); }`,
+        vertexShader: `attribute vec3 seed; uniform float ratio; varying float a; varying float warm; ${LINE} ${place}
+            void main() { float t = fract(seed.x + time * (0.07 + 0.08 * seed.y)), r = mix(3.9, 0.95, t * t); warm = seed.y;
+                float angle = ((seed.z - 0.5) * screen.y * 1.7 + edge.w * (5.0 * t * t + 1.0) * 0.9) / edge.z;
+                vec2 q = middle() + vec2(cos(angle), sin(angle)) * (edge.z + (r - 1.0) * edge.w);
+                a = smoothstep(0.0, 0.2, t) * smoothstep(1.0, 0.93, t);
+                gl_Position = on(q); gl_PointSize = ratio * (1.6 + 2.6 * seed.y) * (0.7 + 0.6 * t); }`,
+        fragmentShader: `precision mediump float; varying float a; varying float warm;
+            void main() { float s = smoothstep(0.5, 0.15, length(gl_PointCoord - 0.5)) * a;
+                gl_FragColor = vec4(mix(vec3(0.97, 0.97, 0.94), vec3(1.0, 0.62, 0.5), warm) * s, s); }`,
     }));
     motes.frustumCulled = false;
     scene.add(plane, motes);
@@ -101,15 +102,15 @@ onMounted(async () => {
         raf = requestAnimationFrame(frame);
         const now = props.at(), src = props.source();
         if (now.w !== w || now.h !== h) { w = now.w; h = now.h; renderer.setSize(w, h, false); uniforms.screen.value.set(w, h); }
-        const strip = Math.ceil(Math.min(w, Math.max(now.x0, now.x1) + now.reach * 1.35));
+        const strip = Math.ceil(Math.min(w, now.x + now.r * 3.3));
         if (strip <= 0 || !src?.width) { renderer.setScissor(0, 0, w, h); renderer.clear(); return; }
-        c.clearRect(0, 0, TW, TH);
-        // (a little more of the land than is drawn: what flows in comes from there)
-        const from = Math.min(w, strip + now.reach * 0.5);
+        // (by night the drawing's sky is clear, over the stars: here it is filled, or what is bent would show twice)
+        c.fillStyle = now.sky; c.fillRect(0, 0, TW, TH);
+        const from = strip;
         c.drawImage(src, 0, 0, from * src.width / w, src.height, 0, 0, TW, TH);
         world.needsUpdate = true;
         uniforms.strip.value = from;
-        uniforms.edge.value.set(now.x0, now.x1, now.y0, now.reach);
+        uniforms.edge.value.set(now.x, now.y, now.big, now.r);
         uniforms.time.value = (performance.now() - t0) / 1000;
         uniforms.near.value = now.near; uniforms.kick.value = now.kick;
         renderer.setScissor(0, 0, w, h); renderer.clear();
