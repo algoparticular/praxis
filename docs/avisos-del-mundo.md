@@ -60,4 +60,11 @@ Todos con la misma forma: `callButton` en `LabSid.vue`. (Puede haber más llamad
 - **Tope:** el botón de la semilla llama como mucho tres veces por visita por cada motivo, y la libreta también. En un lugar, la cuenta empieza de nuevo cada vez que se llega a uno. La llamada al volver de los Samas no tiene tope: se va con el minijuego.
 - **Nunca los dos botones a la vez:** la libreta espera a que el de la semilla termine, y al revés. En una prueba llamaban juntos a los 18 s.
 
-Sigue por hacer: una señal por significado, que el anillo bajo los pies y las llamadas del suelo esperen turno, el orden de la primera visita y la prueba con cinco personas.
+*2 de enero de 2027, después de la columna y la partícula:*
+- **Una señal, un significado.** El botón de la semilla late solo donde sentarse hace algo: con una semilla para plantar o en un lugar. Ya no llama "porque sí" a quien ya se sentó alguna vez; para saber adónde ir está la columna de luz. Blanco es la historia, color es el próximo lugar, el anillo bajo los pies es "aquí".
+- **El orden de la primera visita** (`guided` en `LabSid.vue`): las palabras; recién después llama la semilla del suelo; planta; se abre la libreta; al cerrarla nace la partícula. Camino al primer lugar no llama nada más: los lugares no piensan en voz alta, las marcas de la historia no están y la libreta calla. Todo eso aparece cuando ya se sentó en su primer lugar, o si anda por su cuenta 90 s.
+- **En un lugar** el botón espera a que se vaya el pensamiento escrito en el cielo, y la libreta no llama ahí.
+- **La primera marca de la historia** pasó al camino entre el primer lugar y el segundo mundo: antes competía con la semilla en la primera pantalla.
+- El anillo bajo los pies queda siempre: no llama, solo dice dónde.
+
+Sigue por hacer: la prueba con cinco personas.
