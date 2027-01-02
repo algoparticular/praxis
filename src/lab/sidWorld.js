@@ -570,21 +570,26 @@ const ALL_ZONES = [
     rgb: Object.fromEntries(['ink', 'white', 'sky', 'night', 'sun', 'groundDay', 'groundNight', 'detailDay', 'detailNight'].map((k) => [k, hex(z[k])])),
     palette: z.colours.map((c) => ({ light: hex(c.light), ink: hex(c.ink) })),
 }));
-// The world: the seven of the scale, in its order (to his right, going up a note a stretch; behind, a third: SHIFT), from Do
+// The world: the seven of the scale, in its order, to his right, going up a note a world, from Do
 const WORLD = ['hogar', 'khanti', 'viriya', 'metta', 'sacca', 'panna', 'vipassana'];
 const ZONES = WORLD.map((card) => ALL_ZONES.find((z) => z.card === card));
-// The zones are a grid, across and in depth: each row of it has the seven cards in the same order, moved on by SHIFT from
-// the row in front, so the zone behind one is never the same as the one beside it, and every card is once in each row
-// and once in each column; seven rows and seven columns on, the grid comes round again (so going on and on, either way,
-// he comes back to her tree). Its rows are ZONE_D deep; the row of her tree has its middle at her tree (d 420)
+// The worlds are a line, from Do to Si, to his right (2 January 2027, docs/mundo.md, "El mundo en línea"; until then a grid,
+// each row behind moved on by two): up and down the screen it is always the same world, and it is round that way: ZONE_D
+// further on he comes back to the same place, with its beings and what he planted, so nobody leaves them behind (only the
+// marks of the story are others each time round). After Si comes Do again; before the first Do there is nothing: its land
+// goes on a little and EDGE is as far as he goes (LabSid.vue, EdgePull.vue). Her tree's row has its middle at d 420
 const ZONE = 8000, ZONE_START = -2000, BLEND = 1000;    // (about 19 s walking across one; Ciclos from -2000, round her tree)
-const ZONE_D = 6000, D_START = 420 - ZONE_D / 2, SHIFT = 2;
+const ZONE_D = 6000, D_START = 420 - ZONE_D / 2;
+export const EDGE = ZONE_START + 100;      // (the first Do's near side: what was planted there stays in reach)
 const CYCLE_W = ZONE * ZONES.length;   // (the zones come round again after this, across)
 const mod = (a, n) => ((a % n) + n) % n;
-// The order of the zones across is drawn again on every visit (`createWorld` shuffles them): he starts just before the
-// place of the first, and every row still has the seven once, so the grid keeps every card once in each row and column
 let zoneOrder = ZONES;
-const zoneOfCell = (i, j) => zoneOrder[mod(i + SHIFT * j, zoneOrder.length)];
+const zoneOfCell = (i) => zoneOrder[i < 0 ? 0 : mod(i, zoneOrder.length)];     // (before the first Do, still Do: never Si)
+// Where Sid was left while the worlds were a grid, in the line: the same spot of the same world
+export const inLine = ({ x, d }) => {
+    const i = Math.floor((x - ZONE_START) / ZONE), j = Math.floor((d - D_START) / ZONE_D);
+    return { x: Math.max(EDGE, x + ZONE * (mod(i + 2 * j, ZONES.length) - i)), d };
+};
 // The special place of each zone, in its middle (and again wherever the zones come round): Ciclos's is her tree; then
 // Metta's nest of mushrooms with its beings round it, Upekkha's pond, Paciencia's boat with its crew floating over its
 // mycelium, Gratitud's house with its palm and its boat, Transformación's tree growing out of its seed over its pond with the
@@ -755,7 +760,7 @@ const WATER = Object.fromEntries(PLACES.filter((P) => P.water).map((P) => [P.kin
 // The places between x0 and x1 and between the depths d0 and d1, wherever their zone is in the grid: { P, x, d } (each
 // in the middle of its cell, dd behind it)
 function placesNear(x0, x1, d0, d1) {
-    const out = [], n = ZONES.length;
+    const out = [];
     for (let j = Math.floor((d0 - D_START) / ZONE_D) - 1; j <= Math.floor((d1 - D_START) / ZONE_D) + 1; j++) {
         const middle = D_START + ZONE_D * (j + 0.5);
         for (const P of PLACES) {
@@ -763,16 +768,16 @@ function placesNear(x0, x1, d0, d1) {
             if (d < d0 || d > d1) continue;
             const k = zoneOrder.findIndex((z) => z.card === P.card);
             if (k < 0) continue;
-            const x = ZONE_START + ZONE * (mod(k - SHIFT * j, n) + 0.5) + (mod(j, 2) ? 1 : -1) * (P.dx ?? 0) * ZONE;
-            for (let c = Math.ceil((x0 - x) / CYCLE_W), xx = x + c * CYCLE_W; xx <= x1; c++, xx = x + c * CYCLE_W) out.push({ P, x: xx, d });
+            const x = ZONE_START + ZONE * (k + 0.5) - (P.dx ?? 0) * ZONE;
+            for (let c = Math.max(0, Math.ceil((x0 - x) / CYCLE_W)), xx = x + c * CYCLE_W; xx <= x1; c++, xx = x + c * CYCLE_W) out.push({ P, x: xx, d });
         }
     }
     return out;
 }
 const smooth = (t) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
-// The zones at a place (x, depth): [{ z, w }], how much of each (one in the middle of a zone; two or four near its edges,
+// The zones at a place (x, depth): [{ z, w }], how much of each (one in the middle of a zone; two near its edges,
 // blended over BLEND)
-function zonesAt(x, d = 420) {
+function zonesAt(x) {
     const along = (u, size) => {
         const i = Math.floor(u), f = u - i, e = BLEND / 2 / size;
         if (f > 1 - e) { const t = smooth((f - (1 - e)) / (2 * e)); return [[i, 1 - t], [i + 1, t]]; }
@@ -781,11 +786,9 @@ function zonesAt(x, d = 420) {
     };
     const out = [];
     for (const [i, wi] of along((x - ZONE_START) / ZONE, ZONE)) {
-        for (const [j, wj] of along((d - D_START) / ZONE_D, ZONE_D)) {
-            const z = zoneOfCell(i, j), w = wi * wj, same = out.find((o) => o.z === z);
-            if (w <= 0) continue;
-            if (same) same.w += w; else out.push({ z, w });
-        }
+        const z = zoneOfCell(i), same = out.find((o) => o.z === z);
+        if (wi <= 0) continue;
+        if (same) same.w += wi; else out.push({ z, w: wi });
     }
     return out;
 }
@@ -910,15 +913,15 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     // [{ kind, x, d }]
     function critterSpots(x0, x1, d0, d1) {
         const out = [];
-        for (let i = Math.floor((x0 - ZONE_START) / ZONE) - 1; i <= Math.floor((x1 - ZONE_START) / ZONE) + 1; i++) {
+        for (let i = Math.max(0, Math.floor((x0 - ZONE_START) / ZONE) - 1); i <= Math.floor((x1 - ZONE_START) / ZONE) + 1; i++) {
             for (let j = Math.floor((d0 - D_START) / ZONE_D) - 1; j <= Math.floor((d1 - D_START) / ZONE_D) + 1; j++) {
-                const side = mod(j, 2) ? 1 : -1, mx = ZONE_START + ZONE * (i + 0.5), md = D_START + ZONE_D * (j + 0.5);
+                const side = -1, mx = ZONE_START + ZONE * (i + 0.5), md = D_START + ZONE_D * (j + 0.5);
                 for (const [kind, C] of Object.entries(CRITTERS)) {
-                    if (zoneOfCell(i, j).card !== HOME[kind]) continue;
+                    if (zoneOfCell(i).card !== HOME[kind]) continue;
                     const x = mx + side * C.dx * ZONE, d = md + C.dd * ZONE_D;
                     if (x >= x0 && x < x1 && d >= d0 && d < d1) out.push({ kind, x, d });
                 }
-                if (zoneOfCell(i, j).card === MEDITATOR.card) {
+                if (zoneOfCell(i).card === MEDITATOR.card) {
                     const x = mx + side * MEDITATOR.dx * ZONE, d = md + MEDITATOR.dd * ZONE_D;
                     if (x >= x0 && x < x1 && d >= d0 && d < d1) out.push({ kind: 'meditator', x, d });
                 }
@@ -1084,7 +1087,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         // (its key: the zone's card and its row of the grid, so it is the same mark however the worlds were shuffled)
         if (marks?.open()) {
             const n = zoneOrder.length;
-            for (let i = Math.floor((index * STRETCH - ZONE_START) / ZONE) - 1; i <= Math.floor(((index + 1) * STRETCH - ZONE_START) / ZONE) + 1; i++) {
+            for (let i = Math.max(0, Math.floor((index * STRETCH - ZONE_START) / ZONE) - 1); i <= Math.floor(((index + 1) * STRETCH - ZONE_START) / ZONE) + 1; i++) {
                 for (let j = Math.floor((row * PATCH - 180 - D_START) / ZONE_D) - 1; j <= Math.floor(((row + 1) * PATCH - 180 - D_START) / ZONE_D) + 1; j++) {
                     // (to one side or the other by its row, so along a row they are a whole zone apart and never two
                     // together; and none near the first one while it waits to be found)
@@ -1092,7 +1095,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
                     if (x < index * STRETCH || x >= (index + 1) * STRETCH || row !== Math.floor((d + 180) / PATCH)) continue;
                     const f = marks.first;
                     if (f && !marks.found.includes('first') && Math.hypot(x - f.x, d - f.d) < MARK.alone) continue;
-                    const key = `${zoneOfCell(i, j).card}:${mod(j, n)}`;
+                    const key = `${zoneOfCell(i).card}:${mod(j, n)}`;
                     if (!marks.found.includes(key)) add({ kind: 'mark', key, x, d, role: 'bead', pick: 0.5, phase: (i * 3 + j) % 10, reach: 200 });
                 }
             }
@@ -1126,20 +1129,20 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         const x = index * STRETCH - ZONE_START, d = row * PATCH + PATCH_OFF - D_START;
         const i = Math.floor(x / ZONE), j = Math.floor(d / ZONE_D), n = zoneOrder.length;
         const li = Math.round((x - i * ZONE) / STRETCH), lj = Math.round((d - j * ZONE_D) / PATCH);
-        const zone = ZONES.findIndex((z) => z === zoneOfCell(i, j));
-        return ((zone * n + mod(j, n)) * (ZONE / STRETCH) + li) * (ZONE_D / PATCH) + lj;
+        const zone = ZONES.findIndex((z) => z === zoneOfCell(i));
+        return (zone * n * (ZONE / STRETCH) + li) * (ZONE_D / PATCH) + lj;
     }
     // Where something planted is (it is kept by the zone it was planted in, its row of the grid and where in its cell, so
     // it is found again in its world however the worlds were shuffled), between x0 and x1 and the depths d0 and d1
     // (what was planted in a world now resting, December 2026, comes up in the world its kind now belongs to, in the
     // herbarium, where it was in its cell: `homeOf`)
     function plantedAt(g, x0, x1, d0, d1) {
-        const n = zoneOrder.length, k = zoneOrder.findIndex((z) => z.card === homeOf(g)), out = [];
+        const k = zoneOrder.findIndex((z) => z.card === homeOf(g)), out = [];
         if (k < 0) return out;
-        const PD = ZONE_D * n, d = D_START + ZONE_D * g.j + g.dd;
+        const d = D_START + g.dd, PD = ZONE_D;       // (each time round, so his garden is always there)
         for (let dd = d + PD * Math.ceil((d0 - d) / PD); dd < d1; dd += PD) {
-            const x = ZONE_START + ZONE * mod(k - SHIFT * g.j, n) + g.dx;
-            for (let xx = x + CYCLE_W * Math.ceil((x0 - x) / CYCLE_W); xx < x1; xx += CYCLE_W) out.push({ x: xx, d: dd });
+            const x = ZONE_START + ZONE * k + g.dx;
+            for (let xx = x + CYCLE_W * Math.max(0, Math.ceil((x0 - x) / CYCLE_W)); xx < x1; xx += CYCLE_W) out.push({ x: xx, d: dd });
         }
         return out;
     }
@@ -1172,7 +1175,7 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
         const g = {
             key: `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`, card, name, scale: scale * (0.9 + Math.random() * 0.2),
             flip: Math.random() < 0.5 ? -1 : 1, sway, pick: Math.random(), visit, at: performance.now(), steps: 0, born: Date.now(), days: 0,
-            zone: zoneOfCell(i, j).card, j: mod(j, n), dx: x - (ZONE_START + ZONE * i), dd: d - (D_START + ZONE_D * j),
+            zone: zoneOfCell(i).card, j: mod(j, n), dx: x - (ZONE_START + ZONE * i), dd: d - (D_START + ZONE_D * j),
         };
         garden.push(g);
         by.set(g.key, true);                // (he is by it: it grows when he comes back)

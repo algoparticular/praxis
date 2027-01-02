@@ -187,14 +187,38 @@ Todo lo que el mundo escribe, en español e inglés, está relevado en la subpes
 - **Para quién es el plan:** no es buscar a quien no tiene paciencia, sino **llevar a alguien impaciente a tener paciencia y a quedarse, como mínimo, los 42 s** de la semilla de Si. La calma no se exige al empezar: se enseña.
 - **Perder es parte del juego.** En los Samas se prueba el borrador tal cual, con el peso que se acumula y el choque, antes de decidir si perder es demasiado. Perder o chocar es parte de la vida, y la gracia para tomar esa pérdida puede ser una de las enseñanzas.
 - **Revisar todos los avisos del mundo de Sid** y las acciones que se pisan entre sí: la gente se pierde un poco. Es una revisión aparte, de todo el mundo, no solo de lo nuevo. Primer paso hecho: el inventario está en `docs/avisos-del-mundo.md`.
-- **El mundo, más lineal de Do a Si** (Juan, 2 de enero de 2027): la escala se recorre de Do a Si, y hacia arriba o hacia abajo sigue el mismo mundo. **Por pensar:** qué hay si se camina hacia atrás desde el primer Do. Hoy el mundo es una cuadrícula en dos direcciones (`ZONES`, `zoneOfCell`, `SHIFT = 2` en `sidWorld.js`), con el orden corrido dos en cada fila, y da la vuelta cada siete; hacerlo lineal cambia eso.
+- **El mundo, en línea de Do a Si:** hecho el 2 de enero de 2027, ver "El mundo en línea".
 - **La obertura:** hecho el 2 de enero de 2027: cada toque lanza un anillo de luz y suena una nota, y "Saltar" es una marca quieta en la esquina. Falta probarlo con gente en un teléfono: si al apretar sin parar se cansa del sonido, o si con la marca casi nadie la salta, cambia la duración.
 - **Las reglas de avisos** (`docs/avisos-del-mundo.md`: una señal, un significado; un solo aviso a la vez; un tope por visita; un orden para quien llega por primera vez; probar con cinco personas) le gustaron a Juan. Por hacer.
-- **El límite del primer Do:** Juan no sabe si quiere "spoilear" Si desde el comienzo, y piensa si al ir hacia un lado el mundo debe seguir siendo Do o tener un límite que invite a ir hacia el otro lado: una pared de plantas o un bosque tupido y oscuro, o una pared invisible contra la que Sid choca y se da vuelta. Por pensar.
+- **El borde del primer Do:** Juan eligió un bosque tupido y oscuro, que él va a dibujar; mientras tanto hay un agujero negro. Ver "El borde del primer Do".
 - **Qué pasa después de cerrar la octava** está por pensar con calma.
 - **Los choques de Gurdjieff** (mi-fa y si-do, ver `musica.md`, "La ley de octava") faltan en el camino de la octava y deben entrar en la historia y en el juego.
 - **Los anillos del cielo:** hay que ver la interfaz completa: cómo conviven con el cielo y con el resto de la UI, si se ven siempre o no, si los colores se leen sobre todos los cielos, si las nubes deben pasarles por encima y si se esconden cuando la cámara mira hacia arriba por una constelación.
 - **La obertura:** se quiere analizarla y mejorarla. Juan observó que la gente seguía apretando la pantalla y la obertura se salteaba.
+
+### El mundo en línea (2 de enero de 2027)
+
+Hacia la derecha van los siete mundos, de Do a Si, uno por nota, y después de Si viene otra vez Do. **Hacia arriba y hacia abajo es siempre el mismo mundo, y es redondo:** a los 6000 px (unos 15 s caminando) se vuelve al mismo lugar. Antes era una cuadrícula: cada franja de atrás tenía otro mundo, y lo plantado recién volvía a aparecer siete franjas más allá.
+
+Cuánto hay en cada mundo (8000 px de ancho por 6000 de fondo):
+- **Un lugar**, en su medio, y **un personaje** (los Samas van en par). Son los mismos en cada vuelta.
+- **Todo lo que la persona plantó ahí**, también en cada vuelta.
+- **Una o dos semillas en el suelo**, en promedio. Además pasa una espora con semilla cada 35 a 60 s.
+- **Un laberintito.** Es lo único que cambia en cada vuelta: son siete distintos hacia el fondo, así alcanzan para los 18 fragmentos (49 y el primero).
+
+Desde cualquier punto de un mundo, su lugar queda como mucho a 3000 px hacia arriba o hacia abajo. Lo que falta es que se encuentre: para eso es la columna de luz. Lo guardado no se pierde: cada planta sigue en su mundo, y quien había dejado a Sid en la cuadrícula lo encuentra en el mismo sitio del mismo mundo (`inLine` en `sidWorld.js`).
+
+### El borde del primer Do
+
+A la izquierda del primer Do no hay nada, y nunca se ve Si. Sid camina hasta `EDGE`, choca, y da la vuelta solo unos pasos hacia la derecha (`turnAtEdge` en `LabSid.vue`).
+
+- **Hoy, un agujero negro** tan alto como la pantalla (`src/lab/EdgePull.vue`, three.js). Es una línea del mundo, así que aparece por el costado al acercarse: lo que está cerca se estira en hilos, se separa en colores, se oscurece y desaparece, y las partículas entran cada vez más rápido. A Sid también lo estira, y al chocar tira más fuerte un momento. La primera versión era un agujero redondo; Juan pidió toda la altura y sin círculo. Sin WebGL o con movimiento reducido es solo la oscuridad.
+- **Después, un bosque tupido y oscuro** que dibuja Juan, en tres planos:
+  - *Adelante:* dos o tres troncos gruesos con raíces, casi negros, que salen por arriba de la pantalla.
+  - *En el medio:* follaje y helechos apretados, sin huecos por donde pasar.
+  - *Atrás:* siluetas de copas, más claras, que se pierden en la bruma.
+  - Cada plano tiene que poder repetirse hacia arriba y hacia abajo. Alcanza con la línea y su relleno por separado, como las piezas del suelo: el color lo pone el código. Un detalle posible: ojitos que parpadean entre las hojas.
+- **Idea, sin decidir:** que el bosque se abra al cerrar la primera octava, hacia una octava más grave.
 
 ### Los Samas, un minijuego de Khanti (Re): borrador
 
