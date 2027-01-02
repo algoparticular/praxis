@@ -220,6 +220,18 @@ A la izquierda del primer Do no hay nada, y nunca se ve Si. Sid camina hasta `ED
   - Cada plano tiene que poder repetirse hacia arriba y hacia abajo. Alcanza con la línea y su relleno por separado, como las piezas del suelo: el color lo pone el código. Un detalle posible: ojitos que parpadean entre las hojas.
 - **Idea, sin decidir:** que el bosque se abra al cerrar la primera octava, hacia una octava más grave.
 
+### La columna de luz (2 de enero de 2027)
+
+Hecha (`updateBeacon`, `drawBeacon` en `LabSid.vue`). Si pasan 7 s sin lograr nada (`BEACON_AFTER`), se levanta una columna de luz sobre el lugar más cercano cuya nota todavía no se escuchó en esta octava, del color de esa nota.
+
+- **De lejos** está en el horizonte, del lado en que queda el lugar: como los mundos van en línea, casi siempre a la derecha. **Al acercarse** crece y se para sobre el lugar mismo.
+- **Al llegar** se va, y queda el anillo de luz bajo los pies. Al sonar la nota, 7 s después señala el mundo que sigue.
+- **No llama ni insiste:** está o no está. Aparece cuando no pasa otra cosa (`free()`) y ningún botón está llamando.
+- **No sale** en la primera visita hasta que brotó la semilla, ni sentado, ni con las siete notas escuchadas: ahí llama el árbol de Sporá.
+- De día usa un tono más hondo del color, porque sobre los cielos claros el amarillo de Mi no se leía. Se dibuja por delante de lo que está detrás de Sid, para que un árbol no la tape.
+
+Falta la partícula que va delante de Sid en la primera partida, y ver con gente si alcanza para que encuentren su primer lugar.
+
 ### Los Samas, un minijuego de Khanti (Re): borrador
 
 Hoy jugar con los Samas es un secreto sin meta: sentado junto al par 3 s, Sid los pasea por el mundo (`SAMAS_JOIN`, `driveSamas`). Juan pidió que sea un minijuego del mundo, con sentido para Re, como las escondidas. Juan pidió combinar dos ideas: **pasear a su paso** y **un peso que se suelta**, y que si no se logra el peso se acumule o se choquen entre ellos, lo que vaya con la simbología.

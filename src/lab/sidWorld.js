@@ -2690,6 +2690,16 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     }
     // The place nearest (x, depth) within `range` of its middle (the floor's depth counting a little more): { id, x, d,
     // reach } or null (for the page to write its thought over it as he comes near)
+    // (the place of a world, its card's id, nearest to (x, d), as the line goes round and the worlds are round in depth:
+    // { x, d, reach }; what is to his left counts as a little farther, so between two as near it is the one up the scale)
+    function placeOfWorld(id, x, d) {
+        const k = zoneOrder.findIndex((z) => z.id === id), P = PLACES.find((q) => q.id === id && !q.quiet);
+        if (k < 0 || !P) return null;
+        const x0 = ZONE_START + ZONE * (k + 0.5) - (P.dx ?? 0) * ZONE, d0 = D_START + ZONE_D / 2 + P.dd;
+        const c = Math.max(0, Math.floor((x - x0) / CYCLE_W)), way = (px) => (px < x ? (x - px) * 1.3 : px - x);
+        const px = way(x0 + c * CYCLE_W) <= way(x0 + (c + 1) * CYCLE_W) ? x0 + c * CYCLE_W : x0 + (c + 1) * CYCLE_W;
+        return { x: px, d: d0 + ZONE_D * Math.round((d - d0) / ZONE_D), reach: P.reach ?? 700, way: way(px) };
+    }
     function placeNear(x, d, range) {
         let best = null, bestD = Infinity;
         for (const { P, x: px, d: pd } of placesNear(x - range - 2000, x + range + 2000, d - range, d + range)) {
@@ -2846,5 +2856,5 @@ export function createWorld({ clouds = null, moon = null, planted = [], visit = 
     }
     // (seedLight: the light of a card's seeds, for the page to fly one from the button to where it is planted)
     const seedLight = (card) => { if (card === STAR_SEED) return STAR_LIGHT; const z = ZONES.find((q) => q.card === card); return z ? colourOf([{ z, w: 1 }], 'bead', 0.5).light : [255, 244, 214]; };
-    return { order: () => zoneOrder.map((z) => z.card), update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, samasNear, speakerNear, sadNear, wakeSad, drive, hopSamas, growStep, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, skyLight: () => skyLight, hour: () => { const n = new Date(Date.now() + HOUR_OFFSET); return n.getHours() + n.getMinutes() / 60; }, setClock: (v) => { held = v == null ? null : ((v % 1) + 1) % 1; clock = clockNow(); } };
+    return { order: () => zoneOrder.map((z) => z.card), placeOfWorld, update, draw, drawSky, drawGround, ground, night, ink, white, nightColour, topColour, placeCard, placeNear, samasNear, speakerNear, sadNear, wakeSad, drive, hopSamas, growStep, doorNear, zoneCard, obstacles, plant, plantsNear, plantBy, touchPlant, singPlant, cardIdOf, tend, seedsNear, seedLight, spore: () => spore, skyLight: () => skyLight, hour: () => { const n = new Date(Date.now() + HOUR_OFFSET); return n.getHours() + n.getMinutes() / 60; }, setClock: (v) => { held = v == null ? null : ((v % 1) + 1) % 1; clock = clockNow(); } };
 }

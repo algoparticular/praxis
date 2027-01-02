@@ -17,6 +17,7 @@ import { THOUGHTS, SPEAKS } from './thoughts.js';
 import { FRAGMENTS, PARAGRAPHS } from './story.js';
 import { HERBARIUM, kindOf } from './herbarium.js';
 import { CONSTELLATIONS, CLOUD_FIGURES } from './constellations.js';
+import { CHAKRA_COLORS } from '../data/chakraColors.js';
 import { BEINGS, beingOfCritter, chordInfo, figure } from './score.js';
 import { loadShape } from './beingShapes.js';
 import Overture from './Overture.vue';
@@ -2275,6 +2276,7 @@ function update(dt, now) {
     runStage();
     callNotebook(dt);
     callSeed(dt);
+    updateBeacon(dt);
     lookAt();
     // the meditation chosen (meditate): it starts as he has settled in lotus, and goes by in real time
     if (ui.guide && meditating) {
@@ -2583,6 +2585,7 @@ function draw() {
     world.drawGround(c, place);
     drawMark(c, x0);
     world.draw(c, place, (d) => d > state.d);                         // what is behind him
+    drawBeacon(c, place);                                             // (light: over what is behind him, never hidden by a tree)
     const depth = scaleAt(state.d);
     c.save();
     c.translate(x0, groundAt(state.d)); c.scale(depth, depth); c.translate(-state.cam, -state.ground);
@@ -2895,6 +2898,83 @@ function drawWisdom(c) {
     c.restore();
 }
 
+// Where to go next (2 January 2027, docs/mundo.md, "La columna de luz"): left BEACON_AFTER s with nothing achieved, a
+// column of light rises over the nearest place whose note has not been heard in this octave, in its note's colour (the
+// story's are white). Far away it stands at the horizon, on the side its place is, thin; as he comes near it grows and
+// comes to stand on the place itself, and there it goes: the ring under his feet says the rest. It is there or not, it
+// never calls. With the seven heard her tree calls instead; not on the first visit until its seed is planted
+const BEACON_AFTER = 7, BEACON_AGAIN = 3, BEACON_HERE = 750;
+const beacon = { a: 0, wait: BEACON_AFTER, card: null, heard: memory.heard.length, x: 0, d: 0, near: 0 };
+function updateBeacon(dt) {
+    const B = beacon;
+    if (B.heard !== memory.heard.length || state.sowing) { B.heard = memory.heard.length; B.wait = BEACON_AFTER; B.card = null; }
+    const may = !firstVisit && !ui.sitting && !state.rising && samas.phase === 'off' && !octaveDue() && portal.card == null && bloom.card == null && !house.open && !octave.on && !story.open;
+    if (ui.sitting) B.wait = Math.max(B.wait, BEACON_AGAIN);
+    let to = null, card = null;
+    if (may) for (const id of OCTAVE_WORLDS) {
+        if (memory.heard.includes(id)) continue;
+        const p = world.placeOfWorld(id, state.x, state.d);
+        // (it keeps to the one it shows unless another is clearly nearer)
+        if (p && (!to || p.way < to.way - (id === B.card ? -900 : card === B.card ? 900 : 0))) { to = p; card = id; }
+    }
+    const far = to ? Math.hypot(to.x - state.x, (to.d - state.d) * 1.6) : 0, here = far < BEACON_HERE;
+    if (here) B.wait = BEACON_AGAIN;
+    else if (to) B.wait = Math.max(0, B.wait - dt);
+    const on = to && !here && B.wait <= 0 && (B.a > 0.02 || (free() && !ui.hint && !note.hint));
+    if (on && B.a < 0.02) B.card = card;
+    // (another place: this one goes first, and the next rises where it is)
+    const show = on && B.card === card;
+    B.a = Math.max(0, Math.min(1, B.a + (show ? dt / 2.2 : -dt / 0.9)));
+    if (show) { B.x = to.x; B.d = to.d; B.near = 1 - Math.max(0, Math.min(1, (far - 1500) / 3000)); }
+}
+// (its light painted once for each colour: soft at its sides, fading upwards)
+const beams = new Map();
+function beamOf(rgb) {
+    if (!beams.has(rgb)) {
+        const el = document.createElement('canvas'); el.width = 64; el.height = 256;
+        const g = el.getContext('2d'), side = g.createLinearGradient(0, 0, 64, 0), up = g.createLinearGradient(0, 0, 0, 256);
+        for (let i = 0; i <= 16; i++) { const v = (i / 8 - 1) * 2.4; side.addColorStop(i / 16, `rgba(${rgb},${(0.9 * Math.exp(-v * v * 1.6)).toFixed(3)})`); }
+        g.fillStyle = side; g.fillRect(0, 0, 64, 256);
+        const core = g.createLinearGradient(22, 0, 42, 0);
+        for (let i = 0; i <= 10; i++) { const v = (i / 5 - 1) * 2.3; core.addColorStop(i / 10, `rgba(255,250,232,${(0.75 * Math.exp(-v * v)).toFixed(3)})`); }
+        g.fillStyle = core; g.fillRect(22, 0, 20, 256);
+        up.addColorStop(0, 'rgba(0,0,0,0)'); up.addColorStop(0.4, 'rgba(0,0,0,0.6)'); up.addColorStop(1, '#000');
+        g.globalCompositeOperation = 'destination-in'; g.fillStyle = up; g.fillRect(0, 0, 64, 256);
+        beams.set(rgb, el);
+    }
+    return beams.get(rgb);
+}
+function drawBeacon(c, { x0, width, near, far }) {
+    const B = beacon;
+    if (B.a <= 0.01) return;
+    const e = B.a * B.a * (3 - 2 * B.a), u = B.near * B.near * (3 - 2 * B.near);
+    const back = far - DEPTH * 0.03, d = back + (Math.max(near + 260, Math.min(back, B.d)) - back) * u, s = scaleAt(d);
+    const side = Math.max(width * 0.1, Math.min(width * 0.2, 170)), x = Math.max(side, Math.min(width - side, x0 + (B.x - state.cam) * s)), y = groundAt(d);
+    const t = still ? 0 : performance.now() / 1000, breath = 0.5 + 0.5 * Math.sin(turnOf(pulse.beats, 4));
+    const wide = (230 + 30 * u) * s * (0.94 + 0.06 * breath), high = y * (0.55 + 0.45 * e), C = CHAKRA_COLORS[OCTAVE_WORLDS.indexOf(B.card)];
+    // (by day, over pale skies, a deeper tone of it, half way to its ink)
+    const day = hexRgb(C.ink).split(',').map(Number), rgb = world.night() > 0.5 ? hexRgb(C.light) : hexRgb(C.light).split(',').map((v, i) => Math.round(+v * 0.6 + day[i] * 0.4)).join(',');
+    c.save();
+    c.globalAlpha = e * (0.78 + 0.22 * breath);
+    c.drawImage(beamOf(rgb), x - wide / 2, y - high, wide, high);
+    // where it stands, a pool of its light on the ground with a ring, and another that goes out from it now and then
+    c.translate(x, y); c.scale(1, 0.26);
+    const pool = c.createRadialGradient(0, 0, 0, 0, 0, wide * 0.5);
+    pool.addColorStop(0, 'rgba(255,250,232,0.95)'); pool.addColorStop(0.22, `rgba(${rgb},0.85)`); pool.addColorStop(1, `rgba(${rgb},0)`);
+    c.fillStyle = pool; c.beginPath(); c.arc(0, 0, wide * 0.5, 0, Math.PI * 2); c.fill();
+    for (const [r, a] of [[wide * 0.3, 0.9], [wide * (0.3 + 0.55 * (t / 4 % 1)), 0.7 * (1 - (t / 4 % 1))]]) {
+        c.globalAlpha = e * a; c.strokeStyle = `rgb(${rgb})`; c.lineWidth = 3 * s + 1; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.stroke();
+    }
+    c.restore();
+    // (motes of it rising, a few)
+    c.fillStyle = 'rgb(255,250,232)'; c.globalAlpha = e * 0.85; c.beginPath();
+    for (let i = 0; i < 9; i++) {
+        const v = (i * 0.37 + t * (0.05 + 0.012 * (i % 4))) % 1, mx = x + Math.sin(i * 2.4 + t * 0.7) * wide * 0.3, my = y - v * high * 0.7, r = (2.6 + (i % 3)) * s * (1 - v);
+        c.moveTo(mx + r, my); c.arc(mx, my, r, 0, Math.PI * 2);
+    }
+    c.fill(); c.globalAlpha = 1;
+}
+
 // The edge of the world, before the first Do (EDGE, sidWorld.js): he bumps into it and turns back to the right by himself,
 // a few steps (nothing is lost; the keys wait meanwhile). There the side of a great black hole comes into the
 // screen (EdgePull.vue), EDGE_OFF beyond where he can go; the camera stops there, so its dark
@@ -3007,7 +3087,7 @@ function loop(now) {
 }
 
 // (for trying him out from the browser's console)
-if (typeof window !== 'undefined') window.__sid = { bloom, octave, closeOctave, samas, story, overture, openStory, readFragment, note, state, springs, hands, ui, world, walkTo, sit, memory, portal, portalWon, closePortal, toScreen, meditate, shoot: () => stars?.shoot(true), freeSky: () => freeSky(92, Math.min(horizon() * view.k, sidCrown.y) - 24), clouds: (card = world.zoneCard()) => { state.lookUp = true; state.lookBy = 'clouds'; state.cloud = null; state.cloudOf = { card, points: undefined }; const shape = beingCloud(card); if (shape) shape.then((points) => { state.cloudOf.points = points; }); else state.cloudOf.points = null; }, butterfly: sendButterfly, figure: (card) => { state.lookUp = true; state.look = 1; clearTimeout(state.figure); state.figure = setTimeout(() => {}, 1e9); requestAnimationFrame(() => requestAnimationFrame(() => stars?.constellation(constellationFigure(card), { color: RULITO_COLOURS[card] }))); } };
+if (typeof window !== 'undefined') window.__sid = { beacon, bloom, octave, closeOctave, samas, story, overture, openStory, readFragment, note, state, springs, hands, ui, world, walkTo, sit, memory, portal, portalWon, closePortal, toScreen, meditate, shoot: () => stars?.shoot(true), freeSky: () => freeSky(92, Math.min(horizon() * view.k, sidCrown.y) - 24), clouds: (card = world.zoneCard()) => { state.lookUp = true; state.lookBy = 'clouds'; state.cloud = null; state.cloudOf = { card, points: undefined }; const shape = beingCloud(card); if (shape) shape.then((points) => { state.cloudOf.points = points; }); else state.cloudOf.points = null; }, butterfly: sendButterfly, figure: (card) => { state.lookUp = true; state.look = 1; clearTimeout(state.figure); state.figure = setTimeout(() => {}, 1e9); requestAnimationFrame(() => requestAnimationFrame(() => stars?.constellation(constellationFigure(card), { color: RULITO_COLOURS[card] }))); } };
 
 onMounted(() => {
     document.body.classList.add('lab-page');
