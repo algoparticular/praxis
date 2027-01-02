@@ -16,9 +16,11 @@
 //   figure() in score.js; Particular is Sid whole, sid/figure.js; Huit as Juan drew him, 5/12/2026): "Cada nota, un ser.";
 // - the beings of the chord of the zone he starts in flare and the chord sounds, the others dim: "Juntas, un mundo.";
 //   and every mote rains down into the world as the veil lifts.
-// Once it has burst, a touch shows "Saltar" for a while and only that (or Escape) skips the rest: any touch did, and
-// people cut it without meaning to (tried with a person, 29/12/2026, who also found it too fast: each line now stays at
-// least some 5 s). Without WebGL, or with reduced motion, the lights fly out of
+// Once it has burst, a touch lets a ring of light go where it lands and sounds the next note of the scale (2 January
+// 2027: people kept pressing the screen, and a "Saltar" that came up under any touch was hit by the next one, so the
+// overture was cut without meaning to; pressing now has its answer). "Saltar" is a small quiet mark in a corner, there
+// once the seven notes have landed, and Escape skips too (tried with a person, 29/12/2026, who also found it too fast:
+// each line now stays at least some 5 s). Without WebGL, or with reduced motion, the lights fly out of
 // the middle and the beings are their lines in CSS.
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { animate, stagger } from 'motion';
@@ -259,6 +261,7 @@ function open() {
         play('garden', { midi: b.midi, level: 0.9 });
         nextTick(() => pop(n));
     }));
+    at(160 + HOLD_SPLIT, () => { skip.value = true; });
     at(160 + BEINGS_AT, () => { phase.value = 'beings'; line.value = 2; });
     at(160 + CHORD_AT, () => {
         const info = chordInfo(props.chord());
@@ -276,26 +279,30 @@ function open() {
 function finish(skipped) {
     if (finished) return;
     finished = true;
-    timers.forEach(clearTimeout); clearTimeout(callTimer); clearTimeout(skipTimer);
+    timers.forEach(clearTimeout); clearTimeout(callTimer);
     emit('done', { skipped, sound: soundOn.value, seconds: Math.round((performance.now() - startedAt) / 100) / 10 });
 }
-// before it bursts a touch opens it; after, a touch only shows the way to skip the rest, for SKIP_SHOW ms
-const SKIP_SHOW = 4000;
+// before it bursts a touch opens it; after, a touch lets a ring of light go where it lands and sounds the scale's next
+// note, and the way to skip is a quiet mark in a corner, once the seven notes have landed
 const skip = ref(false);
-let skipTimer = 0, skipAt = 0;
-function offerSkip() {
-    if (phase.value === 'out' || !T.begun) return;
-    if (!skip.value) skipAt = performance.now();
-    skip.value = true;
-    clearTimeout(skipTimer);
-    skipTimer = setTimeout(() => { skip.value = false; }, SKIP_SHOW);
+let tapN = 0, tapAt = 0;
+function tapRing(e) {
+    if (!T.begun || phase.value === 'out') return;
+    const now = performance.now();
+    if (now - tapAt < 140) return;          // (a hand drumming on the glass is not a hundred notes)
+    tapAt = now;
+    const b = BEINGS[tapN % BEINGS.length];
+    tapN += 1;
+    const box = root.value?.getBoundingClientRect();
+    const x = e.clientX - (box?.left ?? 0), y = e.clientY - (box?.top ?? 0);
+    field?.ripple(x, y, { colour: parseInt(b.colour.slice(1), 16), strength: 0.9, speed: 420, length: 32, life: 1.8 });
+    play('garden', { midi: b.midi, level: 0.5 });
+    vibrate(6);
 }
-// (not with the very touch that showed it, if it was where the button comes up)
-function skipRest() { if (performance.now() - skipAt > 350) finish(true); }
-function touch() { if (phase.value === 'wait') open(); else offerSkip(); }
+function skipRest() { finish(true); }
+function touch(e) { if (phase.value === 'wait') open(); else tapRing(e); }
 function onKey(e) {
     if (phase.value === 'wait' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); }
-    else if ((e.key === 'Enter' || e.key === ' ') && !skip.value) { e.preventDefault(); offerSkip(); }
     else if (e.key === 'Escape') { if (phase.value === 'wait') open(); finish(true); }
 }
 onMounted(() => {
@@ -304,7 +311,7 @@ onMounted(() => {
     callTimer = setTimeout(() => { if (phase.value === 'wait') calling.value = true; }, 3200);
     if (gl) { loadShapes(); startMotes(); }
 });
-onBeforeUnmount(() => { timers.forEach(clearTimeout); clearTimeout(callTimer); clearTimeout(skipTimer); field?.destroy(); window.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); });
+onBeforeUnmount(() => { timers.forEach(clearTimeout); clearTimeout(callTimer); field?.destroy(); window.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); });
 </script>
 
 <template>
@@ -426,25 +433,26 @@ onBeforeUnmount(() => { timers.forEach(clearTimeout); clearTimeout(callTimer); c
     100% { transform: scale(0.4); opacity: 0; }
 }
 
-/* the way to skip the rest, shown a while by a touch */
+/* the way to skip the rest: a small quiet mark in a corner, there once the seven notes have landed (a touch anywhere else
+   sends a ring of light and a note, so the mark is not under a finger that is only pressing) */
 .ov-skip, .ov-skip:hover, .ov-skip:focus {
     position: absolute;
-    left: 50%;
-    bottom: calc(36px + env(safe-area-inset-bottom));
-    transform: translateX(-50%);
+    right: 14px;
+    bottom: calc(14px + env(safe-area-inset-bottom));
     width: auto;
-    height: 46px;
+    height: 40px;
     margin: 0;
-    padding: 0 26px;
-    border: 1px solid rgba(247, 248, 241, 0.35);
-    border-radius: 23px;
-    background: rgba(247, 248, 241, 0.12);
+    padding: 0 14px;
+    border: none;
+    border-radius: 20px;
+    background: transparent;
     box-shadow: none;
-    color: #F7F8F1;
+    color: rgba(247, 248, 241, 0.5);
     font-family: Nunito, helvetica, sans-serif;
-    font-size: 16px;
+    font-size: 14px;
     cursor: pointer;
 }
+.ov-skip:hover { color: rgba(247, 248, 241, 0.85); }
 .ov-skip:focus-visible { outline: 2px solid #E6E973; outline-offset: 4px; }
 .ov-skip-enter-active, .ov-skip-leave-active { transition: opacity 0.35s ease-out; }
 .ov-skip-enter-from, .ov-skip-leave-to { opacity: 0; }
