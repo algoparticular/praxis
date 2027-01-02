@@ -150,7 +150,7 @@ Desde el 20 de noviembre de 2026 el mundo tiene su analítica (`world_entered`, 
 
 Todo lo que el mundo escribe, en español e inglés, está relevado en la subpestaña "Textos" de esta pestaña del GDD. Se escribe en el código, no en `src/json`: las palabras de la historia en `STORY` (`src/lab/LabSid.vue`), los fragmentos en `src/lab/story.js` (y el título "Bitácora", "Logbook" en inglés, en `LabSid.vue`), lo que piensa cada lugar en `src/lab/thoughts.js` (frases de Belén sacadas de la descripción y la invitación de cada carta) y las afirmaciones en `src/data/cards.json`. El botón de la semilla se llama "Loto" ("Lotus" en inglés) para el lector de pantalla.
 
-## Hacerlo más juego (plan, 2 de enero de 2027: por decidir con Belén)
+## Hacerlo más juego (plan, 2 de enero de 2027)
 
 **Por qué.** En las pruebas en vivo con gente cercana (lo único que hay por ahora: la analítica son esas pruebas, no audiencia) la gente no tiene paciencia para explorar sola. Juan pidió que el mundo se sienta un juego más normal. Decidido con Juan: falta **una meta clara desde el principio**, **progreso a la vista** y **una primera partida guiada más larga**; y se conserva **sin perder ni tiempo** (más guía y metas, no presión). Esto responde en parte a "¿Qué es en el fondo?" de `abierto.md`: un camino con metas, dentro de un mundo que sigue siendo calmo.
 
@@ -172,7 +172,7 @@ Todo lo que el mundo escribe, en español e inglés, está relevado en la subpes
 - **La obertura puede ser parte de la impaciencia (hipótesis, sin comprobar).** Dura unos 29 s en la primera visita y el reloj del mundo (`seconds`, `startWorldVisit`) empieza al montar la pantalla, así que la incluye. Encaja con que 61 de 141 visitas se fueran antes de 30 s. Para comprobarlo hay que separar las primeras visitas en la analítica. Si se confirma, la primera partida guiada no alcanza: habría que acortar o mover la obertura.
 - **La luz guía y la brújula de los Samas comparten el borde de la pantalla** (`placeCompass`). Mientras se juega con los Samas, la guía se apaga. Lo de los Samas se repiensa además como minijuego de Khanti (ver abajo).
 - **La guía no va siempre prendida.** Los demás avisos del mundo se apagan para siempre al cumplirse lo que piden (`memory.learned`). La guía aparece en la primera partida y después solo tras unos segundos sin avance, como llama el botón de la semilla (7 s). Apunta a la celda más cercana de un mundo que falte (a izquierda o derecha), no siempre a la derecha: la misma nota queda a la derecha en cualquier fila, pero los mundos se escuchan en cualquier orden.
-- **Jugar con los Samas, como minijuego (decidido con Juan, por diseñar).** Hoy es un secreto que se descubre sin aviso y sin meta. Pasaría a ser un minijuego de Khanti (Re, el mundo de los Samas), al modo de las escondidas: se entra desde el mundo, tiene su propia pantalla y un sentido propio. Qué es, por diseñar con Belén a partir del verbo de Khanti (Fluir: moverse con otros, dejarse llevar) y de su carta (paciencia con el propio proceso).
+- **Jugar con los Samas, como minijuego (decidido con Juan, por diseñar).** Hoy es un secreto que se descubre sin aviso y sin meta. Pasaría a ser un minijuego de Khanti (Re, el mundo de los Samas), al modo de las escondidas: se entra desde el mundo, tiene su propia pantalla y un sentido propio. Qué es, ya diseñado abajo a partir del verbo de Khanti (Fluir: moverse con otros, dejarse llevar) y de su carta (paciencia con el propio proceso).
 - **La UI manda.** Los siete anillos y la luz guía tienen que entrar en un mundo minimalista y artístico, sin tapar el encabezado, el reloj del teléfono ni los botones de la semilla y la libreta. Eso se decide mirando la pantalla en un teléfono.
 
 **Decidido con Juan (2 de enero de 2027), mirando maquetas sobre la pantalla del teléfono.**
@@ -180,7 +180,7 @@ Todo lo que el mundo escribe, en español e inglés, está relevado en la subpes
 - **La luz guía es una columna de luz sobre el próximo lugar**, del color de su nota, como las columnas que ya tiene el mundo (los laberintitos de la historia son blancos y crema, así que se distinguen por el color). Aparece tras un rato sin avance. **En la primera partida se suma una partícula de luz** que va delante de Sid y lo espera (la partícula de la historia: todo nació de una partícula).
 - **Los Samas pasan a ser un minijuego de Khanti**, como las escondidas (ver abajo).
 
-**Falta decidir** (con Belén y Juan): qué pasa en la primera partida si la persona se aparta del camino; si la meta merece una frase a mano al empezar; cómo se ve la columna de día y de noche.
+**Falta decidir** (Juan): qué pasa en la primera partida si la persona se aparta del camino; si la meta merece una frase a mano al empezar; cómo se ve la columna de día y de noche.
 
 ### Los Samas, un minijuego de Khanti (Re): borrador
 

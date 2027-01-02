@@ -21,7 +21,7 @@ Pañña, Vipassana, Evolución, Sincronicidad, Creatividad, Sila, Viriya y Upekk
 ### ¿Qué es en el fondo?
 Un mapa de las cartas, un camino de aprendizaje o un jardín para estar. Se va viendo jugando con él, de a una pieza por vez.
 
-*2 de enero de 2027:* como la gente no tiene paciencia para explorar sola, Juan pidió un juego más normal, con una meta clara, progreso a la vista y una primera partida guiada, sin perder ni tiempo. El plan, por decidir con Belén, está en `mundo.md`, "Hacerlo más juego".
+*2 de enero de 2027:* como la gente no tiene paciencia para explorar sola, Juan pidió un juego más normal, con una meta clara, progreso a la vista y una primera partida guiada, sin perder ni tiempo. El plan, que decide Juan, está en `mundo.md`, "Hacerlo más juego".
 
 ### ¿Dónde va en Inicio?
 Cuatro opciones, en `mundo.md`: un bloque propio después del oráculo, un tercer modo del oráculo, en el hero, o seguir en el amanecer de Inicio por ahora (desde el 7 de diciembre con su título, "Explora el universo", sobre el laberinto). Qué ayudaría: unas semanas más de su analítica (desde el 20 de noviembre).
