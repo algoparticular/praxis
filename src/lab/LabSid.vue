@@ -17,6 +17,7 @@ import { THOUGHTS, SPEAKS } from './thoughts.js';
 import { FRAGMENTS, PARAGRAPHS } from './story.js';
 import { HERBARIUM, kindOf } from './herbarium.js';
 import { CONSTELLATIONS, CLOUD_FIGURES } from './constellations.js';
+import { CHAKRA_COLORS } from '../data/chakraColors.js';
 import { BEINGS, beingOfCritter, chordInfo, figure } from './score.js';
 import { loadShape } from './beingShapes.js';
 import Overture from './Overture.vue';
@@ -862,7 +863,7 @@ function drawCloudFigure(c) {
     c.restore();
 }
 // where the butterfly is, `t` s into its flight: coming down to his head fluttering, settled on it, and flying off
-function butterflyAt(b, t) {
+function buttersparkAt(b, t) {
     const head = { x: sidCrown.x, y: sidCrown.y - 4 };
     if (t < BUTTERFLY_IN) {
         const u = t / BUTTERFLY_IN, e = 1 - (1 - u) ** 3, from = { x: b.side < 0 ? -40 : view.w + 40, y: Math.max(60, horizon() * view.k * 0.3) };
@@ -887,8 +888,8 @@ function drawButterfly(c) {
     const fade = Math.min(1, b.t * 2, Math.max(0, BUTTERFLY_IN + b.stay + BUTTERFLY_OUT - b.t) * 2);
     c.save();
     c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-    if (!landed) for (let k = 4; k >= 1; k--) { const p = butterflyAt(b, b.t - k * 0.09); dot(p.x, p.y, r * 0.6, 0.35 * (1 - k / 5) * fade); }
-    const p = butterflyAt(b, b.t);
+    if (!landed) for (let k = 4; k >= 1; k--) { const p = buttersparkAt(b, b.t - k * 0.09); dot(p.x, p.y, r * 0.6, 0.35 * (1 - k / 5) * fade); }
+    const p = buttersparkAt(b, b.t);
     // its two wings, beating fast as it flies and slow, with his breath, as it rests on him
     const beat = landed ? 0.35 + 0.5 * breathAt(b.t) : Math.abs(Math.sin(b.t * 9));
     c.fillStyle = `rgba(${rgb},${0.55 * fade})`;
@@ -948,7 +949,7 @@ function daySecrets(dt, seated) {
         // (he got up, or a card opened, before it left: it flies off now, with nothing)
         if ((!ui.sitting || portal.card != null || ui.guide) && b.t < BUTTERFLY_IN + b.stay) {
             b.gives = false;
-            const p = butterflyAt(b, b.t);
+            const p = buttersparkAt(b, b.t);
             Object.assign(b, { t: BUTTERFLY_IN, stay: 0 });
             b.side = p.x < view.w / 2 ? 1 : -1;
         }
@@ -957,7 +958,7 @@ function daySecrets(dt, seated) {
             b.gives = false;
             visit?.secret('butterfly_seed');
             learn('butterflySeed');
-            seedFalls(butterflyAt(b, b.t), 1900);
+            seedFalls(buttersparkAt(b, b.t), 1900);
         }
         if (b.t > BUTTERFLY_IN + b.stay + BUTTERFLY_OUT) state.butterfly = null;
     }
@@ -2188,6 +2189,8 @@ function update(dt, now) {
             }
             showSeeds();
             learn('planted');
+            // (and out of it, once all that has been seen, the one who shows him the way)
+            if (firstVisit) onStage(() => sparkBorn(w.x, w.d, 70), 2600);
             firstVisit = false;
             refreshStory();
             saveMemory(memory);
@@ -2275,6 +2278,8 @@ function update(dt, now) {
     runStage();
     callNotebook(dt);
     callSeed(dt);
+    updateBeacon(dt);
+    updateSpark(dt);
     lookAt();
     // the meditation chosen (meditate): it starts as he has settled in lotus, and goes by in real time
     if (ui.guide && meditating) {
@@ -2583,6 +2588,7 @@ function draw() {
     world.drawGround(c, place);
     drawMark(c, x0);
     world.draw(c, place, (d) => d > state.d);                         // what is behind him
+    drawBeacon(c, place);                                             // (light: over what is behind him, never hidden by a tree)
     const depth = scaleAt(state.d);
     c.save();
     c.translate(x0, groundAt(state.d)); c.scale(depth, depth); c.translate(-state.cam, -state.ground);
@@ -2895,6 +2901,126 @@ function drawWisdom(c) {
     c.restore();
 }
 
+// Where to go next (2 January 2027, docs/mundo.md, "La columna de luz"): left BEACON_AFTER s with nothing achieved, a
+// column of light rises over the nearest place whose note has not been heard in this octave, in its note's colour (the
+// story's are white). Far away it stands at the horizon, on the side its place is, thin; as he comes near it grows and
+// comes to stand on the place itself, and there it goes: the ring under his feet says the rest. It is there or not, it
+// never calls. With the seven heard her tree calls instead; not on the first visit until its seed is planted
+const BEACON_AFTER = 7, BEACON_AGAIN = 3, BEACON_HERE = 750;
+const beacon = { a: 0, wait: BEACON_AFTER, card: null, heard: memory.heard.length, x: 0, d: 0, near: 0 };
+function updateBeacon(dt) {
+    const B = beacon;
+    if (B.heard !== memory.heard.length || state.sowing) { B.heard = memory.heard.length; B.wait = BEACON_AFTER; B.card = null; }
+    const may = !firstVisit && !ui.sitting && !state.rising && samas.phase === 'off' && !octaveDue() && portal.card == null && bloom.card == null && !house.open && !octave.on && !story.open;
+    if (ui.sitting) B.wait = Math.max(B.wait, BEACON_AGAIN);
+    let to = null, card = null;
+    if (may) for (const id of OCTAVE_WORLDS) {
+        if (memory.heard.includes(id)) continue;
+        const p = world.placeOfWorld(id, state.x, state.d);
+        // (it keeps to the one it shows unless another is clearly nearer)
+        if (p && (!to || p.way < to.way - (id === B.card ? -900 : card === B.card ? 900 : 0))) { to = p; card = id; }
+    }
+    const far = to ? Math.hypot(to.x - state.x, (to.d - state.d) * 1.6) : 0, here = far < BEACON_HERE;
+    if (here) B.wait = BEACON_AGAIN;
+    else if (to) B.wait = Math.max(0, B.wait - dt);
+    const on = to && !here && B.wait <= 0 && (B.a > 0.02 || (free() && !ui.hint && !note.hint));
+    if (on && B.a < 0.02) B.card = card;
+    // (another place: this one goes first, and the next rises where it is)
+    const show = on && B.card === card;
+    B.a = Math.max(0, Math.min(1, B.a + (show ? dt / 2.2 : -dt / 0.9)));
+    if (show) { B.x = to.x; B.d = to.d; B.near = 1 - Math.max(0, Math.min(1, (far - 1500) / 3000)); }
+}
+// (its light painted once for each colour: soft at its sides, fading upwards)
+const beams = new Map();
+function beamOf(rgb) {
+    if (!beams.has(rgb)) {
+        const el = document.createElement('canvas'); el.width = 64; el.height = 256;
+        const g = el.getContext('2d'), side = g.createLinearGradient(0, 0, 64, 0), up = g.createLinearGradient(0, 0, 0, 256);
+        for (let i = 0; i <= 16; i++) { const v = (i / 8 - 1) * 2.4; side.addColorStop(i / 16, `rgba(${rgb},${(0.9 * Math.exp(-v * v * 1.6)).toFixed(3)})`); }
+        g.fillStyle = side; g.fillRect(0, 0, 64, 256);
+        const core = g.createLinearGradient(22, 0, 42, 0);
+        for (let i = 0; i <= 10; i++) { const v = (i / 5 - 1) * 2.3; core.addColorStop(i / 10, `rgba(255,250,232,${(0.75 * Math.exp(-v * v)).toFixed(3)})`); }
+        g.fillStyle = core; g.fillRect(22, 0, 20, 256);
+        up.addColorStop(0, 'rgba(0,0,0,0)'); up.addColorStop(0.4, 'rgba(0,0,0,0.6)'); up.addColorStop(1, '#000');
+        g.globalCompositeOperation = 'destination-in'; g.fillStyle = up; g.fillRect(0, 0, 64, 256);
+        beams.set(rgb, el);
+    }
+    return beams.get(rgb);
+}
+function drawBeacon(c, { x0, width, near, far }) {
+    const B = beacon;
+    if (B.a <= 0.01) return;
+    const e = B.a * B.a * (3 - 2 * B.a), u = B.near * B.near * (3 - 2 * B.near);
+    const back = far - DEPTH * 0.03, d = back + (Math.max(near + 260, Math.min(back, B.d)) - back) * u, s = scaleAt(d);
+    const side = Math.max(width * 0.1, Math.min(width * 0.2, 170)), x = Math.max(side, Math.min(width - side, x0 + (B.x - state.cam) * s)), y = groundAt(d);
+    const t = still ? 0 : performance.now() / 1000, breath = 0.5 + 0.5 * Math.sin(turnOf(pulse.beats, 4));
+    const wide = (230 + 30 * u) * s * (0.94 + 0.06 * breath), high = y * (0.55 + 0.45 * e), C = CHAKRA_COLORS[OCTAVE_WORLDS.indexOf(B.card)];
+    // (by day, over pale skies, a deeper tone of it, half way to its ink)
+    const day = hexRgb(C.ink).split(',').map(Number), rgb = world.night() > 0.5 ? hexRgb(C.light) : hexRgb(C.light).split(',').map((v, i) => Math.round(+v * 0.6 + day[i] * 0.4)).join(',');
+    c.save();
+    c.globalAlpha = e * (0.78 + 0.22 * breath);
+    c.drawImage(beamOf(rgb), x - wide / 2, y - high, wide, high);
+    // where it stands, a pool of its light on the ground with a ring, and another that goes out from it now and then
+    c.translate(x, y); c.scale(1, 0.26);
+    const pool = c.createRadialGradient(0, 0, 0, 0, 0, wide * 0.5);
+    pool.addColorStop(0, 'rgba(255,250,232,0.95)'); pool.addColorStop(0.22, `rgba(${rgb},0.85)`); pool.addColorStop(1, `rgba(${rgb},0)`);
+    c.fillStyle = pool; c.beginPath(); c.arc(0, 0, wide * 0.5, 0, Math.PI * 2); c.fill();
+    for (const [r, a] of [[wide * 0.3, 0.9], [wide * (0.3 + 0.55 * (t / 4 % 1)), 0.7 * (1 - (t / 4 % 1))]]) {
+        c.globalAlpha = e * a; c.strokeStyle = `rgb(${rgb})`; c.lineWidth = 3 * s + 1; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.stroke();
+    }
+    c.restore();
+    // (motes of it rising, a few)
+    c.fillStyle = 'rgb(255,250,232)'; c.globalAlpha = e * 0.85; c.beginPath();
+    for (let i = 0; i < 9; i++) {
+        const v = (i * 0.37 + t * (0.05 + 0.012 * (i % 4))) % 1, mx = x + Math.sin(i * 2.4 + t * 0.7) * wide * 0.3, my = y - v * high * 0.7, r = (2.6 + (i % 3)) * s * (1 - v);
+        c.moveTo(mx + r, my); c.arc(mx, my, r, 0, Math.PI * 2);
+    }
+    c.fill(); c.globalAlpha = 1;
+}
+
+// On the first visit a particle of light shows him the way to his first place (GuideLight.vue): born out of the plant he
+// has just planted, it goes ahead of him fluttering as the world's little lights do,
+// never far, and when he stays behind it waits for him, going round where it is. While he sits it flutters over him; at the place it comes down by him and, as he sits
+// there, it goes into his heart: it was his. Once ever; closed before the first place, the next visit has it again
+const GuideLight = defineAsyncComponent(() => import('./GuideLight.vue'));
+const SPARK = { ahead: 440, high: 430, size: 82 };
+const waySpark = reactive({ on: false }), sparkNow = { x: 0, d: 0, up: 0, vx: 0, vd: 0, vu: 0, size: 1, open: 0, a: 0, lean: 0, glide: 0, speed: 0, t: 0, home: 0, px: null };
+const sparkAt = () => sparkNow;
+function sparkBorn(x, d, up) {
+    if (waySpark.on || still || !webgl || memory.learned.place) return;
+    Object.assign(sparkNow, { x, d, up, vx: 0, vd: 0, vu: 60, open: 0, a: 0, t: 0, home: 0, y0: 0, px: toScreen });
+    waySpark.on = true; play('star');
+}
+function updateSpark(dt) {
+    if (!waySpark.on) return;
+    if (story.open || house.open) { sparkNow.a = 0; return; }         // (it waits)
+    const F = sparkNow, to = world.placeOfWorld(OCTAVE_WORLDS[0], state.x, state.d);
+    F.t += dt;
+    const dx = to.x - state.x, dd = to.d - state.d, far = Math.hypot(dx, dd) || 1, here = Math.hypot(dx, dd * 1.6) < BEACON_HERE;
+    if (!F.home && ui.sitting && (memory.learned.place || world.placeCard(state.x, state.d) != null)) F.home = 0.001;
+    // where it is going: ahead of him on the way (nearer if he stays), over him while he sits, by him at the place
+    const t = F.t, rests = ui.sitting || here, wait = Math.min(1, Math.max(0, (state.still ?? 0) - 1.2) / 2), ahead = Math.min(far, Math.min(SPARK.ahead, view.w / view.k * 0.37) * (1 - 0.15 * wait));
+    const round = rests ? 250 : 26 + 44 * wait, turn = t * (rests ? 0.9 : 1.15);
+    const goal = { x: state.x + (rests ? 0 : dx / far * ahead) + Math.cos(turn) * round + Math.sin(t * 2.3) * 18, d: state.d + (rests ? -40 : dd / far * ahead * 0.8) + Math.sin(turn) * round * 0.5,
+        up: (ui.sitting ? 620 : here ? 560 : SPARK.high) + Math.sin(t * 1.7) * 52 + Math.sin(t * 4.1) * 20 };
+    if (F.t < 1.6) Object.assign(goal, { x: F.x, d: F.d, up: F.up + 90 });           // (it rises out of the plant first, opening)
+    if (F.home) { F.home += dt; Object.assign(goal, { x: state.x, d: state.d, up: 150 }); }
+    const pull = F.home ? 22 : 5.5, ease0 = F.home ? 7 : 3.6;
+    // (it keeps his pace, so walking he never catches up with it)
+    const his = { vx: Math.cos(state.heading) * state.speed, vd: Math.sin(state.heading) * state.speed, vu: 0 };
+    for (const [p, v] of [['x', 'vx'], ['d', 'vd'], ['up', 'vu']]) { F[v] += ((goal[p] - F[p]) * pull - (F[v] - (rests ? 0 : his[v])) * ease0) * dt; F[v] = Math.max(-620, Math.min(620, F[v])); F[p] += F[v] * dt; }
+    F.speed = Math.hypot(F.vx, F.vd * 0.6, F.vu); F.lean += (Math.max(-1, Math.min(1, F.vx / 260)) - F.lean) * Math.min(1, dt * 4);
+    // (it beats its wings to climb and glides as it comes down; slow over him)
+    F.glide += ((F.vu < -25 ? 0.75 : rests ? 0.45 : 0.1) - F.glide) * Math.min(1, dt * 3);
+    F.open = F.home ? Math.max(0, 1 - F.home / 0.9) : Math.min(1, Math.max(0, (F.t - 0.5) / 1.5));
+    F.a = F.home ? Math.max(0, Math.min(1, (1.3 - F.home) / 0.4)) : Math.min(1, F.t / 0.5);
+    F.size = SPARK.size * scaleAt(F.d) * view.k * 1.25; F.px = toScreen;
+    // (and it flutters: little quick hops of light, calmer by him)
+    const hop = rests ? 0.45 : 1;
+    F.y0 ??= 0; F.up += (Math.abs(Math.sin(t * 4.2)) * 26 * hop - F.y0); F.y0 = Math.abs(Math.sin(t * 4.2)) * 26 * hop;
+    if (F.home > 1.3) { waySpark.on = false; learn('place'); }
+}
+
 // The edge of the world, before the first Do (EDGE, sidWorld.js): he bumps into it and turns back to the right by himself,
 // a few steps (nothing is lost; the keys wait meanwhile). There the side of a great black hole comes into the
 // screen (EdgePull.vue), EDGE_OFF beyond where he can go; the camera stops there, so its dark
@@ -3007,7 +3133,7 @@ function loop(now) {
 }
 
 // (for trying him out from the browser's console)
-if (typeof window !== 'undefined') window.__sid = { bloom, octave, closeOctave, samas, story, overture, openStory, readFragment, note, state, springs, hands, ui, world, walkTo, sit, memory, portal, portalWon, closePortal, toScreen, meditate, shoot: () => stars?.shoot(true), freeSky: () => freeSky(92, Math.min(horizon() * view.k, sidCrown.y) - 24), clouds: (card = world.zoneCard()) => { state.lookUp = true; state.lookBy = 'clouds'; state.cloud = null; state.cloudOf = { card, points: undefined }; const shape = beingCloud(card); if (shape) shape.then((points) => { state.cloudOf.points = points; }); else state.cloudOf.points = null; }, butterfly: sendButterfly, figure: (card) => { state.lookUp = true; state.look = 1; clearTimeout(state.figure); state.figure = setTimeout(() => {}, 1e9); requestAnimationFrame(() => requestAnimationFrame(() => stars?.constellation(constellationFigure(card), { color: RULITO_COLOURS[card] }))); } };
+if (typeof window !== 'undefined') window.__sid = { beacon, sparkNow, sparkBorn, bloom, octave, closeOctave, samas, story, overture, openStory, readFragment, note, state, springs, hands, ui, world, walkTo, sit, memory, portal, portalWon, closePortal, toScreen, meditate, shoot: () => stars?.shoot(true), freeSky: () => freeSky(92, Math.min(horizon() * view.k, sidCrown.y) - 24), clouds: (card = world.zoneCard()) => { state.lookUp = true; state.lookBy = 'clouds'; state.cloud = null; state.cloudOf = { card, points: undefined }; const shape = beingCloud(card); if (shape) shape.then((points) => { state.cloudOf.points = points; }); else state.cloudOf.points = null; }, butterfly: sendButterfly, figure: (card) => { state.lookUp = true; state.look = 1; clearTimeout(state.figure); state.figure = setTimeout(() => {}, 1e9); requestAnimationFrame(() => requestAnimationFrame(() => stars?.constellation(constellationFigure(card), { color: RULITO_COLOURS[card] }))); } };
 
 onMounted(() => {
     document.body.classList.add('lab-page');
@@ -3026,6 +3152,8 @@ onMounted(() => {
     stars = createStarField(starCanvas.value, starBox.value, { pace: () => state.pace, shown: () => nightShown, half: () => calm() || covered(), hush: () => state.lookUp || !free(), onShoot: () => { if (world.night() > 0.5 && !ui.guide) play('star'); return starFell(); } });
     raf = requestAnimationFrame(loop);
     if (!overture.on) { scheduleHint(); tell('intro', 1400); }
+    // (left before his first place: the particle comes again, out of the ground ahead of him)
+    if (memory.learned.planted && !memory.learned.place && !memory.heard.length && memory.visits <= 4) onStage(() => sparkBorn(state.x + 200, state.d + 120, 20), 2600);
     // (where he is, every few seconds)
     whereTimer = setInterval(keepWhere, 5000);
     if (new URLSearchParams(window.location.search).has('escondidas')) enterHouse(true);
@@ -3069,6 +3197,7 @@ onBeforeUnmount(() => {
         <Rulito ref="rulito" class="offstage" :color="rulitoColour" :colors="rulitoColours" />
         <canvas ref="canvas" :style="zoomStyle" @pointermove="onMove" @pointerdown="onDown" @pointerup="onUp" @pointercancel="onUp"></canvas>
         <EdgePull v-if="hole.on && webgl && !still" :style="zoomStyle" :at="holeAt" :source="worldCanvas" />
+        <GuideLight v-if="waySpark.on" :style="zoomStyle" :at="sparkAt" />
         <SeedBed v-if="bed.on && webgl && !still" :at="bedAt" />
         <!-- a being met, as the overture told it: its atom over it, opening into the being in dots -->
         <BeingBloom v-if="met.being" :being="met.being" :at="met.at" @done="beingFormed" />

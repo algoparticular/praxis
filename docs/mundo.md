@@ -220,6 +220,27 @@ A la izquierda del primer Do no hay nada, y nunca se ve Si. Sid camina hasta `ED
   - Cada plano tiene que poder repetirse hacia arriba y hacia abajo. Alcanza con la línea y su relleno por separado, como las piezas del suelo: el color lo pone el código. Un detalle posible: ojitos que parpadean entre las hojas.
 - **Idea, sin decidir:** que el bosque se abra al cerrar la primera octava, hacia una octava más grave.
 
+### La columna de luz (2 de enero de 2027)
+
+Hecha (`updateBeacon`, `drawBeacon` en `LabSid.vue`). Si pasan 7 s sin lograr nada (`BEACON_AFTER`), se levanta una columna de luz sobre el lugar más cercano cuya nota todavía no se escuchó en esta octava, del color de esa nota.
+
+- **De lejos** está en el horizonte, del lado en que queda el lugar: como los mundos van en línea, casi siempre a la derecha. **Al acercarse** crece y se para sobre el lugar mismo.
+- **Al llegar** se va, y queda el anillo de luz bajo los pies. Al sonar la nota, 7 s después señala el mundo que sigue.
+- **No llama ni insiste:** está o no está. Aparece cuando no pasa otra cosa (`free()`) y ningún botón está llamando.
+- **No sale** en la primera visita hasta que brotó la semilla, ni sentado, ni con las siete notas escuchadas: ahí llama el árbol de Sporá.
+- De día usa un tono más hondo del color, porque sobre los cielos claros el amarillo de Mi no se leía. Se dibuja por delante de lo que está detrás de Sid, para que un árbol no la tape.
+
+Falta ver con gente si alcanza para que encuentren su primer lugar.
+
+### La partícula de la primera partida (2 de enero de 2027)
+
+Una partícula de luz como la de la obertura, de la que nace todo (`src/lab/GuideLight.vue`, three.js; adónde va: `updateSpark` en `LabSid.vue`). Es un corazón crema que respira dentro de un halo por el que pasan despacio los siete colores de la escala. Revolotea como las lucecitas del mundo, con una cola fina que sigue su camino y un polvo que cae y se apaga. Primero se hizo como una mariposa con alas de puntos: Juan la quería partícula.
+
+- **Nace** de la primera planta que la persona siembra, cuando ya se vio brotar y se cerró la libreta.
+- **Guía:** vuela delante de Sid hacia el primer lugar, a su paso. Si él se queda quieto lo espera dando vueltas; si se sienta, revolotea sobre él.
+- **Termina** en el primer lugar: lo acompaña y, cuando se sienta ahí, le entra al corazón. Era suya.
+- Es una sola vez. Quien se fue antes de llegar a un lugar la encuentra de nuevo al volver (hasta la cuarta visita). Sin WebGL o con movimiento reducido no sale, y queda la columna.
+
 ### Los Samas, un minijuego de Khanti (Re): borrador
 
 Hoy jugar con los Samas es un secreto sin meta: sentado junto al par 3 s, Sid los pasea por el mundo (`SAMAS_JOIN`, `driveSamas`). Juan pidió que sea un minijuego del mundo, con sentido para Re, como las escondidas. Juan pidió combinar dos ideas: **pasear a su paso** y **un peso que se suelta**, y que si no se logra el peso se acumule o se choquen entre ellos, lo que vaya con la simbología.
