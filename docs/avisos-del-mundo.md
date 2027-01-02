@@ -12,7 +12,7 @@
 
 | Qué | Cuándo sale | Pasa por `free()` |
 |---|---|---|
-| **El botón de la semilla llama** (se hincha, brilla, dos anillos) | Seis motivos distintos, ver abajo | Casi siempre sí, pero no todos |
+| **El botón de la semilla llama** (se hincha, brilla, dos anillos) | Cinco motivos distintos, ver abajo | Casi siempre sí, pero no todos |
 | **La libreta llama** | 9 s después de que hay algo nuevo, hasta abrirla una vez | Sí |
 | **La semilla del suelo llama** (anillos de luz en el suelo) | La primera semilla de la primera visita | No |
 | **El anillo de luz bajo los pies** | Siempre que está parado en un lugar | No |
@@ -24,21 +24,20 @@
 | **Los Samas: la brújula y la luz** | Mientras se juega con ellos | No |
 | **Esporas, luciérnagas, abejas, el sol y la luna** | Siempre | No (es el ambiente) |
 
-## El botón de la semilla llama por seis motivos
+## El botón de la semilla llama por cinco motivos
 
-Todos con la misma forma: `callButton` en `LabSid.vue`.
+Todos con la misma forma: `callButton` en `LabSid.vue`. (Puede haber más llamadas que no vi: se leyó por búsqueda, no línea por línea.)
 1. Quedó un rato sin tocarse (4 s en la primera visita, 7 s después), hasta que se sienta una vez en esa visita. Se repite cada unos 8 a 11 s.
 2. Entró en el botón la primera semilla (con las palabras "Encontraste una semilla").
 3. Lleva semillas y nunca plantó una: cada 20 s.
 4. Está parado en un lugar y nunca se sentó en uno: cada 5 s.
 5. Volvió junto a los Samas después de jugar con ellos (aquí llama aunque esté sentado).
-6. Al terminar de leer palabras, en algunos casos.
 
 **El problema:** la persona ve lo mismo cuando tiene que sentarse, plantar, ir a un lugar o volver de los Samas. No puede saber cuál es. Y como cada llamada reinicia la animación, dos motivos seguidos se pisan.
 
 ## Lo que se pisa o confunde
 
-1. **Una señal con seis significados** (arriba).
+1. **Una señal con cinco significados** (arriba).
 2. **En un lugar coinciden hasta cuatro cosas a la vez:** el anillo bajo los pies, el botón llamando cada 5 s, un pensamiento en el cielo y, al sentarse, el acorde del lugar que abre su propia pantalla. El anillo y el pensamiento no esperan turno entre sí.
 3. **La primera pantalla tiene dos llamadas en el suelo:** la primera semilla, cerca y con anillos, y la primera marca de la historia, más grande, a la vista. Según `CLAUDE.md` las dos están desde el inicio. Queda por probar en un teléfono a cuál va primero la persona.
 4. **Los avisos de la primera visita se repiten hasta sentarse** y no tienen tope de cantidad, solo de visita (`satThisVisit`): quien vuelve y no se sienta los vuelve a recibir.
