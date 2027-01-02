@@ -163,7 +163,7 @@ Todo lo que el mundo escribe, en español e inglés, está relevado en la subpes
 3. **Primera partida guiada, de unos 5 minutos**, una cadena donde cada paso empieza al terminar el anterior (`onStage`): la semilla y plantarla (como hoy); caminar hasta el primer lugar, guiado por la luz; sentarse y que se forme su primer acorde; jugar la carta y que nazca el rulito; se enciende el primer anillo y la luz señala el siguiente mundo. Hoy la primera visita enseña una sola cosa, y esto la alarga hasta un primer final.
 
 **Cuidados.**
-- La guía tiene que ser luz y movimiento, no frases: en las pruebas la gente no lee (el 29 de diciembre de 2026 alguien leyó todo el texto y no vio que había un juego). Va contra la decisión de que el mundo es "sin palabras" solo donde haya palabras; habrá que reescribir ese punto, y "La primera visita enseña una sola cosa" (`mundo.md`, "Cómo se juega"), cuando se decida.
+- La guía tiene que ser luz y movimiento, no frases: en las pruebas la gente no lee (el 29 de diciembre de 2026 alguien leyó todo el texto y no vio que había un juego). Esto cambia lo escrito hasta hoy: que la meta de la octava es "sin palabras" y que "La primera visita enseña una sola cosa" (en "Cómo se juega"). Habrá que reescribir esos dos puntos cuando se decida.
 - Sin perder ni tiempo: ningún paso se falla ni corre. Los retos de los juegos de las cartas siguen como están.
 - Probar cada pieza en un teléfono con gente que no lo conoce, de una en una, antes de seguir; la medida es verlos jugar, con la analítica como apoyo (`world_first_seed`, `world_left`).
 
