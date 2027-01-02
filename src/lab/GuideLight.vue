@@ -11,12 +11,13 @@ import { startStardust } from '../composables/useStardust.js';
 import { CHAKRA_COLORS } from '../data/chakraColors.js';
 
 // at(): { x, d, up (its place in the world), size (px, about its halo's radius), open 0..1 (how much it has lit), a 0..1,
-// speed, px(x, d, up): { x, y } of the screen }
+// speed, rgb (0..1 each: the colour of the note it leads to; null, all the seven), px(x, d, up): { x, y } of the screen }
 const props = defineProps({ at: { type: Function, required: true } });
 const canvas = ref(null);
 const TAU = Math.PI * 2, CREAM = [1, 0.985, 0.92], WHEEL = CHAKRA_COLORS.map((c) => [1, 3, 5].map((i) => parseInt(c.light.slice(i, i + 2), 16) / 255));
+let now = null;
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v) => Math.max(0, Math.min(1, v));
-const hue = (v) => { const u = ((v % 1) + 1) % 1 * 7, i = Math.floor(u), f = u - i, A = WHEEL[i % 7], B = WHEEL[(i + 1) % 7]; return [0, 1, 2].map((k) => A[k] + (B[k] - A[k]) * f); };
+const hue = (v) => { if (now?.rgb) return now.rgb; const u = ((v % 1) + 1) % 1 * 7, i = Math.floor(u), f = u - i, A = WHEEL[i % 7], B = WHEEL[(i + 1) % 7]; return [0, 1, 2].map((k) => A[k] + (B[k] - A[k]) * f); };
 const tint = (data, i, C, k) => { for (let j = 0; j < 3; j++) data.tints[i * 3 + j] = C[j] * (1 - k) + CREAM[j] * k; };
 const put = (data, i, p, size, alpha) => { data.positions[i * 3] = p.x; data.positions[i * 3 + 1] = p.y; data.sizes[i] = size; data.alphas[i] = clamp(alpha); };
 
@@ -25,7 +26,7 @@ const LIGHT = [[5.4, 0.42, 0.25], [2.6, 0.75, 0.45], [1.1, 1, 0.85]];
 const TAIL = 110, LONG = 1.25, WAKE = 150;
 const way = [];                                      // (where it has been, in the world, for LONG s)
 const wake = Array.from({ length: WAKE }, () => ({ born: -9, life: 1 }));
-let field = null, last = 0, next = 0, owed = 0, now = null, here = { x: 0, y: 0 };
+let field = null, last = 0, next = 0, owed = 0, here = { x: 0, y: 0 };
 function step(t) {
     const dt = Math.min(0.1, Math.max(0, t - last)); last = t;
     now = props.at(); here = now.px(now.x, now.d, now.up);

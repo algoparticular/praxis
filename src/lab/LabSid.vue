@@ -2914,17 +2914,21 @@ function drawWisdom(c) {
     c.restore();
 }
 
-// Where to go next (2 January 2027, docs/mundo.md, "La columna de luz"): left BEACON_AFTER s with nothing achieved, a
-// column of light rises over the nearest place whose note has not been heard in this octave, in its note's colour (the
-// story's are white). Far away it stands at the horizon, on the side its place is, thin; as he comes near it grows and
-// comes to stand on the place itself, and there it goes: the ring under his feet says the rest. It is there or not, it
-// never calls. With the seven heard her tree calls instead; not on the first visit until its seed is planted
+// Where to go next (docs/mundo.md, "Por dónde seguir"): left BEACON_AFTER s with nothing achieved, the particle of light
+// comes out of his heart in the colour of the note still to be heard whose place is nearest, and shows him the way to it
+// (updateSpark). A column of light in that colour stands over the place itself, only where it is, once it is on the screen
+// (the story's are white). At first the column stood for a far place too, at the side of the screen he had to go to, and it
+// was not understood (2 January 2027): a light standing still points nowhere. Without WebGL or with reduced motion there
+// is no particle and it still does. Not followed for SPARK_PATIENCE s the particle goes back into him, and comes again
+// SPARK_REST s later, three times at most for each place. With the seven heard her tree calls instead
+const SPARK_PATIENCE = 14, SPARK_REST = 25;
 const BEACON_AFTER = 7, BEACON_AGAIN = 3, BEACON_HERE = 750;
-const beacon = { a: 0, wait: BEACON_AFTER, card: null, heard: memory.heard.length, x: 0, d: 0, near: 0 };
+const beacon = { a: 0, wait: BEACON_AFTER, card: null, heard: memory.heard.length, x: 0, d: 0, near: 0, may: false, rest: 0, sent: 0 };
 function updateBeacon(dt) {
     const B = beacon;
-    if (B.heard !== memory.heard.length || state.sowing) { B.heard = memory.heard.length; B.wait = BEACON_AFTER; B.card = null; }
+    if (B.heard !== memory.heard.length || state.sowing) { B.heard = memory.heard.length; B.wait = BEACON_AFTER; B.card = null; B.sent = 0; B.rest = 0; }
     const may = !firstVisit && !ui.sitting && !state.rising && samas.phase === 'off' && !octaveDue() && portal.card == null && bloom.card == null && !house.open && !octave.on && !story.open;
+    B.may = may; B.rest = Math.max(0, B.rest - dt);
     if (ui.sitting) B.wait = Math.max(B.wait, BEACON_AGAIN);
     let to = null, card = null;
     if (may) for (const id of OCTAVE_WORLDS) {
@@ -2938,12 +2942,15 @@ function updateBeacon(dt) {
     else if (to) B.wait = Math.max(0, B.wait - dt);
     const on = to && !here && B.wait <= 0 && (B.a > 0.02 || (free() && !ui.hint && !note.hint));
     if (on && B.a < 0.02) B.card = card;
+    // (and the particle, from afar, once the first one has shown him his first place)
+    if (on && leads && memory.learned.place && !waySpark.on && far > 1500 && !B.rest && B.sent < CALL_MAX && free()) { B.sent += 1; sparkBorn(state.x, state.d, 200, card); }
     // (another place: this one goes first, and the next rises where it is)
     const show = on && B.card === card;
     B.a = Math.max(0, Math.min(1, B.a + (show ? dt / 2.2 : -dt / 0.9)));
-    if (show) { B.x = to.x; B.d = to.d; B.near = 1 - Math.max(0, Math.min(1, (far - 1500) / 3000)); }
+    if (show) { B.x = to.x; B.d = to.d; B.near = leads ? 1 : 1 - Math.max(0, Math.min(1, (far - 1500) / 3000)); }
 }
 // (its light painted once for each colour: soft at its sides, fading upwards)
+const leads = webgl && !still;
 const beams = new Map();
 function beamOf(rgb) {
     if (!beams.has(rgb)) {
@@ -2965,7 +2972,10 @@ function drawBeacon(c, { x0, width, near, far }) {
     if (B.a <= 0.01) return;
     const e = B.a * B.a * (3 - 2 * B.a), u = B.near * B.near * (3 - 2 * B.near);
     const back = far - DEPTH * 0.03, d = back + (Math.max(near + 260, Math.min(back, B.d)) - back) * u, s = scaleAt(d);
-    const side = Math.max(width * 0.1, Math.min(width * 0.2, 170)), x = Math.max(side, Math.min(width - side, x0 + (B.x - state.cam) * s)), y = groundAt(d);
+    // (led by the particle, only where the place is, and on the screen)
+    const real = x0 + (B.x - state.cam) * s;
+    if (leads && (real < -60 || real > width + 60 || B.d > far || B.d < near)) return;
+    const side = leads ? -99 : Math.max(width * 0.1, Math.min(width * 0.2, 170)), x = Math.max(side, Math.min(width - side, real)), y = groundAt(d);
     const t = still ? 0 : performance.now() / 1000, breath = 0.5 + 0.5 * Math.sin(turnOf(pulse.beats, 4));
     const wide = (230 + 30 * u) * s * (0.94 + 0.06 * breath), high = y * (0.55 + 0.45 * e), C = CHAKRA_COLORS[OCTAVE_WORLDS.indexOf(B.card)];
     // (by day, over pale skies, a deeper tone of it, half way to its ink)
@@ -2996,29 +3006,40 @@ function drawBeacon(c, { x0, width, near, far }) {
 // never far, and when he stays behind it waits for him, going round where it is. While he sits it flutters over him; at the place it comes down by him and, as he sits
 // there, it goes into his heart: it was his. Once ever; closed before the first place, the next visit has it again
 const GuideLight = defineAsyncComponent(() => import('./GuideLight.vue'));
+const smoothly = (u) => u * u * (3 - 2 * u);
 const SPARK = { ahead: 440, high: 430, size: 82 };
-const waySpark = reactive({ on: false }), sparkNow = { x: 0, d: 0, up: 0, vx: 0, vd: 0, vu: 0, size: 1, open: 0, a: 0, lean: 0, glide: 0, speed: 0, t: 0, home: 0, px: null };
+const waySpark = reactive({ on: false }), sparkNow = { x: 0, d: 0, up: 0, vx: 0, vd: 0, vu: 0, size: 1, open: 0, a: 0, lean: 0, glide: 0, speed: 0, t: 0, home: 0, px: null, card: null, rgb: null, best: 0, idle: 0 };
 const sparkAt = () => sparkNow;
-function sparkBorn(x, d, up) {
-    if (waySpark.on || still || !webgl || memory.learned.place) return;
-    Object.assign(sparkNow, { x, d, up, vx: 0, vd: 0, vu: 60, open: 0, a: 0, t: 0, home: 0, y0: 0, px: toScreen });
+// (`card`: later on, the world it leads to, out of his heart and in its note's colour; without it, the first of all)
+function sparkBorn(x, d, up, card = null) {
+    if (waySpark.on || still || !webgl || (card == null && memory.learned.place)) return;
+    Object.assign(sparkNow, { x, d, up, vx: 0, vd: 0, vu: 60, open: 0, a: 0, t: 0, home: 0, y0: 0, px: toScreen, card, best: Infinity, idle: 0,
+        rgb: card == null ? null : hexRgb(CHAKRA_COLORS[OCTAVE_WORLDS.indexOf(card)].light).split(',').map((v) => v / 255) });
     waySpark.on = true; play('star');
 }
 function updateSpark(dt) {
     if (!waySpark.on) return;
     if (story.open || house.open) { sparkNow.a = 0; return; }         // (it waits)
-    const F = sparkNow, to = world.placeOfWorld(OCTAVE_WORLDS[0], state.x, state.d);
+    const F = sparkNow, to = world.placeOfWorld(F.card ?? OCTAVE_WORLDS[0], state.x, state.d);
     F.t += dt;
     const dx = to.x - state.x, dd = to.d - state.d, far = Math.hypot(dx, dd) || 1, here = Math.hypot(dx, dd * 1.6) < BEACON_HERE;
     if (!F.home && ui.sitting && (memory.learned.place || world.placeCard(state.x, state.d) != null)) F.home = 0.001;
+    if (F.card != null && !F.home) {
+        // (not followed, or there, or sitting, or something else on, it goes back into him)
+        if (far < F.best - 60) { F.best = far; F.idle = 0; } else F.idle += dt;
+        if (F.idle > SPARK_PATIENCE || here || ui.sitting || !beacon.may || memory.heard.includes(F.card)) { F.home = 0.001; beacon.rest = SPARK_REST; }
+    }
     // where it is going: ahead of him on the way (nearer if he stays), over him while he sits, by him at the place
-    const t = F.t, rests = ui.sitting || here, wait = Math.min(1, Math.max(0, (state.still ?? 0) - 1.2) / 2), ahead = Math.min(far, Math.min(SPARK.ahead, view.w / view.k * 0.37) * (1 - 0.15 * wait));
-    const round = rests ? 250 : 26 + 44 * wait, turn = t * (rests ? 0.9 : 1.15);
+    const t = F.t, rests = ui.sitting || here, wait = Math.min(1, Math.max(0, (state.still ?? 0) - 1.2) / 2), calls = rests ? 0 : wait;
+    // (he stays: it darts off that way, its tail drawn out behind it, and comes back for him, again and again)
+    const dart = t / 2.8 % 1, out = dart < 0.3 ? 1 - (1 - dart / 0.3) ** 3 : dart < 0.5 ? 1 : 1 - smoothly((dart - 0.5) / 0.5);
+    const ahead = Math.min(far, Math.min(SPARK.ahead, view.w / view.k * 0.37) * (1 - calls * (0.7 - 0.9 * out)));
+    const round = rests ? 250 : 26, turn = t * (rests ? 0.9 : 1.15);
     const goal = { x: state.x + (rests ? 0 : dx / far * ahead) + Math.cos(turn) * round + Math.sin(t * 2.3) * 18, d: state.d + (rests ? -40 : dd / far * ahead * 0.8) + Math.sin(turn) * round * 0.5,
         up: (ui.sitting ? 620 : here ? 560 : SPARK.high) + Math.sin(t * 1.7) * 52 + Math.sin(t * 4.1) * 20 };
-    if (F.t < 1.6) Object.assign(goal, { x: F.x, d: F.d, up: F.up + 90 });           // (it rises out of the plant first, opening)
+    if (F.t < (F.card == null ? 1.6 : 0.8)) Object.assign(goal, { x: F.x, d: F.d, up: F.up + 90 });           // (it rises out of the plant first, opening)
     if (F.home) { F.home += dt; Object.assign(goal, { x: state.x, d: state.d, up: 150 }); }
-    const pull = F.home ? 22 : 5.5, ease0 = F.home ? 7 : 3.6;
+    const pull = F.home ? 22 : 5.5 + 12 * calls, ease0 = F.home ? 7 : 3.6 + 2.6 * calls;
     // (it keeps his pace, so walking he never catches up with it)
     const his = { vx: Math.cos(state.heading) * state.speed, vd: Math.sin(state.heading) * state.speed, vu: 0 };
     for (const [p, v] of [['x', 'vx'], ['d', 'vd'], ['up', 'vu']]) { F[v] += ((goal[p] - F[p]) * pull - (F[v] - (rests ? 0 : his[v])) * ease0) * dt; F[v] = Math.max(-620, Math.min(620, F[v])); F[p] += F[v] * dt; }
@@ -3031,7 +3052,7 @@ function updateSpark(dt) {
     // (and it flutters: little quick hops of light, calmer by him)
     const hop = rests ? 0.45 : 1;
     F.y0 ??= 0; F.up += (Math.abs(Math.sin(t * 4.2)) * 26 * hop - F.y0); F.y0 = Math.abs(Math.sin(t * 4.2)) * 26 * hop;
-    if (F.home > 1.3) { waySpark.on = false; learn('place'); }
+    if (F.home > 1.3) { waySpark.on = false; if (F.card == null) learn('place'); }
 }
 
 // The edge of the world, before the first Do (EDGE, sidWorld.js): he bumps into it and turns back to the right by himself,
