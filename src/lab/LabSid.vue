@@ -9,7 +9,7 @@ import Header from '../components/Header.vue';
 import rig from './sid/sid.json';
 import { PIVOT, TALL, LEG, ARM, STAND, HIP, FRONT_HIP, SHOULDER, REST_HAND, spread, EYES, FRONT_EYES, FRONT_SHOULDER, FRONT_HAND, mix,
     standsOn, lowest, gaitLegs, cycleLength, spring, step, local, map, bend, turnPace, wrap, codeBody, LOTUS, SIT } from './sid/rig.js';
-import { CICLOS, createWorld, STAR_SEED, STAR_LIGHT, FERN_LIGHT, pieceUrl, lineUrl, plantsOf } from './sidWorld.js';
+import { CICLOS, createWorld, EDGE, inLine, STAR_SEED, STAR_LIGHT, FERN_LIGHT, pieceUrl, lineUrl, plantsOf } from './sidWorld.js';
 import { createStarField, CONSTELLATION_TIME } from '../composables/useStarField.js';
 import { FRAME_MIN } from '../composables/frameMin.js';
 import { WORLD_RESUME } from '../composables/worldResume.js';
@@ -1596,6 +1596,7 @@ function driveSamas(dt) {
     const from = { x: samas.x, d: samas.d };
     samas.x += samas.dir.x * samas.speed * dt; samas.d += samas.dir.z * samas.speed * dt;
     collide(from, samas);
+    samas.x = Math.max(EDGE, samas.x);
     // (round him, not through him: he sits in their way as a stone does)
     const ox = samas.x - state.x, od = (samas.d - state.d) * 2.2, od0 = Math.hypot(ox, od) || 1;
     if (od0 < 150) { samas.x = state.x + ox / od0 * 150; samas.d = state.d + od / od0 * 150 / 2.2; }
@@ -1803,7 +1804,7 @@ async function keepAwake(on) {
 // visit starts there (Sid, not the Samas he may be playing)
 function keepWhere() {
     if (!Number.isFinite(state.x) || !Number.isFinite(state.d)) return;
-    memory.where = { x: Math.round(state.x), d: Math.round(state.d) };
+    memory.where = { x: Math.round(state.x), d: Math.round(state.d), line: true };
     saveMemory(memory);
 }
 let whereTimer = 0;
@@ -1877,7 +1878,7 @@ function resize() {
                                                // the moon to cross it clear of the clock), and looking up
     lookAt();
     // (he starts a short walk before the first place, which is ahead on his way; on later visits, where he was left)
-    if (!was) { const at = !firstVisit && memory.where; state.x = at ? at.x : START_X; state.d = at ? at.d : 0; state.cam = state.x; state.camD = state.d - follow(); }
+    if (!was) { const at = !firstVisit && memory.where; const p = at ? (at.line ? at : inLine(at)) : { x: START_X, d: 0 }; state.x = Math.max(EDGE, p.x); state.d = p.d; state.cam = Math.max(edgeCam(), state.x); state.camD = state.d - follow(); }
     skyHeight();
 }
 // How far in front of him the camera stands (in depth): it keeps him a little below the middle of the screen. The starry night behind the drawing goes down to the horizon, which stays
@@ -2020,6 +2021,7 @@ function turnedRound() {
 }
 
 // --- The loop ---
+const edge = { back: 0, kick: 0 };          // (bumped into the edge of the world: s the keys wait, and its flare; turnAtEdge)
 function update(dt, now) {
     const S = springs, a = state.action;
     if (a) { a.t += dt; if (a.t >= a.dur) state.action = null; }
@@ -2028,7 +2030,8 @@ function update(dt, now) {
     // Walking over the floor: with the keys, or towards a target (a touch, or a finger held down guiding him; going
     // round what stands in the way). He walks the way he faces and turns as he goes, in a tight curve, his eyes first. Still a moment, or sitting, he turns to us; reaching, to that side
     let mx = 0, mz = 0, left = Infinity;
-    const k = state.keys, keyed = k.left || k.right || k.up || k.down;
+    const k = state.keys, keyed = !edge.back && (k.left || k.right || k.up || k.down);
+    edge.back = Math.max(0, edge.back - dt); edge.kick = Math.max(0, edge.kick - dt / 1.2);
     if (state.guide) { state.guide.t += dt; guideTo(state.guide.screen); }
     if (state.mark) state.mark.t += dt;
     state.held = keyed ? state.held + dt : 0;
@@ -2088,6 +2091,7 @@ function update(dt, now) {
         state.x += Math.cos(state.heading) * go;
         state.d += Math.sin(state.heading) * go;
         collide(from);
+        if (state.x < EDGE) turnAtEdge();
     }
     state.run = Math.max(0, Math.min(1, (state.speed - PACE) / (TROT - PACE)));
     const walking = state.speed > 3 ? 1 : 0;
@@ -2105,7 +2109,7 @@ function update(dt, now) {
     // while one plays them)
     const focus = playingSamas() ? samas : state;
     const lead = playingSamas() ? samas.vx * 0.5 : Math.cos(state.heading) * state.speed * 0.5;
-    state.cam += (focus.x + lead - state.cam) * Math.min(1, dt * 2);
+    state.cam += (Math.max(edgeCam(), focus.x + lead) - state.cam) * Math.min(1, dt * 2);
     // and into the distance: it keeps him a little below the middle of the floor, wherever he goes
     state.camD += (focus.d - follow() - state.camD) * Math.min(1, dt * 2);
     // sitting in lotus, the world's time all but stops (softly, as he settles; and comes back as he gets up); not while
@@ -2800,6 +2804,7 @@ function draw() {
     drawSamasLight(c);
     drawAir(c);
     drawWisdom(c);
+    drawEdge(c);
     drawBed(c);
     if (state.sowing && state.sowing.t >= SOW.fly && !still) drawSowing(c, state.sowing, toScreen(state.sowing.x, state.sowing.d));
     drawButterfly(c);
@@ -2888,6 +2893,39 @@ function drawWisdom(c) {
         c.fillStyle = `rgba(255,236,160,${lit})`; c.beginPath(); c.arc(to.x, to.y, 4 * view.dpr, 0, Math.PI * 2); c.fill();
     }
     c.restore();
+}
+
+// The edge of the world, before the first Do (EDGE, sidWorld.js): he bumps into it and turns back to the right by himself,
+// a few steps (nothing is lost; the keys wait meanwhile). There the side of a great black hole comes into the
+// screen (EdgePull.vue), EDGE_OFF beyond where he can go; the camera stops there, so its dark
+// is never more than a strip of any screen (`edgeCam`) and it is he who goes on towards it; without WebGL or with reduced motion, only a plain dark
+const EDGE_OFF = 300, EDGE_R = 150, EDGE_BIG = { wide: 1.5, narrow: 3.2 }, EDGE_NEAR = 1000, EDGE_BACK = { way: 620, keys: 1.1 };      // (EDGE_BIG: its radius, in heights of the screen; on a
+// phone bigger, so its side is straighter and the way back, in the corner, is whole over its dark and not on its ring)
+const EdgePull = defineAsyncComponent(() => import('./EdgePull.vue'));
+const hole = reactive({ on: false }), holeNow = { w: 1, h: 1, x: 0, y: 0, big: 1, r: 1, near: 0, kick: 0, sky: '#143246' };
+const holeAt = () => holeNow, worldCanvas = () => canvas.value;
+// (as far to the left as the camera goes: with it there, the side of the hole is a sixth of the way across, or as far in as
+// the way back in the corner needs)
+const edgeCam = () => EDGE - EDGE_OFF + (view.w / 2 - Math.max(92, view.w * 0.15)) / view.k / (1 - (1 - FAR) * follow() / DEPTH);
+function turnAtEdge() {
+    state.x = EDGE; state.guide = null; state.mark = null; state.toDoor = false; state.speed = 0;
+    edge.back = EDGE_BACK.keys; edge.kick = 1;
+    state.target = { x: EDGE + EDGE_BACK.way, d: state.d };
+    play('unravel'); vibrate(8);
+}
+function drawEdge(c) {
+    const H = holeNow, d = state.camD + follow(), at = toScreen(EDGE - EDGE_OFF, d, 260);
+    H.w = view.w; H.h = view.h; H.x = at.x; H.y = at.y; H.big = view.h * (view.w < 600 ? EDGE_BIG.narrow : EDGE_BIG.wide); H.r = EDGE_R * scaleAt(d) * view.k;
+    H.near = Math.max(0, Math.min(1, 1 - (state.x - EDGE) / EDGE_NEAR)); H.kick = edge.kick; H.sky = world.nightColour();
+    const on = H.x + H.r * 3.3 > 0;
+    if (hole.on !== on) { hole.on = on; if (!on) document.body.classList.remove('lab-edge'); }
+    if (!on) return;
+    document.body.classList.toggle('lab-edge', H.x - (H.y - 40) ** 2 / H.big / 2 > 18);                  // (the way back, over the dark, in cream)
+    if (webgl && !still) return;
+    c.save(); c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    const wide = H.x + H.r, g = c.createLinearGradient(0, 0, Math.max(1, wide), 0);
+    g.addColorStop(0, 'rgb(3,5,11)'); g.addColorStop(Math.max(0, Math.min(1, H.x / Math.max(1, wide))), 'rgb(3,5,11)'); g.addColorStop(1, 'rgba(3,5,11,0)');
+    c.fillStyle = g; c.fillRect(0, 0, Math.max(0, wide), view.h); c.restore();
 }
 
 // The seed he plants, once it is in him (in px of the screen): only its light, going down through him from his heart
@@ -2999,7 +3037,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
     visit?.cardClosed(portal.won);
     visit?.finish();
-    document.body.classList.remove('lab-page', 'lab-night', 'lab-portal', 'lab-story');
+    document.body.classList.remove('lab-page', 'lab-edge', 'lab-night', 'lab-portal', 'lab-story');
     setHush(false);
     setPulse(false);
     clearTimeout(portalTimer); clearTimeout(houseTimer);
@@ -3030,6 +3068,7 @@ onBeforeUnmount(() => {
         <!-- the rulito draws itself on its own canvas, which this scene lays over his head -->
         <Rulito ref="rulito" class="offstage" :color="rulitoColour" :colors="rulitoColours" />
         <canvas ref="canvas" :style="zoomStyle" @pointermove="onMove" @pointerdown="onDown" @pointerup="onUp" @pointercancel="onUp"></canvas>
+        <EdgePull v-if="hole.on && webgl && !still" :style="zoomStyle" :at="holeAt" :source="worldCanvas" />
         <SeedBed v-if="bed.on && webgl && !still" :at="bedAt" />
         <!-- a being met, as the overture told it: its atom over it, opening into the being in dots -->
         <BeingBloom v-if="met.being" :being="met.being" :at="met.at" @done="beingFormed" />
@@ -4142,6 +4181,7 @@ body.lab-page header .navContainer.right { position: relative; z-index: 1; }
 body.lab-page header .navContainer:not(.right) { transition: opacity 250ms ease-out; }
 body.lab-page.lab-story header .navContainer:not(.right) { opacity: 0; }
 /* by night (and in Celebración's clearing) the icons stay cream, over the dark sky */
+body.lab-page.lab-edge header .navContainer button:first-child,
 body.lab-page.lab-night header .navContainer button,
 body.lab-page.lab-night header #soundButton,
 body.lab-page.lab-night header #menuButton,

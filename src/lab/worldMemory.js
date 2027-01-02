@@ -12,7 +12,8 @@
 // the kinds of Juan's characters that have spoken to him (each a being and a note of the score, score.js); `chords`: the
 // cards of the zones he has walked in, whose chords the score keeps; `scoreSeen`: what the score has shown; `order`: the
 // map of the worlds (their cards in order), drawn on the first visit and kept; `where`: where Sid was when the world was
-// left ({ x, d }), where the next visit starts.
+// left ({ x, d }, `line` once the worlds are in a line: before, they were a grid, inLine in sidWorld.js), where the next
+// visit starts.
 const KEY = 'lab.sid.world';
 const MAX_PLANTED = 300;
 
@@ -45,7 +46,7 @@ export function loadMemory() {
             octave: Number.isInteger(saved.octave) && saved.octave > 0 ? saved.octave : 0,
             heard: Array.isArray(saved.heard) ? saved.heard.filter(Number.isInteger) : null,
             order: Array.isArray(saved.order) && saved.order.every((c) => typeof c === 'string') ? saved.order : null,
-            where: saved.where && Number.isFinite(saved.where.x) && Number.isFinite(saved.where.d) ? { x: saved.where.x, d: saved.where.d } : null,
+            where: saved.where && Number.isFinite(saved.where.x) && Number.isFinite(saved.where.d) ? { x: saved.where.x, d: saved.where.d, line: saved.where.line === true } : null,
         };
     } catch {
         return fresh;
