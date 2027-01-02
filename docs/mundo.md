@@ -182,6 +182,16 @@ Todo lo que el mundo escribe, en español e inglés, está relevado en la subpes
 
 **Falta decidir** (Juan): qué pasa en la primera partida si la persona se aparta del camino; si la meta merece una frase a mano al empezar; cómo se ve la columna de día y de noche.
 
+### Lo que Juan aclaró después (2 de enero de 2027)
+
+- **Para quién es el plan:** no es buscar a quien no tiene paciencia, sino **llevar a alguien impaciente a tener paciencia y a quedarse, como mínimo, los 42 s** de la semilla de Si. La calma no se exige al empezar: se enseña.
+- **Perder es parte del juego.** En los Samas se prueba el borrador tal cual, con el peso que se acumula y el choque, antes de decidir si perder es demasiado. Perder o chocar es parte de la vida, y la gracia para tomar esa pérdida puede ser una de las enseñanzas.
+- **Revisar todos los avisos del mundo de Sid** y las acciones que se pisan entre sí: la gente se pierde un poco. Es una revisión aparte, de todo el mundo, no solo de lo nuevo.
+- **Qué pasa después de cerrar la octava** está por pensar con calma.
+- **Los choques de Gurdjieff** (mi-fa y si-do, ver `musica.md`, "La ley de octava") faltan en el camino de la octava y deben entrar en la historia y en el juego.
+- **Los anillos del cielo:** hay que ver la interfaz completa: cómo conviven con el cielo y con el resto de la UI, si se ven siempre o no, si los colores se leen sobre todos los cielos, si las nubes deben pasarles por encima y si se esconden cuando la cámara mira hacia arriba por una constelación.
+- **La obertura:** se quiere analizarla y mejorarla. Juan observó que la gente seguía apretando la pantalla y la obertura se salteaba.
+
 ### Los Samas, un minijuego de Khanti (Re): borrador
 
 Hoy jugar con los Samas es un secreto sin meta: sentado junto al par 3 s, Sid los pasea por el mundo (`SAMAS_JOIN`, `driveSamas`). Juan pidió que sea un minijuego del mundo, con sentido para Re, como las escondidas. Juan pidió combinar dos ideas: **pasear a su paso** y **un peso que se suelta**, y que si no se logra el peso se acumule o se choquen entre ellos, lo que vaya con la simbología.
