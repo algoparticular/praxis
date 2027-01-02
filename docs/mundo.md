@@ -150,6 +150,25 @@ Desde el 20 de noviembre de 2026 el mundo tiene su analítica (`world_entered`, 
 
 Todo lo que el mundo escribe, en español e inglés, está relevado en la subpestaña "Textos" de esta pestaña del GDD. Se escribe en el código, no en `src/json`: las palabras de la historia en `STORY` (`src/lab/LabSid.vue`), los fragmentos en `src/lab/story.js` (y el título "Bitácora", "Logbook" en inglés, en `LabSid.vue`), lo que piensa cada lugar en `src/lab/thoughts.js` (frases de Belén sacadas de la descripción y la invitación de cada carta) y las afirmaciones en `src/data/cards.json`. El botón de la semilla se llama "Loto" ("Lotus" en inglés) para el lector de pantalla.
 
+## Hacerlo más juego (plan, 2 de enero de 2027: por decidir con Belén)
+
+**Por qué.** En las pruebas en vivo con gente cercana (lo único que hay por ahora: la analítica son esas pruebas, no audiencia) la gente no tiene paciencia para explorar sola. Juan pidió que el mundo se sienta un juego más normal. Decidido con Juan: falta **una meta clara desde el principio**, **progreso a la vista** y **una primera partida guiada más larga**; y se conserva **sin perder ni tiempo** (más guía y metas, no presión). Esto responde en parte a "¿Qué es en el fondo?" de `abierto.md`: un camino con metas, dentro de un mundo que sigue siendo calmo.
+
+**Tres piezas**, con lo que el mundo ya tiene:
+
+1. **Meta clara: la octava, a la vista.** Hoy es la meta, pero sin palabras y escondida en la libreta.
+   - Siete anillitos siempre visibles, uno por nota, en los colores de los chakras, que se encienden cuando suena el acorde de ese mundo (lo que la Partitura ya hace con `memory.heard`).
+   - Una luz suave en el borde de la pantalla señala el siguiente mundo sin texto. Los mundos ya van en orden de escala hacia la derecha, así que el camino es siempre ese; se parte de la brújula de los Samas (`placeCompass`, `LabSid.vue`).
+2. **Progreso a la vista.** Los siete anillos son el principal. La libreta muestra los totales (plantas del herbario, fragmentos, seres conocidos). Al cerrar la octava los anillos se vacían y se llenan de nuevo una octava más arriba, con lo que ya existe (`memory.octave`): así lo que pasa después de la octava no pide un sistema nuevo.
+3. **Primera partida guiada, de unos 5 minutos**, una cadena donde cada paso empieza al terminar el anterior (`onStage`): la semilla y plantarla (como hoy); caminar hasta el primer lugar, guiado por la luz; sentarse y que se forme su primer acorde; jugar la carta y que nazca el rulito; se enciende el primer anillo y la luz señala el siguiente mundo. Hoy la primera visita enseña una sola cosa, y esto la alarga hasta un primer final.
+
+**Cuidados.**
+- La guía tiene que ser luz y movimiento, no frases: en las pruebas la gente no lee (el 29 de diciembre de 2026 alguien leyó todo el texto y no vio que había un juego). Va contra la decisión de que el mundo es "sin palabras" solo donde haya palabras; habrá que reescribir ese punto, y "La primera visita enseña una sola cosa" (`mundo.md`, "Cómo se juega"), cuando se decida.
+- Sin perder ni tiempo: ningún paso se falla ni corre. Los retos de los juegos de las cartas siguen como están.
+- Probar cada pieza en un teléfono con gente que no lo conoce, de una en una, antes de seguir; la medida es verlos jugar, con la analítica como apoyo (`world_first_seed`, `world_left`).
+
+**Falta decidir** (con Belén y Juan): si los anillos van siempre o solo tras el primer lugar; cómo se ve la luz guía de noche y de día; qué pasa en la primera partida si la persona se aparta del camino; si la meta merece una frase a mano al empezar.
+
 ## Por decidir
 
 Las decisiones del mundo están en `abierto.md`: qué es en el fondo, cuántos mundos, el mapa fijo y su lugar en Inicio. Para esta última, las opciones pensadas, ninguna elegida:
