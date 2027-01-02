@@ -13,7 +13,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue';
 // night's colour) }; source(): the world's canvas
 const props = defineProps({ at: { type: Function, required: true }, source: { type: Function, required: true } });
 const canvas = ref(null);
-const MOTES = 260, TW = 512, TH = 1024;
+const MOTES = 260, TW = 768, TH = 1536;
 let gone = false, raf = 0, dispose = null;
 
 // (edge: x, y, big, r; a point's place: how far out from the hole's side, 1 on it, in sizes of r, and how far along it)
@@ -54,7 +54,9 @@ void main() {
     vec3 hot = mix(vec3(0.84, 0.19, 0.29), vec3(1.0, 0.86, 0.62), clamp(front * 0.9 + halo * 1.1 * exp(-(r - 1.0) * 2.0), 0.0, 1.0));
     float ring = exp(-pow((r - 1.07) / 0.045, 2.0));
     float a = clamp((front * 0.8 + halo + ring * 0.9) * (0.7 + 0.15 * near + 0.7 * kick), 0.0, 1.0);
-    gl_FragColor = vec4(col.rgb * window * (1.0 - a * 0.35) + mix(hot, vec3(1.0, 0.97, 0.88), ring * 0.8) * a * window, max(col.a, a) * window);
+    // (whole as far as anything is bent, or the world under it would show through, twice)
+    float shown = smoothstep(4.2, 4.0, r);
+    gl_FragColor = vec4(col.rgb * (1.0 - a * 0.35) + mix(hot, vec3(1.0, 0.97, 0.88), ring * 0.8) * a * window, 1.0) * shown;
 }`;
 
 onMounted(async () => {
